@@ -1563,7 +1563,7 @@ class VisualWorkerRuntime:
 
     @property
     def episode_id(self) -> str:
-        return self.bootstrap.definition.episode_id
+        return self.bootstrap.episode_id
 
     @property
     def publication(self) -> VisualOwnerPublicationRecord:
@@ -1612,15 +1612,14 @@ class VisualWorkerRuntime:
         ).status != "VALID":
             raise RuntimeError("original operational task/verification window unavailable")
         record = self.bootstrap
-        definition = record.definition
-        self._validate_role_sources(definition.verification_limits, local_definition=self._local_mode)
+        self._validate_role_sources(record.verification_limits, local_definition=self._local_mode)
         if type(robot_state) is not RobotState or (
             not robot_state.connected or robot_state.estop_engaged or robot_state.collision_detected
         ):
             raise RuntimeError("current robot hard safety source prevents work")
         terminal = record.terminal_reason
         state = (
-            self._adopted_verification_state(definition.episode_id)
+            self._adopted_verification_state(record.episode_id)
             if terminal == "original_adopted"
             else (record.local_state if self._local_mode else record.verification_state)
         )

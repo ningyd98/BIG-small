@@ -361,6 +361,23 @@ def _bootstrap_fields(record_json: str) -> _BootstrapFields:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _ActivityFields:
+    episode_id: str
+    task_deadline_at: datetime
+    limits: tuple[int, int, int, float]
+
+
+@lru_cache(maxsize=4)
+def _activity_fields(definition_json: str) -> _ActivityFields:
+    definition = VisualBootstrapDefinition.from_payload(_load(definition_json))
+    limits = definition.verification_limits
+    return _ActivityFields(
+        definition.episode_id, definition.task_deadline_at,
+        (limits.max_reobservations, limits.max_retries, limits.max_no_progress, limits.deadline_s),
+    )
+
+
 class VisualBootstrapRecord(_FrozenJSON):
     @classmethod
     def _make(cls, body: dict[str, Any]) -> VisualBootstrapRecord:
@@ -460,8 +477,21 @@ class VisualBootstrapRecord(_FrozenJSON):
         return _state(self.to_payload()["state"])
 
     @property
+    def episode_id(self) -> str:
+        if type(self) is not VisualBootstrapRecord:
+            return self.definition.episode_id
+        return _activity_fields(_bootstrap_fields(self._json).definition_json).episode_id
+
+    @property
+    def verification_limits(self) -> VerificationBudget:
+        if type(self) is not VisualBootstrapRecord:
+            return self.definition.verification_limits
+        fields = _activity_fields(_bootstrap_fields(self._json).definition_json)
+        return VerificationBudget(*fields.limits)
+
+    @property
     def task_deadline_at(self) -> datetime:
-        return self.definition.task_deadline_at
+        return _activity_fields(_bootstrap_fields(self._json).definition_json).task_deadline_at
 
     @property
     def pending_claim_id(self) -> str | None:

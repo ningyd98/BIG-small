@@ -127,6 +127,7 @@ class SQLiteEventAutonomyRepository:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._write_lock = Lock()
+        self._verified_bootstrap_row: tuple | None = None
         self._observer_source: _ObserverSource | None = None
         self._visual_supervision_verified_bytes: dict[str, tuple[Any, ...]] = {}
         self._create_schema()
@@ -337,6 +338,9 @@ class SQLiteEventAutonomyRepository:
         if row is None:
             return None
         record = VisualBootstrapRecord.from_json(row["payload_json"])
+        identity = tuple((type(value), value) for value in row)
+        if identity == self._verified_bootstrap_row:
+            return record
         definition = record.definition
         expected = (
             definition.bootstrap_id,
@@ -361,6 +365,7 @@ class SQLiteEventAutonomyRepository:
         )
         if actual != expected:
             raise ValueError("bootstrap indexed source differs")
+        self._verified_bootstrap_row = identity
         return record
 
     def _visual_store_bootstrap_locked(self, record: VisualBootstrapRecord) -> None:

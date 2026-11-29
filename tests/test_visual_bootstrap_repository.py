@@ -946,3 +946,34 @@ def test_no_progress_limit_stops_without_spending_remaining_reobservations_or_re
     assert (
         repo.initialize_visual_bootstrap_if_absent(definition).digest() == stopped.record.digest()
     )
+
+
+def test_repeated_bootstrap_read_still_checks_external_indices_and_payload(tmp_path):
+    path = tmp_path / "current.db"
+    repo = SQLiteEventAutonomyRepository(path)
+    definition = definition_values()["definition"]
+    saved = repo.initialize_visual_bootstrap_if_absent(definition)
+    key = definition.bootstrap_id
+    try:
+        current = repo.get_visual_bootstrap(key)
+        assert repo.get_visual_bootstrap(key) is not current
+        assert current.episode_id == definition.episode_id
+        assert current.task_deadline_at == definition.task_deadline_at
+        limits = current.verification_limits
+        object.__setattr__(limits, "max_retries", 99)
+        assert repo.get_visual_bootstrap(key).verification_limits == definition.verification_limits
+        with sqlite3.connect(path) as writer:
+            for column in ("job_id", "run_id", "episode_id", "definition_hash", "record_hash", "revision", "payload_json"):
+                original, = writer.execute(f"SELECT {column} FROM visual_bootstraps").fetchone()
+                writer.execute(f"UPDATE visual_bootstraps SET {column}=?", (99 if column == "revision" else "bad",))
+                writer.commit()
+                with pytest.raises(ValueError):
+                    repo.get_visual_bootstrap(key)
+                writer.execute(f"UPDATE visual_bootstraps SET {column}=?", (original,))
+                writer.commit()
+                assert repo.get_visual_bootstrap(key).to_json() == saved.to_json()
+            writer.execute("DELETE FROM visual_bootstraps")
+            writer.commit()
+            assert repo.get_visual_bootstrap(key) is None
+    finally:
+        repo.close()
