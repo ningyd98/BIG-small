@@ -811,3 +811,31 @@ def test_worker_source_layout_and_bytes_do_not_cross_authorize_roots(tmp_path):
                 api().pin_worker_source_inventory(roots[1-i], expected, required_paths=expected.keys())
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(check, range(2)))
+
+
+def test_descriptor_walk_rejects_replaced_root_during_file_read(tmp_path, monkeypatch):
+    import hashlib
+    import os
+
+    if not (os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd
+            and os.stat in os.supports_follow_symlinks and hasattr(os, "O_NOFOLLOW")
+            and hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NONBLOCK")):
+        pytest.skip("descriptor-relative walk unavailable")
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "worker.py").write_bytes(b"registered")
+    inventory = {"worker.py": hashlib.sha256(b"registered").hexdigest()}
+    open_file = os.fdopen
+
+    def replace_root(fd, *args, **kwargs):
+        root.rename(tmp_path / "original")
+        root.mkdir()
+        (root / "worker.py").write_bytes(b"replacement")
+        return open_file(fd, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fdopen", replace_root)
+        with pytest.raises(ValueError, match="source directory changed"):
+            api().pin_worker_source_inventory(root, inventory, required_paths=inventory.keys())
+    with pytest.raises(ValueError, match="current source bytes differ"):
+        api().pin_worker_source_inventory(root, inventory, required_paths=inventory.keys())

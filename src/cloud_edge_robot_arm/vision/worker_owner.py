@@ -344,22 +344,27 @@ def pin_worker_source_inventory(
     lexical_root = Path(root)
     if not lexical_root.is_absolute():
         lexical_root = Path.cwd() / lexical_root
-    if any(path.is_symlink() for path in (lexical_root, *lexical_root.parents)):
-        raise ValueError("lexical source root/ancestor symlink rejected")
-    if not lexical_root.is_dir():
-        raise ValueError("source root missing")
-    # Only after checking the original lexical ancestors may parent navigation
-    # be normalized for containment. abspath would erase an alias/.. first.
-    lexical_root = lexical_root.resolve()
+    descriptor_walk = (os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd
+            and os.stat in os.supports_follow_symlinks and hasattr(os, "O_DIRECTORY")
+            and hasattr(os, "O_NOFOLLOW") and hasattr(os, "O_NONBLOCK"))
+    # For a canonical POSIX root the descriptor walk opens every ancestor from
+    # / with O_DIRECTORY | O_NOFOLLOW and rechecks the directory links on exit.
+    # Parent navigation needs the original lexical checks before normalization.
+    if not descriptor_walk or lexical_root.anchor != "/" or ".." in lexical_root.parts:
+        if any(path.is_symlink() for path in (lexical_root, *lexical_root.parents)):
+            raise ValueError("lexical source root/ancestor symlink rejected")
+        if not lexical_root.is_dir():
+            raise ValueError("source root missing")
+        # Only after checking the original lexical ancestors may parent navigation
+        # be normalized for containment. abspath would erase an alias/.. first.
+        lexical_root = lexical_root.resolve()
     copied = _registered_file_inventory(tuple(_copy_plain_worker_sources(expected).items()))
     if not isinstance(required_paths, Set) or any(type(name) is not str for name in required_paths):
         raise ValueError("plain source required-path strings required")
     required_paths = frozenset(required_paths)
     if not required_paths or not required_paths <= copied.keys():
         raise ValueError("complete required source inventory missing")
-    if (os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd
-            and os.stat in os.supports_follow_symlinks and hasattr(os, "O_DIRECTORY")
-            and hasattr(os, "O_NOFOLLOW") and hasattr(os, "O_NONBLOCK")):
+    if descriptor_walk:
         _verify_worker_files_at(lexical_root, copied)
         return copied
     for name, digest in copied.items():
