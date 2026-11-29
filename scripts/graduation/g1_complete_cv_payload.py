@@ -91,10 +91,10 @@ def direction_compatible(vector, reference, quiet):
 
 def tcp_directions(mg, states):
     q, f = states[:, :7], states[:, 14:16]
-    measured = mg.poses(q, f)[2]
-    rate = 240 * (mg.poses(q + states[:, 7:14] / 240, f)[2] - measured)
-    drive = mg.poses(q + states[:, 18:25], f)[2] - measured
-    return rate, drive
+    configurations = np.concatenate((q, q + states[:, 7:14] / 240, q + states[:, 18:25]))
+    tcp = mg.poses(configurations, np.tile(f, (3, 1)))[2]
+    measured, advanced, commanded = np.split(tcp, 3)
+    return 240 * (advanced - measured), commanded - measured
 
 
 def match(probe, err, reference, eligible):

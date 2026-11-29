@@ -58,11 +58,20 @@ def _window(frame, world, radius):
     return x, y
 
 
+@lru_cache(maxsize=2)
+def _world_rays(width, height, intrinsics, camera_to_world):
+    y, x = np.indices((height, width))
+    uv = np.column_stack((x.ravel(), y.ravel()))
+    rotation = np.asarray(camera_to_world).reshape(4, 4)[:3, :3]
+    rays = (_rays(uv, *intrinsics) @ rotation.T).reshape(height, width, 3)
+    rays.flags.writeable = False
+    return rays
+
+
 def _cloud(frame, x, y, depth):
     tf = np.asarray(frame.camera_to_world).reshape(4, 4)
-    uv = np.column_stack((x.ravel(), y.ravel()))
-    rays = _rays(uv, *frame.intrinsics) @ tf[:3, :3].T
-    return (tf[:3, 3] + rays * depth[y, x].reshape(-1, 1)).reshape((*x.shape, 3))
+    rays = _world_rays(frame.width, frame.height, tuple(frame.intrinsics), tuple(frame.camera_to_world))
+    return tf[:3, 3] + rays[y, x] * depth[y, x, None]
 
 
 def red_face_pose(frame, marker, geometry, rgb, depth, base=None):
@@ -229,9 +238,13 @@ def _substrate(frame, rgb, depth, geometry, pose):
     rad = np.linalg.norm(delta, axis=2)
     real = rig.table.c[2] + rig.table.h[2]
     green_h = reg.c[2] + reg.h[2]
-    inside = (abs(pts[:, :, :2] - reg.c[:2]) < reg.h[:2] - 0.009).all(axis=2)
-    outside = (abs(pts[:, :, :2] - reg.c[:2]) > reg.h[:2] + 0.009).any(axis=2)
-    table_inside = (abs(pts[:, :, :2] - rig.table.c[:2]) < rig.table.h[:2] - 0.007).all(axis=2)
+    dx = abs(pts[:, :, 0] - reg.c[0])
+    dy = abs(pts[:, :, 1] - reg.c[1])
+    inside = (dx < reg.h[0] - 0.009) & (dy < reg.h[1] - 0.009)
+    outside = (dx > reg.h[0] + 0.009) | (dy > reg.h[1] + 0.009)
+    table_inside = (abs(pts[:, :, 0] - rig.table.c[0]) < rig.table.h[0] - 0.007) & (
+        abs(pts[:, :, 1] - rig.table.c[1]) < rig.table.h[1] - 0.007
+    )
     r, g, b = rgb[y, x].astype(float).transpose(2, 0, 1)
     gray = (np.maximum.reduce([r, g, b]) - np.minimum.reduce([r, g, b]) <= 7) & (r >= 25)
     green = (g > r * 1.22 + 8) & (g > b * 1.12 + 6)
