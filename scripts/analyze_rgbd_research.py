@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 if __package__ in {None, ""}:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    root = Path(__file__).resolve().parents[1]
+    sys.path[:0] = [str(root / "src"), str(root)]
 
 from cloud_edge_robot_arm.datasets.rgbd.models import canonical_json
 from cloud_edge_robot_arm.research.acceptance import analyze_research_runs
@@ -20,11 +21,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--protocol", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--software-only", action="store_true")
+    parser.add_argument(
+        "--g1-fixed-placement-source",
+        type=Path,
+        help="Read the separately registered historical G1 trials and claims from this local root",
+    )
     args = parser.parse_args(argv)
     result = analyze_research_runs(
-        args.runs, args.protocol, args.output, software_only=args.software_only
+        args.runs,
+        args.protocol,
+        args.output,
+        software_only=args.software_only,
+        g1_fixed_placement_source=args.g1_fixed_placement_source,
     )
     print(canonical_json(result))
+    if result.get("historical_g1_fixed_placements", {}).get("status") == "SOURCE_INSUFFICIENT":
+        return 3
     return 0 if result["status"] == "SOFTWARE_ONLY" else 3
 
 

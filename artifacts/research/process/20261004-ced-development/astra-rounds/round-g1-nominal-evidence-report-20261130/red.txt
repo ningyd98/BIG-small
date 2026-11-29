@@ -1,0 +1,37 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____________________ test_unbound_nominal_pair_cannot_pass _____________________
+
+    def test_unbound_nominal_pair_cannot_pass():
+        values = evaluate_goals(
+            {"scope": "SOFTWARE_ONLY", "nominal": {"localization_p90_m": .002, "static_success_rate": 1}},
+            frozen([]), software_only=True,
+        )
+>       assert next(row for row in values if row.goal_id == "G1").status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_g1_nominal_evidence_report.py:16: AssertionError
+_________ test_normal_cli_reports_missing_historical_source_separately _________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-450/test_normal_cli_reports_missin0')
+
+    def test_normal_cli_reports_missing_historical_source_separately(tmp_path):
+        output = tmp_path / "report"
+        result = subprocess.run(
+            [sys.executable, "scripts/analyze_rgbd_research.py", "--runs", str(tmp_path / "runs"),
+             "--protocol", str(tmp_path / "protocol"), "--output", str(output),
+             "--g1-fixed-placement-source", str(tmp_path / "source")],
+            capture_output=True, text=True, check=False,
+        )
+>       assert result.returncode == 3
+E       AssertionError: assert 2 == 3
+E        +  where 2 = CompletedProcess(args=['/home/ningyd/文档/ChatGPT/BIGsmall/.venv/bin/python', 'scripts/analyze_rgbd_research.py', '--run...ized arguments: --g1-fixed-placement-source /tmp/pytest-of-ningyd/pytest-450/test_normal_cli_reports_missin0/source\n').returncode
+
+tests/test_g1_nominal_evidence_report.py:27: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_g1_nominal_evidence_report.py::test_unbound_nominal_pair_cannot_pass
+FAILED tests/test_g1_nominal_evidence_report.py::test_normal_cli_reports_missing_historical_source_separately
+2 failed in 0.47s

@@ -290,11 +290,15 @@ def evaluate_goals(
         )
     nominal = metrics.get("nominal")
     if isinstance(nominal, Mapping):
+        numerical_status = g1_status(
+            nominal.get("localization_p90_m"), nominal.get("static_success_rate")
+        )
+        # This mapping has no registered nominal source or independently verified denominator.
         verdicts["G1"] = GoalVerdict(
             "G1",
-            g1_status(nominal.get("localization_p90_m"), nominal.get("static_success_rate")),
+            "INSUFFICIENT_EVIDENCE" if numerical_status == "PASS" else numerical_status,
             dict(nominal),
-            ("coverage and correct identity/valid depth eligibility must be reported separately",),
+            ("nominal estimates require independently verified source, assembly and denominators",),
             evidence_scope=scope,
         )
     gate = metrics.get("gate")
@@ -420,8 +424,13 @@ def analyze_research_runs(
     output: Path,
     *,
     software_only: bool = False,
+    g1_fixed_placement_source: Path | None = None,
 ) -> Mapping[str, object]:
     """从不可变记录重建确定性分析；复现工具调用同一函数而不执行存储命令。"""
+    if g1_fixed_placement_source is not None and output.resolve().is_relative_to(
+        g1_fixed_placement_source.resolve()
+    ):
+        raise ValueError("analysis output must be outside the historical source archive")
     scope = "SOFTWARE_ONLY" if software_only else "UNVERIFIED"
     metrics: Mapping[str, object] = {
         "schema_version": "ced.research-metrics.v1",
@@ -521,5 +530,17 @@ def analyze_research_runs(
         "reasons": reasons,
         "goal_verdicts": [asdict(value) for value in verdicts],
     }
+    if g1_fixed_placement_source is not None:
+        from cloud_edge_robot_arm.research.g1_fixed_placements import ARMS, read_fixed_placements
+
+        try:
+            historical = read_fixed_placements(g1_fixed_placement_source)
+        except (OSError, ValueError, KeyError, TypeError, ImportError) as error:
+            historical = {
+                "status": "SOURCE_INSUFFICIENT", "reason": str(error),
+                "allocated_per_arm": dict.fromkeys(ARMS, 4), "assessed_per_arm": None,
+            }
+        report["historical_g1_fixed_placements"] = historical
+        metrics = {**metrics, "historical_g1_fixed_placements": historical}
     _write_outputs(output, report, metrics)
     return report
