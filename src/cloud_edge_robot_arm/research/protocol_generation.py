@@ -22,7 +22,7 @@ import stat
 import threading
 import time
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
@@ -1500,7 +1500,7 @@ def wall_deadline(seconds: float) -> Any:
         signal.signal(signal.SIGALRM, previous)
 
 
-def _run_physical(plan: dict, output: Path) -> dict:
+def _run_physical(plan: dict, output: Path, *, wall_lease: object | None = None) -> dict:
     """The sole actual path: existing scene reset, fault, T5 and passive hooks."""
     # Lazy imports: default CLI and prepare never initialize a backend or renderer.
     from cloud_edge_robot_arm.datasets.rgbd.models import SceneSpec
@@ -1524,33 +1524,113 @@ def _run_physical(plan: dict, output: Path) -> dict:
     outcome = None
     failure = None
 
+    owner: _RecoveryWallOwner | None = None
+
+    first_error: BaseException | None = None
+
+    def remember(error: BaseException, stage: str) -> None:
+        nonlocal first_error, failure
+        if first_error is None:
+            first_error = error
+        elif first_error is not error:
+            first_error.add_note(f"{stage}: {type(error).__name__}: {error}")
+        failure = "\n".join(
+            [f"{type(first_error).__name__}: {first_error}", *getattr(first_error, "__notes__", [])]
+        )
+
+    @contextmanager
+    def preserve(stage: str) -> Any:
+        try:
+            yield
+        except BaseException as error:
+            if wall_lease is None:
+                raise
+            remember(error, stage)
+
+    def checkpoint(kind: str) -> None:
+        assert owner is not None
+        owner.check(kind, step=backend.total_physics_steps, sim_time_s=backend.get_sim_time())
+
+    def physics_check(snapshot: Any) -> None:
+        if owner is not None:
+            if snapshot.episode_id != backend._episode_id:
+                raise ValueError("physics sample episode differs from live backend")
+            owner.check("PHYSICS_POST", step=snapshot.physics_step, sim_time_s=snapshot.sim_time_s)
+
+    def finish_wall(_type: Any, error: BaseException | None, _tb: Any) -> None:
+        assert owner is not None
+        if error is not None:
+            remember(error, "execution")
+        try:
+            receipt = owner.finish(
+                step=backend.total_physics_steps,
+                sim_time_s=backend.get_sim_time(),
+                failure=f"{type(error).__name__}: {error}" if error is not None else None,
+            )
+            if error is None and not receipt["wall_pass"]:
+                raise BudgetExceeded(receipt["failure"] or "recovery wall terminal failed")
+        except BaseException as closing_error:
+            remember(closing_error, "wall terminal")
+            if error is None:
+                raise
+
     def record(snapshot: Any) -> None:
         if raw and raw[-1].physics_step == snapshot.physics_step:
             if raw[-1] != snapshot:
                 raise ValueError("same-step physical snapshot changed")
+            physics_check(snapshot)
             return
         raw.append(snapshot)
         spool.append("PHYSICS", asdict(snapshot))
+        physics_check(snapshot)
         # Conservative reservation for both originals and final six-file source.
         guard.check(snapshot.sim_time_s, (len(raw) + len(controls)) * 16384)
 
     def actuator(snapshot: Any) -> None:
         controls.append(snapshot)
         spool.append("ACTUATOR_PRE", asdict(snapshot))
+        if owner is not None:
+            step = backend.total_physics_steps
+            if snapshot.episode_id != backend._episode_id or snapshot.physics_step != step + 1:
+                raise ValueError("actuator PRE does not identify the next live step")
+            owner.check("ACTUATOR_PRE", step=step, sim_time_s=snapshot.sim_time_s)
         guard.check(snapshot.sim_time_s, (len(raw) + len(controls)) * 16384)
 
     try:
         guard.check(0.0, 0)
-        with MuJoCoCaptureSession(SimulatorConfig(**plan["config"])) as capture:
+        with (
+            MuJoCoCaptureSession(SimulatorConfig(**plan["config"])) as capture,
+            ExitStack() as cleanup,
+        ):
             capture.apply_scene(scene)
             backend = capture._backend
+            if wall_lease is not None:
+                owner = _open_recovery_wall_owner(plan, output, renderer_lease=wall_lease)
+                cleanup.push(finish_wall)
+                if owner._backend is None:
+                    owner._bind_backend(backend)
+                elif owner._backend is not backend:
+                    raise ValueError("recovery wall backend differs from capture session")
             record(backend.current_physics_observation())
             with backend.observe_actuator_steps(actuator):
                 with backend.observe_physics_steps(record):
                     backend.step(steps=plan["settle_steps"])
                     guard.fault_start_s = backend.get_sim_time()
                     parameters = plan["fault"]["parameters"]
-                    backend.inject_fault(PhysicalFault(PhysicalFaultType.TARGET_MOTION, parameters))
+                    fault = PhysicalFault(PhysicalFaultType.TARGET_MOTION, parameters)
+                    if owner is not None:
+                        owner.begin_fault(
+                            backend=backend,
+                            episode_id=backend._episode_id,
+                            step=backend.total_physics_steps,
+                            sim_time_s=backend.get_sim_time(),
+                        )
+                    backend.inject_fault(fault)
+                    if owner is not None:
+                        owner.end_fault_injection(
+                            step=backend.total_physics_steps,
+                            sim_time_s=backend.get_sim_time(),
+                        )
                     maximum_steps = (
                         math.ceil(parameters["duration_s"] / plan["config"]["physics_dt_s"]) + 1
                     )
@@ -1576,24 +1656,37 @@ def _run_physical(plan: dict, output: Path) -> dict:
                     settle_steps=0,
                     physical_observer=record,
                     action_observer=lambda event: actions.append(dict(event)),
+                    **({"execution_checkpoint": checkpoint} if owner is not None else {}),
                 )
             commands = backend.command_records
             events = backend.fault_records
-    except Exception as exc:
-        failure = f"{type(exc).__name__}: {exc}"
+    except BaseException as exc:
+        if wall_lease is None:
+            if not isinstance(exc, Exception):
+                raise
+            failure = f"{type(exc).__name__}: {exc}"
+        else:
+            remember(exc, "session exit")
         if backend is not None:
-            commands = backend.command_records
-            events = backend.fault_records
+            with preserve("read commands"):
+                commands = backend.command_records
+            with preserve("read fault events"):
+                events = backend.fault_records
     finally:
         try:
             spool.close()
-        except Exception as exc:
-            failure = f"raw step spool: {exc}"
+        except BaseException as exc:
+            if wall_lease is None:
+                if not isinstance(exc, Exception):
+                    raise
+                failure = f"raw step spool: {exc}"
+            else:
+                remember(exc, "raw step spool")
         # Outside callbacks, persist every available detached original, even after
         # budget/action/renderer failures. No fabricated step or success completion.
         for name, values in (("raw-observations.jsonl", raw), ("raw-actuators.jsonl", controls)):
             path = output / name
-            with path.open("x") as stream:
+            with preserve(name), path.open("x") as stream:
                 for value in values:
                     stream.write(canonical_json(asdict(value)) + "\n")
                 stream.flush()
@@ -1603,44 +1696,57 @@ def _run_physical(plan: dict, output: Path) -> dict:
             ("backend-commands.json", commands),
             ("raw-fault-events.json", events),
         ):
-            _write(output / name, value)
-        _write(
-            output / "teacher-frames.json",
-            [frame.model_dump(mode="json") for frame in recorder.frames] if recorder else [],
-        )
-        _write(
-            output / "teacher-unframed-actions.json",
-            [value.model_dump(mode="json") for value in recorder.unframed_actions]
-            if recorder
-            else [],
-        )
-        _write(
-            output / "physical-terminal.json",
-            {
-                "failure": failure,
-                "independent_t5_outcome": asdict(outcome) if outcome else None,
-                "recovery_start_step": recovery_start,
-                "raw_states": len(raw),
-                "actuator_rows": len(controls),
-                "actions": len(actions),
-                "scope": "ACTUAL_OFFLINE_T5",
-            },
-        )
+            with preserve(name):
+                _write(output / name, value)
+        if owner is not None and recorder is not None and recorder.pending_observation is not None:
+            with preserve("pending observation"):
+                _write(
+                    output / "teacher-pending-observation.json",
+                    recorder.pending_observation.model_dump(mode="json"),
+                )
+        with preserve("teacher-frames.json"):
+            _write(
+                output / "teacher-frames.json",
+                [frame.model_dump(mode="json") for frame in recorder.frames] if recorder else [],
+            )
+        with preserve("teacher-unframed-actions.json"):
+            _write(
+                output / "teacher-unframed-actions.json",
+                [value.model_dump(mode="json") for value in recorder.unframed_actions]
+                if recorder
+                else [],
+            )
+        with preserve("physical-terminal.json"):
+            _write(
+                output / "physical-terminal.json",
+                {
+                    "failure": failure,
+                    "independent_t5_outcome": asdict(outcome) if outcome else None,
+                    "recovery_start_step": recovery_start,
+                    "raw_states": len(raw),
+                    "actuator_rows": len(controls),
+                    "actions": len(actions),
+                    "scope": "ACTUAL_OFFLINE_T5",
+                },
+            )
     if raw and controls:
         # Failed and partial traces are intentionally serialized too; independent
         # acceptance can only PROVE the complete injected successful safe trace.
-        write_recovery_source(
-            row=plan["row"],
-            observations=raw,
-            action_events=actions,
-            backend_commands=commands,
-            actuator_steps=controls,
-            fault_events=events,
-            recovery_start_step=recovery_start
-            if recovery_start is not None
-            else raw[-1].physics_step,
-            output=output / "source",
-        )
+        with preserve("source serialization"):
+            write_recovery_source(
+                row=plan["row"],
+                observations=raw,
+                action_events=actions,
+                backend_commands=commands,
+                actuator_steps=controls,
+                fault_events=events,
+                recovery_start_step=recovery_start
+                if recovery_start is not None
+                else raw[-1].physics_step,
+                output=output / "source",
+            )
+    if first_error is not None:
+        raise first_error
     if failure:
         raise RuntimeError(failure)
     return {

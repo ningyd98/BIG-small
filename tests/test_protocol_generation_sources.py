@@ -457,6 +457,8 @@ def test_actual_path_wires_existing_detached_hooks_without_real_backend(tmp_path
         "budgets": api().BUDGETS,
     }
     diagnostics = api()._run_physical(plan, output)
+    assert not list(output.glob("*wall*.json*"))
+    assert not (output / "teacher-pending-observation.json").exists()
     _, reconstructed = _recovery(output / "source", row, fault, rules)
     assert reconstructed["independent_outcome"]["success"]
     assert diagnostics["teacher_actions"] == 9
@@ -1595,3 +1597,235 @@ def test_recovery_wall_lifecycle_evidence_controls(tmp_path, recovery_wall_cpu_o
         result = recovery_wall_finish(owner, backend, failure=None)
         assert result["wall_pass"] is True and result["status"] == "PASS"
         assert result["deadline_ns"] == 60_000_000_100
+
+
+@pytest.mark.parametrize(
+    "stop",
+    [
+        "allow",
+        "injection",
+        "fault_end",
+        "actuator_pre",
+        "wrong_pre",
+        "physics_post",
+        "duplicate",
+        "teacher_capture",
+        "terminal",
+        "interrupt",
+        "cleanup",
+    ],
+)
+def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
+    """Real synchronous injection and clock owner; fake movement, teacher and capture."""
+    from dataclasses import dataclass
+    from types import SimpleNamespace
+
+    from cloud_edge_robot_arm.simulation.mujoco.backend import MuJoCoPhysicsBackend
+    from tests.test_rgbd_teacher_smoke import _observation
+
+    module = api()
+    _, scene = history(tmp_path)
+    output = tmp_path / "attempt"
+    output.mkdir()
+    allocations = tmp_path / "allocations"
+    allocations.mkdir()
+    fault_params = {"speed_m_s": 0.02, "duration_s": 1.0, "direction_y": -1.0}
+    plan = {
+        "row": {"assignment_id": "recovery-0002", "scene": scene.model_dump(mode="json")},
+        "allocation_directory": str(allocations),
+        "protocol_hash": "b" * 64,
+        "attempt": 1,
+        "budgets": module.BUDGETS,
+        "settle_steps": 0,
+        "config": {"physics_dt_s": 0.0041666667},
+        "fault": {"parameters": fault_params},
+    }
+    allocation = {k: plan[k] for k in ("attempt", "protocol_hash")}
+    allocation.update(assignment_id="recovery-0002", state="ALLOCATED", output=str(output))
+    (allocations / "recovery-0002-attempt-1.json").write_text(json.dumps(allocation))
+
+    @dataclass
+    class Row:
+        episode_id: str
+        physics_step: int
+        sim_time_s: float
+
+    backend = MuJoCoPhysicsBackend()
+    backend._model = backend._mujoco = object()
+    backend._data = SimpleNamespace(time=0.0)
+    backend._episode_id = "cpu-bridge"
+    interruption = KeyboardInterrupt("injected interrupt")
+    clock = 17
+
+    def expire(point):
+        nonlocal clock
+        if stop == point:
+            clock = 17 + 60_000_000_000
+
+    def sample():
+        return Row(backend._episode_id, backend.total_physics_steps, backend.get_sim_time())
+
+    monkeypatch.setattr(backend, "current_physics_observation", sample)
+    inject = backend.inject_fault
+
+    def inject_once(fault):
+        assert (output / "wall-start.json").is_file()
+        if stop == "injection":
+            raise ValueError("controlled injection failure")
+        inject(fault)
+        if stop == "interrupt":
+            raise interruption
+        expire("fault_end")
+
+    monkeypatch.setattr(backend, "inject_fault", inject_once)
+
+    def step(steps):
+        for _ in range(steps):
+            expire("actuator_pre")
+            row = sample()
+            row.physics_step += 2 if stop == "wrong_pre" else 1
+            backend._actuator_observer(row)
+            backend._total_physics_steps += 1
+            backend._data.time += plan["config"]["physics_dt_s"]
+            backend._fault_records.append({"event": "TARGET_MOTION_FINISHED"})
+            expire("physics_post")
+            backend._step_observer(sample())
+
+    monkeypatch.setattr(backend, "step", step)
+
+    class Capture:
+        _backend = backend
+
+        def __init__(self, config):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def apply_scene(self, scene):
+            pass
+
+        def __exit__(self, *args):
+            assert (output / "wall-terminal.json").exists()
+            backend._episode_id = None
+            if stop == "cleanup":
+                raise OSError("shutdown failed")
+
+    lease = object()
+    identity = {
+        "pid": 1,
+        "process_start_ticks": "1",
+        "boot_id": "cpu",
+        "time_namespace": "cpu",
+        "time_namespace_offsets": "",
+        "app_nonce": "cpu",
+    }
+
+    def open_owner(plan, output, *, renderer_lease):
+        assert renderer_lease is lease
+        return module._open_recovery_wall_owner_for_test(
+            plan,
+            output,
+            backend=backend,
+            raw_read=lambda: clock,
+            identity_read=lambda: identity,
+        )
+
+    captured = _observation("cpu-first", 1, episode_id="cpu-bridge")
+
+    def teacher(scene, robot, recorder, *, physical_observer, execution_checkpoint, **unused):
+        if stop == "cleanup":
+            raise RuntimeError("teacher failure first")
+        expire("duplicate")
+        physical_observer(sample())
+        execution_checkpoint("BEFORE_CAPTURE")
+        recorder.pending_observation = captured
+        expire("teacher_capture")
+        execution_checkpoint("AFTER_CAPTURE")
+        expire("terminal")
+        return None
+
+    monkeypatch.setattr(module, "_open_recovery_wall_owner", open_owner)
+    monkeypatch.setattr("cloud_edge_robot_arm.vision.capture.MuJoCoCaptureSession", Capture)
+    monkeypatch.setattr("cloud_edge_robot_arm.datasets.rgbd.teacher.run_teacher_episode", teacher)
+    monkeypatch.setattr(module, "write_recovery_source", lambda **kw: None)
+    if stop == "cleanup":
+        real_close = module.StepSpool.close
+
+        def interrupt_spool(spool):
+            real_close(spool)
+            if Path(spool.stream.name).name == "raw-step-journal.jsonl":
+                raise KeyboardInterrupt("raw spool interrupted")
+
+        monkeypatch.setattr(module.StepSpool, "close", interrupt_spool)
+        real_write = module._write
+
+        def fail_one(path, value):
+            if path.name == "action-events.json":
+                raise OSError("event store failed")
+            real_write(path, value)
+
+        monkeypatch.setattr(module, "_write", fail_one)
+    if stop == "interrupt":
+        with pytest.raises(KeyboardInterrupt) as raised:
+            module._run_physical(plan, output, wall_lease=lease)
+        assert raised.value is interruption
+    elif stop == "allow":
+        module._run_physical(plan, output, wall_lease=lease)
+    else:
+        expected_error = ValueError if stop in {"injection", "wrong_pre"} else RuntimeError
+        with pytest.raises(expected_error):
+            module._run_physical(plan, output, wall_lease=lease)
+
+    receipt = json.loads((output / "wall-terminal.json").read_bytes())
+    assert receipt["actual_authority"] is False
+    assert receipt["wall_pass"] is (stop == "allow")
+    assert receipt["deadline_ns"] == 17 + 60_000_000_000
+    assert receipt["fault_begin"]["step"] == 0
+    if stop not in {"fault_end", "injection", "interrupt"}:
+        event = receipt["fault_end"]["event"]
+        assert event == backend.fault_records[0]
+        assert event["event"] == "TARGET_MOTION_STARTED"
+        assert event["physics_step"] == 0 and event["sim_time_s"] == 0
+        assert all(event[key] == value for key, value in fault_params.items())
+    else:
+        assert receipt["fault_end"] is None
+    if stop == "injection":
+        assert backend.fault_records == []
+    if stop == "interrupt":
+        assert json.loads((output / "raw-fault-events.json").read_bytes()) == backend.fault_records
+        assert len(backend.fault_records) == 1
+        assert (
+            "KeyboardInterrupt"
+            in json.loads((output / "physical-terminal.json").read_bytes())["failure"]
+        )
+    if stop == "cleanup":
+        reason = json.loads((output / "physical-terminal.json").read_bytes())["failure"]
+        assert reason.startswith("RuntimeError: teacher failure first")
+        assert all(
+            text in reason
+            for text in ("shutdown failed", "event store failed", "raw spool interrupted")
+        )
+        assert (output / "raw-fault-events.json").is_file()
+    count = int(
+        stop in {"cleanup", "allow", "physics_post", "duplicate", "teacher_capture", "terminal"}
+    )
+    assert backend.total_physics_steps == count
+    assert len((output / "raw-observations.jsonl").read_text().splitlines()) == count + 1
+    journal = [
+        json.loads(line) for line in (output / "raw-wall-checks.jsonl").read_text().splitlines()
+    ]
+    assert journal[-1]["kind"] == "FINISH"
+    if stop == "allow":
+        pre = [
+            r["payload"]
+            for r in journal
+            if r["kind"] == "CHECK" and r["payload"]["kind"] == "ACTUATOR_PRE"
+        ]
+        assert [(r["step"], r["sim_time_s"]) for r in pre] == [(0, 0.0)]
+        saved_pre = json.loads((output / "raw-actuators.jsonl").read_text())
+        assert (saved_pre["physics_step"], saved_pre["sim_time_s"]) == (1, 0.0)
+    if stop == "teacher_capture":
+        assert json.loads(
+            (output / "teacher-pending-observation.json").read_bytes()
+        ) == captured.model_dump(mode="json")
