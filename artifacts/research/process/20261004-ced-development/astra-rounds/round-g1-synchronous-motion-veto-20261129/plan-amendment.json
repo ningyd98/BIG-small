@@ -1,0 +1,11 @@
+{
+  "planner": "gpt-6.2-astra",
+  "failure": "首次读回在 t01 第1504步错误要求常规编码器位置等于相机运动学缓冲反演角，差2.419632609940159e-6 rad。",
+  "cause": "camera_encoder_pose 从渲染连杆矩阵反算角度，常规位置和速度来自积分状态。RK4步后两种姿态共享时钟但数值可不同。",
+  "old_reader_sha256": "2dfb13d2c7617d4bab7b8e417ea6ac984b50abcade93703b38c2840a27c3a0c4",
+  "source_sha256": {
+    "scripts/graduation/g1_complete_cv_clearance.py": "30c4abe6e9c5a0817d6bb17709696a8197b5b5537b36e226c4c19218848f140b"
+  },
+  "scope": "用常规 q/dq 计算步末腕速；核验同一步的原编码器字段与独立归档一致；以相机 q 保持另一来源并登记最大差。",
+  "validation": "保持原帧、时钟、错帧与缺端点核对，原物理真值只用于事后验证。"
+}
