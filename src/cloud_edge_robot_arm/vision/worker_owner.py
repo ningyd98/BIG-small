@@ -242,7 +242,7 @@ def read_visual_worker_lease(
         )
 
 
-def _plain_worker_sources(value: Mapping[str, str]) -> Mapping[str, str]:
+def _copy_plain_worker_sources(value: Mapping[str, str]) -> dict[str, str]:
     # Do not call comparisons or path methods supplied by str subclasses.
     if not isinstance(value, Mapping):
         raise ValueError("plain source inventory mapping required")
@@ -251,7 +251,22 @@ def _plain_worker_sources(value: Mapping[str, str]) -> Mapping[str, str]:
         if type(name) is not str or type(digest) is not str:
             raise ValueError("plain source names and SHA strings required")
         copied[name] = digest
-    return _sources(copied)
+    return copied
+
+
+def _plain_worker_sources(value: Mapping[str, str]) -> Mapping[str, str]:
+    return _sources(_copy_plain_worker_sources(value))
+
+
+@lru_cache(maxsize=1)
+def _registered_file_inventory(items: tuple[tuple[str, str], ...]) -> Mapping[str, str]:
+    """Reuse only syntax checks on a snapshot of plain, immutable strings."""
+    inventory = _sources(dict(items))
+    for name in inventory:
+        relative = PurePosixPath(name)
+        if not relative.parts or str(relative) != name or "\\" in name or relative.is_absolute():
+            raise ValueError("canonical relative source path required")
+    return inventory
 
 
 @lru_cache(maxsize=1)
@@ -298,7 +313,9 @@ def _verify_worker_files_at(root: Path, inventory: Mapping[str, str]) -> None:
                 with os.fdopen(fd, "rb", buffering=0) as source:
                     content = source.read()
                 known = previous.get(expected)
-                if known != content and hashlib.sha256(content).hexdigest() != expected:
+                if known == content:
+                    content = known
+                elif hashlib.sha256(content).hexdigest() != expected:
                     raise ValueError("current source bytes differ from registered source")
                 if basename.endswith(".py") and expected not in retained and len(content) <= available:
                     retained[expected] = content
@@ -334,16 +351,12 @@ def pin_worker_source_inventory(
     # Only after checking the original lexical ancestors may parent navigation
     # be normalized for containment. abspath would erase an alias/.. first.
     lexical_root = lexical_root.resolve()
-    copied = _plain_worker_sources(expected)
+    copied = _registered_file_inventory(tuple(_copy_plain_worker_sources(expected).items()))
     if not isinstance(required_paths, Set) or any(type(name) is not str for name in required_paths):
         raise ValueError("plain source required-path strings required")
     required_paths = frozenset(required_paths)
     if not required_paths or not required_paths <= copied.keys():
         raise ValueError("complete required source inventory missing")
-    for name, digest in copied.items():
-        relative = PurePosixPath(name)
-        if not relative.parts or str(relative) != name or "\\" in name or relative.is_absolute():
-            raise ValueError("canonical relative source path required")
     if (os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd
             and os.stat in os.supports_follow_symlinks and hasattr(os, "O_DIRECTORY")
             and hasattr(os, "O_NOFOLLOW") and hasattr(os, "O_NONBLOCK")):
