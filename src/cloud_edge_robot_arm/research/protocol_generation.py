@@ -1006,6 +1006,7 @@ class _RecoveryWallOwner:
             raise ValueError("immutable recovery wall Rcap60 required")
         self._raw_read = raw_read
         self._last_ns: int | None = None
+        self._operation_window: tuple[int, int] | None = None
         self._backend: Any = None
         self._episode: str | None = None
         self._last_state: dict | None = None
@@ -1116,6 +1117,12 @@ class _RecoveryWallOwner:
             raise BudgetExceeded("recovery wall counter requires nonnegative integer ns")
         if self._last_ns is not None and value < self._last_ns:
             raise BudgetExceeded("recovery wall counter rollback/order violation")
+        if self._operation_window is not None:
+            lower, upper = self._operation_window
+            observation["operation_start_ns"] = lower
+            observation["operation_deadline_ns"] = upper
+            if not lower <= value < upper:
+                raise BudgetExceeded("recovery operation wall clock outside original deadline")
         self._last_ns = value
         observation["validated"] = True
         return cast(int, value)
@@ -1500,7 +1507,145 @@ def wall_deadline(seconds: float) -> Any:
         signal.signal(signal.SIGALRM, previous)
 
 
+_ACTIVE_WALL_ALARMS: dict[
+    _RecoveryWallRendererLease, Callable[[_RecoveryWallOwner], Callable[[], None]]
+] = {}
+
+
+@contextmanager
+def _recovery_wall_alarm(renderer_lease: object) -> Any:
+    """Best-effort wakeup within the immutable operation and fault BOOTTIME bounds."""
+    lease = _recovery_wall_lease(renderer_lease, production=True)
+    if (
+        _ACTIVE_WALL_ALARMS
+        or threading.current_thread() is not threading.main_thread()
+        or any(signal.getitimer(signal.ITIMER_REAL))
+    ):
+        raise ValueError("recovery requires the unoccupied main-thread wall timer")
+    read = _recovery_wall_boottime_reader()
+    start = read()
+    deadline = start + 1_800_000_000_000
+    previous = signal.getsignal(signal.SIGALRM)
+    pid = os.getpid()
+    active = True
+    expired = False
+    bound_owner = None
+
+    def expire(_sig: int, _frame: Any) -> None:
+        nonlocal expired
+        expired = True
+        raise BudgetExceeded("recovery operation wall alarm expired")
+
+    def require_active() -> None:
+        if (
+            not active
+            or os.getpid() != pid
+            or threading.current_thread() is not threading.main_thread()
+        ):
+            raise ValueError("recovery alarm outside its owning operation")
+        if expired:
+            raise BudgetExceeded("recovery operation alarm already expired")
+        if signal.getsignal(signal.SIGALRM) is not expire:
+            raise ValueError("recovery alarm handler changed")
+        lease._require_live()
+
+    def bind(owner: _RecoveryWallOwner) -> Callable[[], None]:
+        nonlocal bound_owner
+        require_active()
+        if (
+            type(owner) is not _RecoveryWallOwner
+            or owner._lease is not lease
+            or bound_owner is not None
+        ):
+            raise ValueError("recovery alarm requires its own live owner exactly once")
+        owner._require_live()
+        bound_owner = owner
+        owner._operation_window = (start, deadline)
+
+        def tighten() -> None:
+            nonlocal deadline, expired, armed_until
+            try:
+                require_active()
+                begin = owner._fault_begin
+                if begin is None or owner._failure is not None or owner._fault_end is not None:
+                    raise ValueError("recovery alarm requires a live synchronous BEGIN")
+                target = min(deadline, begin["lower_ns"] + _RECOVERY_WALL_NS)
+                if begin["deadline_ns"] != begin["lower_ns"] + _RECOVERY_WALL_NS:
+                    raise ValueError("recovery fault deadline changed")
+                now = owner._counter()
+                if not start <= begin["lower_ns"] <= now or now >= target:
+                    raise BudgetExceeded("recovery wall deadline reached or clock order invalid")
+                current, interval = signal.getitimer(signal.ITIMER_REAL)
+                if interval or current <= 0 or round(current * 1e9) > armed_until - now + 1000:
+                    raise BudgetExceeded("recovery wall timer cancelled, extended or periodic")
+                if target < deadline:
+                    remaining_us = (target - now) // 1000
+                    if current <= 0 or remaining_us == 0:
+                        raise BudgetExceeded("recovery wall alarm has no usable time remaining")
+                    seconds = remaining_us / 1_000_000
+                    if seconds < current:
+                        signal.setitimer(signal.ITIMER_REAL, seconds)
+                        armed_until = owner._counter() + remaining_us * 1000
+                    deadline = target
+                if owner._counter() >= target:
+                    raise BudgetExceeded("recovery wall deadline reached before injection")
+            except BaseException:
+                expired = True
+                raise
+
+        return tighten
+
+    failure = None
+    try:
+        signal.signal(signal.SIGALRM, expire)
+        now = read()
+        remaining_us = (deadline - now) // 1000
+        if now < start or remaining_us <= 0:
+            raise BudgetExceeded("invalid operation wall interval before arming")
+        signal.setitimer(signal.ITIMER_REAL, remaining_us / 1_000_000)
+        armed_until = read() + remaining_us * 1000
+        _ACTIVE_WALL_ALARMS[lease] = bind
+        yield bind
+        if expired or read() >= start + 1_800_000_000_000:
+            raise BudgetExceeded("recovery operation wall deadline reached")
+    except BaseException as error:
+        failure = error
+        raise
+    finally:
+        active = False
+        _ACTIVE_WALL_ALARMS.pop(lease, None)
+        if os.getpid() == pid:
+            errors = []
+            try:
+                signal.setitimer(signal.ITIMER_REAL, 0.0)
+            except BaseException as error:
+                errors.append(error)
+            try:
+                signal.signal(signal.SIGALRM, previous)
+            except BaseException as error:
+                errors.append(error)
+            for error in errors:
+                if failure is None:
+                    failure = error
+                else:
+                    failure.add_note(f"recovery alarm cleanup: {type(error).__name__}: {error}")
+            if errors and failure is errors[0]:
+                raise failure
+
+
 def _run_physical(plan: dict, output: Path, *, wall_lease: object | None = None) -> dict:
+    if wall_lease is None:
+        return _collect_physical(plan, output)
+    with _recovery_wall_alarm(wall_lease):
+        return _collect_physical(plan, output, wall_lease=wall_lease)
+
+
+def _collect_physical(
+    plan: dict,
+    output: Path,
+    *,
+    wall_lease: object | None = None,
+) -> dict:
     """The sole actual path: existing scene reset, fault, T5 and passive hooks."""
     # Lazy imports: default CLI and prepare never initialize a backend or renderer.
     from cloud_edge_robot_arm.datasets.rgbd.models import SceneSpec
@@ -1510,6 +1655,11 @@ def _run_physical(plan: dict, output: Path, *, wall_lease: object | None = None)
     from cloud_edge_robot_arm.simulation.mujoco.skill_robot import MuJoCoSkillRobot
     from cloud_edge_robot_arm.vision.capture import MuJoCoCaptureSession
 
+    bind_alarm = None
+    if wall_lease is not None:
+        bind_alarm = _ACTIVE_WALL_ALARMS.get(_recovery_wall_lease(wall_lease, production=True))
+        if bind_alarm is None:
+            raise ValueError("recovery collection requires its live outer alarm")
     scene = SceneSpec.model_validate(plan["row"]["scene"])
     guard = GenerationBudget(plan["budgets"], output)
     spool = StepSpool(output / "raw-step-journal.jsonl")
@@ -1607,6 +1757,8 @@ def _run_physical(plan: dict, output: Path, *, wall_lease: object | None = None)
             if wall_lease is not None:
                 owner = _open_recovery_wall_owner(plan, output, renderer_lease=wall_lease)
                 cleanup.push(finish_wall)
+                assert bind_alarm is not None
+                tighten_alarm = bind_alarm(owner)
                 if owner._backend is None:
                     owner._bind_backend(backend)
                 elif owner._backend is not backend:
@@ -1625,6 +1777,7 @@ def _run_physical(plan: dict, output: Path, *, wall_lease: object | None = None)
                             step=backend.total_physics_steps,
                             sim_time_s=backend.get_sim_time(),
                         )
+                        tighten_alarm()
                     backend.inject_fault(fault)
                     if owner is not None:
                         owner.end_fault_injection(

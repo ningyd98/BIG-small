@@ -1603,6 +1603,8 @@ def test_recovery_wall_lifecycle_evidence_controls(tmp_path, recovery_wall_cpu_o
     "stop",
     [
         "allow",
+        "miss_gate",
+        "outer_terminal",
         "injection",
         "fault_end",
         "actuator_pre",
@@ -1669,7 +1671,9 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
     inject = backend.inject_fault
 
     def inject_once(fault):
+        assert stop != "miss_gate"
         assert (output / "wall-start.json").is_file()
+        assert 0 < module.signal.getitimer(module.signal.ITIMER_REAL)[0] <= 60
         if stop == "injection":
             raise ValueError("controlled injection failure")
         inject(fault)
@@ -1711,7 +1715,6 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
             if stop == "cleanup":
                 raise OSError("shutdown failed")
 
-    lease = object()
     identity = {
         "pid": 1,
         "process_start_ticks": "1",
@@ -1721,16 +1724,41 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
         "app_nonce": "cpu",
     }
 
+    lease = module._RecoveryWallRendererLease(
+        module._RECOVERY_WALL_FACTORY_KEY,
+        handle=None,
+        identity_read=lambda: dict(identity),
+        cpu=True,
+    )
+    monkeypatch.setattr(module, "_recovery_wall_boottime_reader", lambda: lambda: clock)
+    validate_lease = module._recovery_wall_lease
+    monkeypatch.setattr(
+        module,
+        "_recovery_wall_lease",
+        lambda value, *, production: validate_lease(value, production=False),
+    )
+
     def open_owner(plan, output, *, renderer_lease):
         assert renderer_lease is lease
-        return module._open_recovery_wall_owner_for_test(
+        return module._RecoveryWallOwner(
+            module._RECOVERY_WALL_FACTORY_KEY,
             plan,
             output,
-            backend=backend,
+            lease=lease,
             raw_read=lambda: clock,
-            identity_read=lambda: identity,
+            platform_evidence={"CPU_ONLY": True},
         )
 
+    original_begin = module._RecoveryWallOwner.begin_fault
+
+    def begin(owner, **kwargs):
+        nonlocal clock
+        if stop == "outer_terminal":
+            clock += 1790 * 10**9
+        original_begin(owner, **kwargs)
+        expire("miss_gate")
+
+    monkeypatch.setattr(module._RecoveryWallOwner, "begin_fault", begin)
     captured = _observation("cpu-first", 1, episode_id="cpu-bridge")
 
     def teacher(scene, robot, recorder, *, physical_observer, execution_checkpoint, **unused):
@@ -1743,8 +1771,23 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
         expire("teacher_capture")
         execution_checkpoint("AFTER_CAPTURE")
         expire("terminal")
+        nonlocal clock
+        if stop == "outer_terminal":
+            clock = 1800 * 10**9 + 17
         return None
 
+    armed_at, duration = clock, 0.0
+
+    def arm(which, seconds):
+        nonlocal armed_at, duration
+        armed_at, duration = clock, seconds
+
+    monkeypatch.setattr(module.signal, "setitimer", arm)
+    monkeypatch.setattr(
+        module.signal, "getitimer", lambda which: (max(0, duration - (clock - armed_at) / 1e9), 0)
+    )
+    with pytest.raises(ValueError, match="live outer alarm"):
+        module._collect_physical(plan, output, wall_lease=lease)
     monkeypatch.setattr(module, "_open_recovery_wall_owner", open_owner)
     monkeypatch.setattr("cloud_edge_robot_arm.vision.capture.MuJoCoCaptureSession", Capture)
     monkeypatch.setattr("cloud_edge_robot_arm.datasets.rgbd.teacher.run_teacher_episode", teacher)
@@ -1780,9 +1823,9 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
     receipt = json.loads((output / "wall-terminal.json").read_bytes())
     assert receipt["actual_authority"] is False
     assert receipt["wall_pass"] is (stop == "allow")
-    assert receipt["deadline_ns"] == 17 + 60_000_000_000
+    assert receipt["deadline_ns"] == 17 + (1850 if stop == "outer_terminal" else 60) * 10**9
     assert receipt["fault_begin"]["step"] == 0
-    if stop not in {"fault_end", "injection", "interrupt"}:
+    if stop not in {"miss_gate", "fault_end", "injection", "interrupt"}:
         event = receipt["fault_end"]["event"]
         assert event == backend.fault_records[0]
         assert event["event"] == "TARGET_MOTION_STARTED"
@@ -1790,7 +1833,7 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
         assert all(event[key] == value for key, value in fault_params.items())
     else:
         assert receipt["fault_end"] is None
-    if stop == "injection":
+    if stop in {"miss_gate", "injection"}:
         assert backend.fault_records == []
     if stop == "interrupt":
         assert json.loads((output / "raw-fault-events.json").read_bytes()) == backend.fault_records
@@ -1808,7 +1851,16 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
         )
         assert (output / "raw-fault-events.json").is_file()
     count = int(
-        stop in {"cleanup", "allow", "physics_post", "duplicate", "teacher_capture", "terminal"}
+        stop
+        in {
+            "outer_terminal",
+            "cleanup",
+            "allow",
+            "physics_post",
+            "duplicate",
+            "teacher_capture",
+            "terminal",
+        }
     )
     assert backend.total_physics_steps == count
     assert len((output / "raw-observations.jsonl").read_text().splitlines()) == count + 1
@@ -1829,3 +1881,164 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
         assert json.loads(
             (output / "teacher-pending-observation.json").read_bytes()
         ) == captured.model_dump(mode="json")
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "shorten",
+        "outer_first",
+        "equal",
+        "rollback",
+        "read_error",
+        "handler",
+        "nested",
+        "busy",
+        "worker",
+        "install_failure",
+        "rearm_failure",
+        "foreign",
+        "cancel",
+        "extend",
+        "periodic",
+    ],
+)
+def test_recovery_wall_alarm_tightens_without_reset(tmp_path, monkeypatch, case):
+    import signal
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    module = api()
+    owner, backend, _, _, _ = recovery_wall_fixture(tmp_path, counters=[0] * 12)
+    now = 0
+
+    def read():
+        if case == "read_error" and now == 9:
+            raise OSError("clock failed")
+        return now
+
+    owner._raw_read = read
+    monkeypatch.setattr(module, "_recovery_wall_boottime_reader", lambda: read)
+    checked_lease = module._recovery_wall_lease
+    monkeypatch.setattr(
+        module,
+        "_recovery_wall_lease",
+        lambda value, *, production: checked_lease(value, production=False),
+    )
+    previous = signal.SIG_DFL
+    handler = previous
+    remaining = 3.0 if case == "busy" else 0.0
+    arms = []
+    armed_at = 0
+    interval = 0
+
+    def install(sig, func):
+        nonlocal handler
+        assert threading.current_thread() is threading.main_thread()
+        handler = func
+
+    def arm(which, seconds):
+        nonlocal remaining, armed_at
+        armed_at = now
+        arms.append(seconds)
+        remaining = seconds
+        if (
+            case == "install_failure"
+            and len(arms) == 1
+            or case == "rearm_failure"
+            and len(arms) == 2
+        ):
+            raise OSError("arm failed")
+
+    monkeypatch.setattr(signal, "getsignal", lambda sig: handler)
+    monkeypatch.setattr(signal, "signal", install)
+    monkeypatch.setattr(
+        signal, "getitimer", lambda which: (max(0, remaining - (now - armed_at) / 1e9), interval)
+    )
+    monkeypatch.setattr(signal, "setitimer", arm)
+
+    def enter():
+        with module._recovery_wall_alarm(owner._lease):
+            pass
+
+    try:
+        if case in {"worker", "busy"}:
+            with pytest.raises(ValueError):
+                if case == "worker":
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        pool.submit(enter).result()
+                else:
+                    enter()
+            assert not arms
+            return
+        if case == "install_failure":
+            with pytest.raises(OSError, match="arm failed"):
+                enter()
+            return
+        from contextlib import nullcontext
+
+        sticky = {
+            "cancel",
+            "extend",
+            "periodic",
+            "equal",
+            "rollback",
+            "read_error",
+            "rearm_failure",
+            "handler",
+        }
+        with (
+            pytest.raises(module.BudgetExceeded) if case in sticky else nullcontext(),
+            module._recovery_wall_alarm(owner._lease) as bind,
+        ):
+            tighten = bind(owner)
+            if case == "nested":
+                with pytest.raises(ValueError):
+                    enter()
+            if case == "foreign":
+                with pytest.raises(ValueError):
+                    bind(object())
+            now = (1790 if case == "outer_first" else 2) * 10**9
+            recovery_wall_begin(owner, backend)
+            now += 3 * 10**9
+            if case in {"equal", "rollback", "read_error", "rearm_failure"}:
+                if case == "equal":
+                    now += 57 * 10**9
+                if case == "rollback":
+                    now = 1
+                if case == "read_error":
+                    now = 9
+                with pytest.raises((module.BudgetExceeded, OSError)):
+                    tighten()
+                return
+            if case == "handler":
+                with pytest.raises(module.BudgetExceeded):
+                    handler(signal.SIGALRM, None)
+                with pytest.raises(module.BudgetExceeded):
+                    tighten()
+                return
+            tighten()
+            assert arms == ([1800.0] if case == "outer_first" else [1800.0, 57.0])
+            now += 10**9
+            if case in {"cancel", "extend", "periodic"}:
+                if case == "cancel":
+                    remaining = 0
+                elif case == "extend":
+                    remaining += 1
+                else:
+                    interval = 1
+                with pytest.raises(module.BudgetExceeded):
+                    tighten()
+                remaining, interval = 5, 0
+                with pytest.raises(module.BudgetExceeded):
+                    tighten()
+                return
+            tighten()
+            assert len(arms) == (1 if case == "outer_first" else 2)
+        with pytest.raises((ValueError, module.BudgetExceeded)):
+            tighten()
+    finally:
+        assert handler == previous
+        if case not in {"worker", "busy"} and arms:
+            assert arms[-1] == 0
+        recovery_wall_finish(owner, backend, failure="CPU cleanup")
