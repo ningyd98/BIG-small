@@ -236,3 +236,25 @@ def test_invalid_depth_and_calibration_rejected() -> None:
         payload[field] = altered
         with pytest.raises(ValidationError, match="checksum"):
             RGBDObservation.model_validate(payload)
+
+
+def test_repeated_native_channels_preserve_independent_wire_rejections(sensor_frame):
+    from cloud_edge_robot_arm.vision.observations import RGBDObservation, observation_from_sensor_frame
+
+    frame = replace(sensor_frame, valid_mask=bytes([1, 1, 1, 0]))
+    body = observation_from_sensor_frame(frame, source="mujoco_camera").model_dump(mode="json")
+    assert RGBDObservation.model_validate(body).model_dump(mode="json") == body
+    for changes in (
+        {"rgb_png_base64": "broken!"},
+        {"depth_float32_base64": base64.b64encode(struct.pack("<4f", -1, 2, 2, 0)).decode()},
+        {"valid_mask_base64": base64.b64encode(bytes(4)).decode()},
+        {"width": 1},
+        {"intrinsics": [-1.0, 2.0, 0.0, 0.0]},
+        {"checksum_sha256": "0" * 64},
+        {"frame_id": "foreign"},
+    ):
+        with pytest.raises(ValidationError):
+            RGBDObservation.model_validate({**body, **changes})
+    with pytest.raises(ValidationError):
+        observation_from_sensor_frame(replace(frame, valid_mask=bytes(4)), source="mujoco_camera")
+    assert RGBDObservation.model_validate(body).model_dump(mode="json") == body

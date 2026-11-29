@@ -11,7 +11,9 @@ import math
 import struct
 import sys
 from array import array
+from contextvars import ContextVar
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Literal, cast
 
 from PIL import Image
@@ -58,6 +60,50 @@ def _validated_depth_mask(depth: bytes) -> bytes:
     return bytes(mask)
 
 
+# Only the native encoder installs pairs it has just produced from immutable bytes.
+_native_channels: ContextVar[tuple[tuple[str, bytes], ...]] = ContextVar("native_rgbd_channels", default=())
+
+
+def _decode_channel(encoded: str) -> bytes:
+    for text, raw in _native_channels.get():
+        if encoded is text:
+            return raw
+    return base64.b64decode(encoded, validate=True)
+
+
+def _validated_channels(
+    width: int, height: int, rgb_text: str, depth_text: str, mask_text: str | None,
+) -> tuple[str, str, str, str]:
+    try:
+        rgb = _decode_channel(rgb_text)
+        depth = _decode_channel(depth_text)
+        with Image.open(io.BytesIO(rgb)) as image:
+            if image.format != "PNG" or image.size != (width, height):
+                raise ValueError("RGB PNG dimensions do not match registered depth")
+            if image.mode != "RGB":
+                raise ValueError("RGB PNG must use RGB color encoding")
+            image.verify()
+    except (OSError, ValueError) as exc:
+        raise ValueError("invalid RGB-D image encoding") from exc
+    if len(depth) != width * height * 4:
+        raise ValueError("depth size must equal width * height * float32")
+    expected_mask = _validated_depth_mask(depth)
+    if mask_text is None:
+        mask_text = base64.b64encode(expected_mask).decode("ascii")
+    else:
+        try:
+            supplied_mask = _decode_channel(mask_text)
+        except (ValueError, binascii.Error) as exc:
+            raise ValueError("invalid depth mask encoding") from exc
+        if supplied_mask != expected_mask:
+            raise ValueError("valid mask must match positive finite depth")
+    return (mask_text, hashlib.sha256(rgb).hexdigest(), hashlib.sha256(depth).hexdigest(),
+            hashlib.sha256(expected_mask).hexdigest())
+
+
+_cached_channels = lru_cache(maxsize=2)(_validated_channels)
+
+
 class RGBDObservation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -86,31 +132,16 @@ class RGBDObservation(BaseModel):
         object.__setattr__(self, "observation_id", self.frame_id)
         if self.captured_at.tzinfo is None:
             raise ValueError("captured_at must include timezone")
-        try:
-            rgb = base64.b64decode(self.rgb_png_base64, validate=True)
-            depth = base64.b64decode(self.depth_float32_base64, validate=True)
-            with Image.open(io.BytesIO(rgb)) as image:
-                if image.format != "PNG" or image.size != (self.width, self.height):
-                    raise ValueError("RGB PNG dimensions do not match registered depth")
-                if image.mode != "RGB":
-                    raise ValueError("RGB PNG must use RGB color encoding")
-                image.verify()
-        except (OSError, ValueError) as exc:
-            raise ValueError("invalid RGB-D image encoding") from exc
-        if len(depth) != self.width * self.height * 4:
-            raise ValueError("depth size must equal width * height * float32")
-        expected_mask = _validated_depth_mask(depth)
+        # An unusually long external mask must never increase retained cache size.
+        maximum_mask_length = 4 * ((self.width * self.height + 2) // 3)
+        validate = (_cached_channels if self.valid_mask_base64 is None
+                    or len(self.valid_mask_base64) <= maximum_mask_length else _validated_channels)
+        mask_text, rgb_hash, depth_hash, mask_hash = validate(
+            self.width, self.height, self.rgb_png_base64, self.depth_float32_base64,
+            self.valid_mask_base64,
+        )
         if self.valid_mask_base64 is None:
-            object.__setattr__(
-                self, "valid_mask_base64", base64.b64encode(expected_mask).decode("ascii")
-            )
-        else:
-            try:
-                supplied_mask = base64.b64decode(self.valid_mask_base64, validate=True)
-            except (ValueError, binascii.Error) as exc:
-                raise ValueError("invalid depth mask encoding") from exc
-            if supplied_mask != expected_mask:
-                raise ValueError("valid mask must match positive finite depth")
+            object.__setattr__(self, "valid_mask_base64", mask_text)
         fx, fy, cx, cy = self.intrinsics
         if not all(math.isfinite(v) for v in self.intrinsics + self.camera_to_world):
             raise ValueError("camera calibration must be finite")
@@ -146,9 +177,9 @@ class RGBDObservation(BaseModel):
             "height": self.height,
             "intrinsics": self.intrinsics,
             "camera_to_world": self.camera_to_world,
-            "rgb_sha256": hashlib.sha256(rgb).hexdigest(),
-            "depth_sha256": hashlib.sha256(depth).hexdigest(),
-            "mask_sha256": hashlib.sha256(expected_mask).hexdigest(),
+            "rgb_sha256": rgb_hash,
+            "depth_sha256": depth_hash,
+            "mask_sha256": mask_hash,
         }
         checksum = hashlib.sha256(json.dumps(checksum_fields, sort_keys=True).encode()).hexdigest()
         if self.checksum_sha256 and self.checksum_sha256 != checksum:
@@ -272,25 +303,29 @@ def observation_from_sensor_frame(
     image = Image.frombytes("RGB", (frame.width, frame.height), frame.rgb)
     output = io.BytesIO()
     image.save(output, format="PNG", compress_level=png_compress_level)
-    return RGBDObservation.model_validate(
-        {
-            "frame_id": frame.frame_id,
-            "captured_at": frame.captured_at,
-            "sim_time_s": frame.sim_time_s,
-            "width": frame.width,
-            "height": frame.height,
-            "rgb_png_base64": base64.b64encode(output.getvalue()).decode("ascii"),
-            "depth_float32_base64": base64.b64encode(
-                struct.pack(f"<{len(frame.depth)}f", *frame.depth)
-            ).decode("ascii"),
-            "intrinsics": frame.intrinsics,
-            "camera_to_world": frame.camera_to_world,
-            "source": source,
-            "scene_id": frame.scene_id,
-            "episode_id": frame.episode_id,
-            "calibration_version": frame.calibration_version,
-            "valid_mask_base64": base64.b64encode(frame.valid_mask).decode("ascii")
-            if frame.valid_mask is not None
-            else None,
-        }
-    )
+    raw = [output.getvalue(), struct.pack(f"<{len(frame.depth)}f", *frame.depth)]
+    if frame.valid_mask is not None:
+        raw.append(frame.valid_mask if type(frame.valid_mask) is bytes else bytes(memoryview(frame.valid_mask).cast("B")))
+    channels = tuple((base64.b64encode(value).decode("ascii"), value) for value in raw)
+    token = _native_channels.set(channels)
+    try:
+        return RGBDObservation.model_validate(
+            {
+                "frame_id": frame.frame_id,
+                "captured_at": frame.captured_at,
+                "sim_time_s": frame.sim_time_s,
+                "width": frame.width,
+                "height": frame.height,
+                "rgb_png_base64": channels[0][0],
+                "depth_float32_base64": channels[1][0],
+                "intrinsics": frame.intrinsics,
+                "camera_to_world": frame.camera_to_world,
+                "source": source,
+                "scene_id": frame.scene_id,
+                "episode_id": frame.episode_id,
+                "calibration_version": frame.calibration_version,
+                "valid_mask_base64": channels[2][0] if len(channels) == 3 else None,
+            }
+        )
+    finally:
+        _native_channels.reset(token)
