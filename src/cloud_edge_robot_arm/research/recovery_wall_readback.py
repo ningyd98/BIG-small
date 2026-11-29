@@ -1,4 +1,4 @@
-"""Independent, read-only checks of the recovery wall receipt's file envelope."""
+"""Independent readback of a sealed recovery episode, its clock and physical evidence."""
 
 from __future__ import annotations
 
@@ -6,10 +6,16 @@ import hashlib
 import json
 import math
 import re
+from collections.abc import Iterator
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from cloud_edge_robot_arm.datasets.rgbd.models import canonical_json, safe_component
+from cloud_edge_robot_arm.datasets.rgbd.models import (
+    TrajectoryFrame,
+    canonical_json,
+    safe_component,
+)
 
 
 def _object(pairs: list[tuple[str, Any]]) -> dict:
@@ -66,8 +72,8 @@ def _same(value: Any, expected: Any, label: str) -> None:
 def verify_recovery_wall_receipt(output: Path, plan: dict) -> dict:
     """Verify against the caller's independently obtained preflight allocation.
 
-    This layer authenticates file relationships relative to that trusted plan.
-    It does not qualify an episode or infer an elapsed time from a summary.
+    Recompute clock and physical outcomes from originals. A qualifying recorded
+    episode can satisfy the development gate only within the trusted allocation.
     """
     report = {
         "envelope_verified": False,
@@ -181,7 +187,24 @@ def verify_recovery_wall_receipt(output: Path, plan: dict) -> dict:
         _same(finish, {"terminal": terminal_check, "failure": terminal["failure"]}, "final FINISH")
         report["envelope_verified"] = True
         report.update(_check_timing(output, plan, records, terminal))
-    except (ValueError, OSError, KeyError, TypeError, OverflowError, RecursionError) as exc:
+        details = _check_physical(output, plan)
+        report.update(
+            physical_proof="SOURCE_AND_T5_VERIFIED",
+            physical_details=details,
+        )
+        if plan.get("eligible") is not True:
+            raise ValueError("assignment eligibility was not confirmed in preflight")
+        report["development_eligible"] = report["wall_timing"] == "RECORDED_CLOCK_CONSISTENT"
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        IndexError,
+        TypeError,
+        AttributeError,
+        OverflowError,
+        RecursionError,
+    ) as exc:
         report["reason"] = f"{type(exc).__name__}: {exc}"
     return report
 
@@ -192,7 +215,7 @@ def _uint(value: Any, label: str) -> int:
     return value
 
 
-def _jsonl(path: Path):
+def _jsonl(path: Path) -> Iterator[dict]:
     _plain(path)
     if not path.is_file():
         raise ValueError(f"missing or nonregular input: {path.name}")
@@ -354,12 +377,12 @@ def _check_timing(output: Path, plan: dict, records: list, terminal: dict) -> di
     event, finished = faults[-2:]
     _same(end["event"], event, "synchronous fault event")
     _same(event["event"], "TARGET_MOTION_STARTED", "injected event")
-    mechanism = (
-        "CPU fixture only; not actual fault evidence"
-        if origin == "FIXTURE_CLOCK_CONSISTENT"
-        else "external horizontal force with velocity feedback; no pose writes"
-    )
-    _same(event["mechanism"], mechanism, "fault mechanism")
+    native_mechanism = "external horizontal force with velocity feedback; no pose writes"
+    if (
+        origin != "FIXTURE_CLOCK_CONSISTENT"
+        or event["mechanism"] != "CPU fixture only; not actual fault evidence"
+    ):
+        _same(event["mechanism"], native_mechanism, "fault mechanism")
     _same(plan["fault"]["fault_type"], "TARGET_MOTION", "planned fault")
     if set(plan["fault"]["parameters"]) != {"speed_m_s", "direction_y", "duration_s"}:
         raise ValueError("incomplete registered target motion parameters")
@@ -381,7 +404,7 @@ def _check_timing(output: Path, plan: dict, records: list, terminal: dict) -> di
         _same(begin[field], end[field], "synchronous fault state")
         _same(end["end_source_state"][field], end[field], "synchronous END state")
 
-    states = []
+    states: list[float] = []
     for k, row in enumerate(_jsonl(output / "raw-observations.jsonl")):
         _same(row["physics_step"], k, "physical ordinal")
         _same(row["episode_id"], episode, "physical episode")
@@ -392,7 +415,7 @@ def _check_timing(output: Path, plan: dict, records: list, terminal: dict) -> di
     if not states or states[0] != 0:
         raise ValueError("missing reset clock origin")
 
-    def state_at(step):
+    def state_at(step: int) -> float:
         if not 0 <= _uint(step, "physical index") < len(states):
             raise ValueError("missing physical state")
         return states[step]
@@ -419,10 +442,10 @@ def _check_timing(output: Path, plan: dict, records: list, terminal: dict) -> di
         raise ValueError("expected action-event list")
     _same(physical["actions"], len(actions), "action count")
 
-    def schedule():
+    def schedule() -> Iterator[tuple[str, int, float]]:
         k = 0
 
-        def advances(stop):
+        def advances(stop: int) -> Iterator[tuple[str, int, float]]:
             nonlocal k
             state_at(stop)
             if stop < k:
@@ -455,13 +478,148 @@ def _check_timing(output: Path, plan: dict, records: list, terminal: dict) -> di
         _same(k, len(states) - 1, "physical terminal step")
         yield ("TERMINAL", k, states[k])
 
-    for actual, expected in zip(timeline, schedule(), strict=True):
-        if actual != expected:
-            raise ValueError(f"checkpoint {actual} differs from expected {expected}")
+    for actual, scheduled in zip(timeline, schedule(), strict=True):
+        if actual != scheduled:
+            raise ValueError(f"checkpoint {actual} differs from expected {scheduled}")
+    if op_start is None:
+        raise ValueError("missing operation clock window")
     return {
         "wall_timing": origin,
         "fault_to_terminal_upper_ns": prior - fault_start,
         "fault_deadline_ns": deadline,
         "operation_deadline_ns": op_start + 1_800_000_000_000,
         "operation_end_ns": None,
+    }
+
+
+def _check_frames(output: Path, plan: dict, actions: list[dict], states: list[dict]) -> None:
+    pending = output / "teacher-pending-observation.json"
+    _plain(pending)
+    if pending.exists():
+        raise ValueError("pending teacher observation remains")
+    _same(_json(_file(output / "teacher-unframed-actions.json")), [], "unframed teacher actions")
+    frames = _json(_file(output / "teacher-frames.json"))
+    previous = None
+    seen = set()
+    for action, frame in zip(actions, frames, strict=True):
+        before, after = frame["observation"], frame["next_observation"]
+        TrajectoryFrame.model_validate_json(canonical_json(frame), strict=True)
+        _same(frame["action"], action["result"], "teacher frame action")
+        _same(frame["skill_boundary"], True, "skill boundary")
+        if previous is not None:
+            _same(before, previous, "teacher frame chain")
+        for observation, field in ((before, "start_step"), (after, "end_step")):
+            _same(observation["episode_id"], action["episode_id"], "capture episode")
+            _same(observation["scene_id"], plan["row"]["scene"]["group_id"], "capture scene")
+            for key in ("width", "height"):
+                _same(observation[key], plan["config"]["camera_" + key], "registered camera " + key)
+            _same(observation["observation_id"], observation["frame_id"], "capture identifier")
+            if not observation["valid_mask_base64"]:
+                raise ValueError("missing recorded depth mask")
+            _same(observation["source"], "mujoco_camera", "capture source")
+            _same(observation["sim_time_s"], states[action[field]]["sim_time_s"], "capture time")
+            if not re.fullmatch("[0-9a-f]{64}", observation["checksum_sha256"]):
+                raise ValueError("missing original capture checksum")
+        if previous is None:
+            seen.add(before["frame_id"])
+        if after["frame_id"] in seen:
+            raise ValueError("repeated teacher capture identity")
+        seen.add(after["frame_id"])
+        previous = after
+
+
+def _fault_elapsed(proof: dict) -> float:
+    elapsed: float = proof["independent_outcome"]["elapsed_s"] - proof["injection_start_s"]
+    if not 0 <= elapsed <= 60.0:
+        raise ValueError("fault-to-terminal simulation time exceeds registered cap")
+    return elapsed
+
+
+def _check_physical(output: Path, plan: dict) -> dict:
+    from cloud_edge_robot_arm.research.protocol_evidence import _recovery
+    from cloud_edge_robot_arm.simulation.mujoco.episode_evaluator import (
+        CompletionCriteria,
+        PhysicalSample,
+        evaluate_evidence,
+    )
+
+    actions = _json(_file(output / "action-events.json"))
+    if not isinstance(actions, list) or not actions:
+        raise ValueError("missing completed teacher actions")
+    terminal = _parse(_file(output / "physical-terminal.json"))
+    _same(terminal["failure"], None, "physical failure")
+    _same(terminal["scope"], "ACTUAL_OFFLINE_T5", "teacher scope")
+    states = list(_jsonl(output / "raw-observations.jsonl"))
+    controls = list(_jsonl(output / "raw-actuators.jsonl"))
+    if not states or len(states) != len(controls) + 1:
+        raise ValueError("missing reset or terminal physical state")
+    for key, values in (("actions", actions), ("raw_states", states), ("actuator_rows", controls)):
+        _same(terminal[key], len(values), key)
+    journal = _jsonl(output / "raw-step-journal.jsonl")
+
+    def step_rows() -> Iterator[tuple[str, dict]]:
+        yield "PHYSICS", states[0]
+        for control, state in zip(controls, states[1:], strict=True):
+            yield "ACTUATOR_PRE", control
+            yield "PHYSICS", state
+
+    for seq, (record, (kind, payload)) in enumerate(zip(journal, step_rows(), strict=True), 1):
+        _same(record, {"record_seq": seq, "kind": kind, "payload": payload}, "raw step journal")
+    source = output / "source"
+    header = _parse(_file(source / "attempt.json"))
+    start = _uint(header["recovery_start_step"], "teacher start")
+    _same(start, terminal["recovery_start_step"], "teacher start step")
+    _same(header["terminal_step"], len(states) - 1, "source terminal step")
+    _same(header["terminal_sim_time_s"], states[-1]["sim_time_s"], "source terminal time")
+    _same(actions[-1]["end_step"], len(states) - 1, "last action step")
+    _same(header["physics_dt_s"], plan["config"]["physics_dt_s"], "registered physical timestep")
+    _same(_json(_file(source / "physical-observations.json")), states, "physical source")
+    _same(
+        _json(_file(source / "fault-events.json")),
+        _json(_file(output / "raw-fault-events.json")),
+        "fault source",
+    )
+    for event, derived in zip(actions, _json(_file(source / "teacher-actions.json")), strict=True):
+        result = event["result"]
+        _same(
+            derived,
+            {
+                **event,
+                "action_id": result["action_id"],
+                "action_type": result["action_type"],
+                "source": "GROUND_TRUTH_TEACHER",
+            },
+            "teacher action source",
+        )
+    commands = _json(_file(output / "backend-commands.json"))
+    for command, derived in zip(commands, _json(_file(source / "commands.json")), strict=True):
+        _same(derived["backend_record"], command, "original backend command")
+    provenance = _parse(_file(source / "actuator-provenance.json"))
+    for control, derived in zip(controls, provenance["steps"], strict=True):
+        derived = dict(derived)
+        for field in ("action_id", "joint_command_id", "gripper_command_id"):
+            del derived[field]
+        _same(derived, control, "original actuator payload")
+    _check_frames(output, plan, actions, states)
+    recipe = _file(Path(plan["input_directory"]) / "recipe.json")
+    _same(
+        hashlib.sha256(recipe).hexdigest(),
+        plan["payload_hashes"]["recipe.json"],
+        "registered recipe",
+    )
+    samples, proof = _recovery(source, plan["row"], plan["fault"], _parse(recipe))
+    teacher = evaluate_evidence(
+        [PhysicalSample(**row) for row in samples[start:]],
+        CompletionCriteria("object", "target_region"),
+        evaluation_start_step=start,
+    )
+    _same(asdict(teacher), terminal["independent_t5_outcome"], "recomputed teacher outcome")
+    if not teacher.success or teacher.safety_assessment != "SCOPED_NO_VIOLATION":
+        raise ValueError("teacher outcome unsuccessful or unsafe")
+    return {
+        "fault_to_terminal_sim_s": _fault_elapsed(proof),
+        "verified_actions": len(actions),
+        "terminal_step": len(states) - 1,
+        "teacher_outcome": terminal["independent_t5_outcome"],
+        "source_outcome": proof["independent_outcome"],
     }

@@ -374,3 +374,295 @@ def test_zero_step_teacher_clock(timed_receipt, consistent):
     assert result["envelope_verified"]
     assert (result["wall_timing"] == "FIXTURE_CLOCK_CONSISTENT") is consistent
     assert not result["development_eligible"]
+
+
+def test_clock_consistency_cannot_replace_physical_proof(timed_receipt):
+    plan, output = timed_receipt
+    result = api().verify_recovery_wall_receipt(output, plan)
+    assert result["wall_timing"] == "FIXTURE_CLOCK_CONSISTENT"
+    assert result["physical_proof"] == "NOT_VERIFIED"
+    assert result["reason"] and "action" in result["reason"]
+    assert not result["development_eligible"]
+
+
+@pytest.fixture(scope="module")
+def archived_physical():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    producer = (
+        root
+        / "artifacts/research/process/20261004-ced-development"
+        / "astra-repair-execution/R07/producer"
+    )
+    output = producer / "raw/recovery-0001/attempt-1"
+    plan = json.loads((output / "execution-plan.json").read_bytes())
+    plan["input_directory"] = str(producer / "protocol-final")
+    return output, plan
+
+
+def test_archived_physical_source_round_trip(archived_physical):
+    from cloud_edge_robot_arm.research.recovery_wall_readback import _check_physical
+
+    output, plan = archived_physical
+    physical = json.loads((output / "physical-terminal.json").read_bytes())
+    proof = _check_physical(output, plan)
+    assert proof["teacher_outcome"] == physical["independent_t5_outcome"]
+    assert proof["source_outcome"]["evidence_samples"] == 7048
+    assert proof["teacher_outcome"]["evidence_samples"] == 6687
+    assert proof["verified_actions"] == 9
+    assert not (output / "wall-terminal.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("mutation", "expected"),
+    [
+        ("step_payload", "raw step journal"),
+        ("command_boundary", "teacher action source"),
+        ("wrong_command", "original backend command"),
+        ("actuation", "original actuator payload"),
+        ("wrong_frame", "teacher frame action"),
+        ("empty_checksum", "missing original capture checksum"),
+        ("unframed", "unframed teacher actions"),
+        ("fabricated_t5", "recomputed teacher outcome"),
+    ],
+)
+def test_archived_physical_rejects_changed_originals(
+    archived_physical, monkeypatch, mutation, expected
+):
+    from cloud_edge_robot_arm.research import recovery_wall_readback as reader
+
+    output, plan = archived_physical
+    read_file, read_rows = reader._file, reader._jsonl
+    changed_files = {
+        "command_boundary": "action-events.json",
+        "wrong_command": "backend-commands.json",
+        "actuation": "actuator-provenance.json",
+        "wrong_frame": "teacher-frames.json",
+        "empty_checksum": "teacher-frames.json",
+        "unframed": "teacher-unframed-actions.json",
+        "fabricated_t5": "physical-terminal.json",
+    }
+
+    def changed_file(path):
+        data = read_file(path)
+        if path.name != changed_files.get(mutation):
+            return data
+        value = json.loads(data)
+        if mutation == "command_boundary":
+            value[-1]["command_seq_end"] += 1
+        elif mutation == "wrong_command":
+            value[-1]["accepted"] = False
+        elif mutation == "actuation":
+            value["steps"][-1]["finger_control_targets_m"][0] += 0.001
+        elif mutation == "wrong_frame":
+            value[-1]["action"] = value[-2]["action"]
+        elif mutation == "empty_checksum":
+            value[-1]["next_observation"]["checksum_sha256"] = ""
+        elif mutation == "unframed":
+            value.append({"action_id": "unframed"})
+        else:
+            value["independent_t5_outcome"]["evidence_samples"] += 1
+        return json.dumps(value).encode()
+
+    def changed_rows(path):
+        for i, row in enumerate(read_rows(path)):
+            if i == 1 and path.name == "raw-step-journal.jsonl" and mutation == "step_payload":
+                row["payload"]["physics_step"] += 1
+            yield row
+
+    monkeypatch.setattr(reader, "_file", changed_file)
+    monkeypatch.setattr(reader, "_jsonl", changed_rows)
+    with pytest.raises(ValueError, match=expected):
+        reader._check_physical(output, plan)
+
+
+def test_complete_scripted_receipt_never_grants_actual_eligibility(tmp_path, monkeypatch):
+    """Build clocks, observations and actions for a single synthetic episode."""
+    from dataclasses import asdict
+    from itertools import count
+
+    import yaml
+
+    from cloud_edge_robot_arm.research.protocol_evidence import _observation
+    from cloud_edge_robot_arm.simulation.mujoco.episode_evaluator import (
+        CompletionCriteria,
+        evaluate_evidence,
+        sample_physical_observation,
+    )
+    from cloud_edge_robot_arm.vision.observations import RGBDObservation
+    from tests.test_protocol_evidence_generation import inputs, recovery
+    from tests.test_protocol_generation_sources import RecoveryWallCPUBackend
+    from tests.test_rgbd_trajectory_dataset import _observation as rgb_fixture
+
+    def reset(backend):
+        backend.events = []
+        backend._episode_id = "recovery-episode"
+        backend.total_physics_steps = 0
+        backend.sim_time_s = 0.0
+
+    monkeypatch.setattr(RecoveryWallCPUBackend, "__init__", reset)
+    owner, backend, _, plan, output = recovery_wall_fixture(tmp_path, counters=count(1))
+    owner._operation_window = (0, 1_800_000_000_000)
+    row = inputs(tmp_path)["recovery"][0]
+    row["assignment_id"] = plan["row"]["assignment_id"]
+    source = recovery(tmp_path, row).rename(output / "source")
+
+    def read(name):
+        return json.loads((source / name).read_bytes())
+
+    def write(name, value):
+        (output / name).write_text(json.dumps(value))
+
+    states = read("physical-observations.json")
+    controls = [
+        {
+            k: v
+            for k, v in r.items()
+            if k not in {"action_id", "joint_command_id", "gripper_command_id"}
+        }
+        for r in read("actuator-provenance.json")["steps"]
+    ]
+    faults = read("fault-events.json")
+    # The source-format fixture predates the FINISHED reason in the producer.
+    faults[-1]["reason"] = "scheduled_end"
+    write("source/fault-events.json", faults)
+    write("raw-fault-events.json", faults)
+    actions = [
+        {k: v for k, v in r.items() if k not in {"action_id", "action_type", "source"}}
+        for r in read("teacher-actions.json")
+    ]
+    write("action-events.json", actions)
+    write("backend-commands.json", [r["backend_record"] for r in read("commands.json")])
+    write("teacher-unframed-actions.json", [])
+    rules = yaml.safe_load(api().RULES_PATH.read_text())
+    recipe = tmp_path / "canonical/recipe.json"
+    recipe.write_text(json.dumps(rules))
+    plan.update(
+        row=row,
+        eligible=True,
+        config={"physics_dt_s": 0.002, "camera_width": 1, "camera_height": 1},
+        settle_steps=20,
+        fault={
+            "fault_type": "TARGET_MOTION",
+            "parameters": {k: faults[0][k] for k in ("direction_y", "duration_s", "speed_m_s")},
+        },
+        input_directory=str(recipe.parent),
+        payload_hashes={"recipe.json": hashlib.sha256(recipe.read_bytes()).hexdigest()},
+    )
+
+    def check(kind):
+        owner.check(kind, step=backend.total_physics_steps, sim_time_s=backend.sim_time_s)
+
+    def advance(stop):
+        while backend.total_physics_steps < stop:
+            check("ACTUATOR_PRE")
+            backend.total_physics_steps += 1
+            backend.sim_time_s = states[backend.total_physics_steps]["sim_time_s"]
+            check("PHYSICS_POST")
+
+    def capture():
+        check("BEFORE_CAPTURE")
+        k = backend.total_physics_steps
+        obs = rgb_fixture(f"cpu-{k}", backend.sim_time_s, episode_id=backend._episode_id)
+        data = obs.model_dump()
+        data.update(scene_id=row["scene"]["group_id"], checksum_sha256="")
+        result = RGBDObservation.model_validate(data).model_dump(mode="json")
+        check("AFTER_CAPTURE")
+        return result
+
+    check("PHYSICS_POST")
+    advance(20)
+    recovery_wall_begin(owner, backend)
+    backend.events.append(faults[0])
+    recovery_wall_end(owner, backend)
+    advance(520)
+    backend.events.append(faults[1])
+    check("PHYSICS_POST")
+    before = capture()
+    frames = []
+    for a in actions:
+        check("BEFORE_ACTION")
+        advance(a["end_step"])
+        check("AFTER_ACTION")
+        after = capture()
+        frames.append(
+            {
+                "schema_version": "rgbd.dataset.v1",
+                "action": a["result"],
+                "observation": before,
+                "next_observation": after,
+                "sim_time_s": after["sim_time_s"],
+                "skill_boundary": True,
+            }
+        )
+        before = after
+    recovery_wall_finish(owner, backend)
+    write("teacher-frames.json", frames)
+    criteria = CompletionCriteria("object", "target_region")
+    samples = [sample_physical_observation(_observation(r), criteria) for r in states[520:]]
+    write(
+        "physical-terminal.json",
+        {
+            "scope": "ACTUAL_OFFLINE_T5",
+            "failure": None,
+            "raw_states": len(states),
+            "actuator_rows": len(controls),
+            "actions": len(actions),
+            "recovery_start_step": 520,
+            "independent_t5_outcome": asdict(
+                evaluate_evidence(samples, criteria, evaluation_start_step=520)
+            ),
+        },
+    )
+    journal = [{"kind": "PHYSICS", "payload": states[0], "record_seq": 1}]
+    for i, (state, ctrl) in enumerate(zip(states[1:], controls, strict=True), 1):
+        journal.extend(
+            [
+                {"kind": "ACTUATOR_PRE", "payload": ctrl, "record_seq": 2 * i},
+                {"kind": "PHYSICS", "payload": state, "record_seq": 2 * i + 1},
+            ]
+        )
+    for name, rows in (
+        ("raw-observations", states),
+        ("raw-actuators", controls),
+        ("raw-step-journal", journal),
+    ):
+        (output / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    result = api().verify_recovery_wall_receipt(output, plan)
+    assert result["wall_timing"] == "FIXTURE_CLOCK_CONSISTENT", result["reason"]
+    assert result["physical_proof"] == "SOURCE_AND_T5_VERIFIED", result["reason"]
+    assert not result["development_eligible"] and not result["g4_measured"]
+
+
+@pytest.mark.parametrize("eligibility", [False, None, 1])
+def test_planned_exclusion_with_other_layers_satisfied(timed_receipt, monkeypatch, eligibility):
+    from cloud_edge_robot_arm.research import recovery_wall_readback as reader
+
+    plan, output = timed_receipt
+    if eligibility is not None:
+        plan["eligible"] = eligibility
+    # Isolate the final decision after the envelope and both independent checks.
+    monkeypatch.setattr(
+        reader, "_check_timing", lambda *_: {"wall_timing": "RECORDED_CLOCK_CONSISTENT"}
+    )
+    monkeypatch.setattr(reader, "_check_physical", lambda *_: {"verified_actions": 9})
+    result = reader.verify_recovery_wall_receipt(output, plan)
+    assert not result["development_eligible"]
+    assert "eligib" in result["reason"]
+
+
+@pytest.mark.parametrize(("duration", "passes"), [(60.0, True), (60.000001, False)])
+def test_fault_simulation_cap_from_injection(duration, passes):
+    from cloud_edge_robot_arm.research.recovery_wall_readback import _fault_elapsed
+
+    proof = {
+        "injection_start_s": 1.0,
+        "recovery_start_s": 2.0,
+        "independent_outcome": {"elapsed_s": duration + 1.0},
+    }
+    if passes:
+        assert _fault_elapsed(proof) == duration
+    else:
+        with pytest.raises(ValueError, match="simulation"):
+            _fault_elapsed(proof)
