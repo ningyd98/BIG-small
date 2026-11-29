@@ -1,0 +1,40 @@
+..FF..                                                                   [100%]
+=================================== FAILURES ===================================
+________ test_runtime_rechecks_lease_after_sampling_robot_state[cancel] ________
+src/cloud_edge_robot_arm/research/pilot_worker.py:493: in check_active
+    self._read_lease()
+src/cloud_edge_robot_arm/research/pilot_worker.py:470: in _read_lease
+    read_visual_worker_lease(
+src/cloud_edge_robot_arm/vision/worker_owner.py:170: in read_visual_worker_lease
+    raise ValueError("worker job identity/status/lease source invalid")
+E   ValueError: worker job identity/status/lease source invalid
+
+The above exception was the direct cause of the following exception:
+tests/test_pilot_visual_worker.py:685: in test_runtime_rechecks_lease_after_sampling_robot_state
+    module.run_pilot_visual_worker(**kwargs)
+src/cloud_edge_robot_arm/research/pilot_worker.py:734: in run_pilot_visual_worker
+    owner.check_active()
+src/cloud_edge_robot_arm/research/pilot_worker.py:495: in check_active
+    raise RuntimeError("pilot current worker lease source unavailable") from error
+E   RuntimeError: pilot current worker lease source unavailable
+_______ test_runtime_rechecks_lease_after_sampling_robot_state[release] ________
+src/cloud_edge_robot_arm/research/pilot_worker.py:493: in check_active
+    self._read_lease()
+src/cloud_edge_robot_arm/research/pilot_worker.py:470: in _read_lease
+    read_visual_worker_lease(
+src/cloud_edge_robot_arm/vision/worker_owner.py:179: in read_visual_worker_lease
+    raise ValueError("unique live job lease required")
+E   ValueError: unique live job lease required
+
+The above exception was the direct cause of the following exception:
+tests/test_pilot_visual_worker.py:685: in test_runtime_rechecks_lease_after_sampling_robot_state
+    module.run_pilot_visual_worker(**kwargs)
+src/cloud_edge_robot_arm/research/pilot_worker.py:734: in run_pilot_visual_worker
+    owner.check_active()
+src/cloud_edge_robot_arm/research/pilot_worker.py:495: in check_active
+    raise RuntimeError("pilot current worker lease source unavailable") from error
+E   RuntimeError: pilot current worker lease source unavailable
+=========================== short test summary info ============================
+FAILED tests/test_pilot_visual_worker.py::test_runtime_rechecks_lease_after_sampling_robot_state[cancel]
+FAILED tests/test_pilot_visual_worker.py::test_runtime_rechecks_lease_after_sampling_robot_state[release]
+2 failed, 4 passed, 17 deselected in 4.63s

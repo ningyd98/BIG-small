@@ -1,0 +1,33 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "a34bc061baab40c769f42f06c69c7ebc42b51d78",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-native-monitor-call-cost-20261129/monitor.public.json": "36fd41ef27964cb75a1a817d5329202adbc8ecbc239064893d13816c7d53911d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-native-monitor-call-cost-20261129/result.public.json": "3a495fbc961316190f6665cdbb69f9725687759987a6c892ddc986f4245638f3",
+    "src/cloud_edge_robot_arm/research/pilot_worker.py": "b471d9e50ac7dd8033b4084085fa0ae3cc8292904d891fc6342db17af8cba612",
+    "src/cloud_edge_robot_arm/vision/worker_runtime.py": "e999fcb0811be8ffba5b67b5c72e82dd54960309b0a8d581770f1c6064c1984a",
+    "src/cloud_edge_robot_arm/vision/worker_owner.py": "ba8b26824cf60018350bc197ba10fe42f04991b3e92740fc0be55e06860d8220",
+    "src/cloud_edge_robot_arm/vision/execution.py": "3200406ed37d3b45ec094ed65cb9ea2f871de682dd7e5d889f057d2a41878d31",
+    "src/cloud_edge_robot_arm/simulation_runtime/sqlite_repository.py": "7d88d90290e7c227b94a8053ea2a9adef9bb4d0862d27668061a25e66bf5093b",
+    "tests/test_pilot_visual_worker.py": "f942c8362a3484e0829fa7a9d78fffdfaef09bd170da53728010ccbef6e8067e"
+  },
+  "failure": "Original STEP_TIMEOUT 8.217196182 s; 50 lease reads in 25 samples.",
+  "hypothesis": "The two reads can have different valid outcomes even with identical immutable worker source and repository. A peer commit may occur while robot state is being obtained.",
+  "scope": "Exercise actual PilotWorkerAttempt, VisualWorkerRuntime and _VisualEpisode.check_active with a software robot state getter, independent SQLite peer and disposable attempts. Add regression for the inter-read window.",
+  "checks": [
+    "unchanged",
+    "peer heartbeat",
+    "peer cancel",
+    "peer release",
+    "peer ends attempt",
+    "heartbeat failure before state sample"
+  ],
+  "admission": "Verify all source hashes. Build new temporary jobs only; no existing job mutation.",
+  "acceptance": "Check actual ordering, first and second read results or original stop reasons; preserve independent runtime check if stale observations are disproved. No suppression of a check.",
+  "limits": {
+    "native": 0,
+    "hardware": 0,
+    "formal": 0,
+    "remote": 0
+  }
+}

@@ -607,3 +607,89 @@ def test_pilot_pipeline_cancel_during_settle_stops_before_cloud_or_controller(
     jobs, job = current_job()
     assert job.status == RuntimeJobStatus.CANCELLED
     assert jobs.list_attempts(job.run_id)[0].ended_at is not None
+
+
+@pytest.mark.parametrize("change", ["unchanged", "heartbeat", "cancel", "release", "end_attempt", "heartbeat_error", "expires"])
+def test_runtime_rechecks_lease_after_sampling_robot_state(tmp_path, assignments, monkeypatch, change):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from cloud_edge_robot_arm.vision import worker_runtime
+    from cloud_edge_robot_arm.vision.execution import _EpisodeStopped, _VisualEpisode
+
+    module, kwargs, _, _, _ = pipeline(monkeypatch, tmp_path, assignments)
+    finish_episode = module.run_visual_episode
+    events = []
+    observations = {}
+    verified = False
+
+    def episode(planner, robot, capture, policy):
+        nonlocal verified
+        runtime = policy.worker_runtime
+        owner = policy.cancelled.__self__
+        source = runtime.source
+        assert source is owner.source and source.job_repository is owner.jobs
+        peer = SQLiteSimulationJobRepository(owner.jobs.database_path)
+        read_state = robot.get_state
+
+        def sample():
+            events.append("state")
+            if change == "heartbeat":
+                peer.heartbeat_lease(source.lease_id, lease_ttl_seconds=90)
+            elif change == "cancel":
+                peer.request_cancel(source.job_id)
+            elif change == "release":
+                peer.release_lease(source.lease_id)
+            elif change == "end_attempt":
+                peer.finish_attempt(source.job_id, attempt=owner._attempt.attempt, result="FAILED",
+                                    error="peer finished", artifact_paths={})
+            return read_state()
+
+        def traced(label):
+            def read(*args, **kwargs):
+                events.append(label)
+                if change == "expires" and label == "runtime":
+                    kwargs["now"] = observations["pilot"].expires_at
+                observations[label] = read_visual_worker_lease(*args, **kwargs)
+                return observations[label]
+            return read
+
+        active = object.__new__(_VisualEpisode)
+        active.policy = policy
+        active.backend = robot._backend
+        active.worker_runtime = runtime
+        active.deadline = float("inf")
+        active.robot = SimpleNamespace(get_state=sample)
+        with monkeypatch.context() as patch:
+            patch.setattr(module, "read_visual_worker_lease", traced("pilot"))
+            patch.setattr(worker_runtime, "read_visual_worker_lease", traced("runtime"))
+            if change == "heartbeat_error":
+                patch.setattr(owner, "_heartbeat_error", RuntimeError("heartbeat unavailable"))
+                with pytest.raises(_EpisodeStopped, match="^CANCELLED$"):
+                    active.check_active()
+                assert events == ["pilot"]
+            elif change in {"cancel", "release", "end_attempt", "expires"}:
+                with pytest.raises(_EpisodeStopped, match="^WORKER_RUNTIME_SOURCE_INVALID$") as failure:
+                    active.check_active()
+                assert str(failure.value.__cause__) == "live worker lease source unavailable"
+                assert set(observations) == {"pilot"}
+            else:
+                active.check_active()
+                first, second = observations["pilot"], observations["runtime"]
+                assert (first.job_id, first.attempt, first.lease_id) == (second.job_id, second.attempt, second.lease_id)
+                assert second.observed_at >= first.observed_at
+                assert (first.lease_state_hash != second.lease_state_hash) == (change == "heartbeat")
+            if change != "heartbeat_error":
+                assert events == ["pilot", "state", "runtime"]
+        verified = True
+        return finish_episode(planner, robot, capture, policy)
+
+    monkeypatch.setattr(module, "run_visual_episode", episode)
+    cleanup = nullcontext()
+    if change == "end_attempt":
+        cleanup = pytest.raises(RuntimeError, match="attempt source")
+    elif change in {"cancel", "release"}:
+        cleanup = pytest.raises(RuntimeError, match="pilot current worker lease source unavailable")
+    with cleanup:
+        module.run_pilot_visual_worker(**kwargs)
+    assert verified
