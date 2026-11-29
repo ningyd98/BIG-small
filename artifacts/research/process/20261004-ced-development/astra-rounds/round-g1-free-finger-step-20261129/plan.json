@@ -1,0 +1,34 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "bd81c7d279f9196228d39998fe6780b4ecd74d02",
+  "cases": [
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02"
+  ],
+  "asset": "experiments/results/g1-complete-cv-repair-20261125/builds/15b4f5af48b0f07fbdf4a81c50d9f3d1e2f8277eafb15dc5a4eee3f471ff7687/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml",
+  "failure": "t01 闭爪后第 1264、1265 步无接触却出现双侧大于 1 N 的反力估计。",
+  "hypothesis": "步初静力项与平均加速度错相，按原 RK4 对无接触运动作单步预测可消除该误报。",
+  "scope": "每个原间隔从九轴编码器独立初始化一个禁接触的冻结模型，保留重力、被动力和执行器，按原命令顺序求一步。t01 有登记实际控制量时优先使用，缺失处复建关节限差及重力补偿。",
+  "preconditions": "封存 SHA、资产、原时钟、控制步序和原件身份一致。只读取机器人 q/dq、命令和时间供预测。接触对只用于事后计分。",
+  "validation": "由速度残差乘步初质量矩阵指轴行除以步长，保持每指 1 N 阈值不调参。t01 全部原窗口和留出 t02 自 120 步至原停。保留状态变化、错判及原误报的逐项结果。",
+  "boundary": "每个间隔孤立一次 CPU 预测，两次独立冷读合计预算为两轨各自有效间隔数的两倍。零新机器人动作、采图和正式试次。区间等效载荷不授权在线运输。",
+  "inputs": {
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/instance/receipt.json": "badfec929f291e071f7e8b92238c15fe0e2ae64e06024c33d5183352283c253d",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/instance/acquisition-seal.json": "317402de1f0ea7819cd9db497de36465b5fe599ac018e006ad4fe242198b7e24",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/instance/offline-truth.json": "9516089d79da380bee5a3c7f74e433a74ea7f4fdeb65dc60b54149d203f64514",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/instance/run.json": "f098c2784f68b45b1e3996dd67cf523e6b576c3b0f2e5c3fcf9119bfbf2859c9",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/instance/backend-commands.json": "7532fba9ff9c4686e5f29627f770f6127e0a383893205fc1dc97be5be536e0a7",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/lift-qualification-trace.json": "e0d580321dbec13188bbd1e6f2c9a638a7184f3dfd12a5ca5a718c845ebf2fb9",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/15b4f5af48b0f07fbdf4a81c50d9f3d1e2f8277eafb15dc5a4eee3f471ff7687/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/15b4f5af48b0f07fbdf4a81c50d9f3d1e2f8277eafb15dc5a4eee3f471ff7687/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "a5dd9bbeb1ffeacba8b9a36b946d8fa1c048d446e9acdf3d0d42e2641e2aa8ce",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-interframe-clearance-20261129/result.public.json": "90a7550e30c00f3f4f68a94f4e3dca002bc1b890e28e100c54b3293e307e2b38",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-finger-load-observer-20261129/result.public.json": "46fd65f8367914431754749bbc47a29d83d44606701c3a17181f67834752a034",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-finger-load-observer-20261129/read_load.py": "4ec0758e54b3ecc9aed0b129975c62e885dbea44795e8795a422cdb2ba05c01e",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02/instance/receipt.json": "5e7cfdef08ab244182cd3eafad62021ee1bb3d7aef8b54d9725ff7f0b0949e16",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02/instance/acquisition-seal.json": "2ca68827a115585fba19343e41fe31322e7ecb2d8af0fadfb0779f794fe32b0b",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02/instance/backend-commands.json": "470f8876f27d4cc6bdf8c4a8d634db89a0ebb2de375293e7a22bc2a373e08e9b",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02/instance/offline-truth.json": "89f1b46e365304748ae8243ba7959b294b839b8bcef2cd6c272026eb0043284c",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02/allocation.json": "b39063b55558a4369e069646cfbacfc3385083d39a746722d13b55d892064af0",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/allocation.json": "071834958fecdb7d9278f86b7123c8262de8aaf065104708c3480c35f374de34"
+  }
+}
