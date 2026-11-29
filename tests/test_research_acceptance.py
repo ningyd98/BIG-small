@@ -632,3 +632,79 @@ def test_g2_relative_reduction_uses_paired_request_totals(joint_total, expected)
     result = api("statistics").EffectEstimate(**metrics["effects"]["G2_REQUESTS"])
     assert result.point == (110 - joint_total) / 110
     assert api("acceptance").improvement_status(result, 0.3) == expected
+
+
+@pytest.mark.parametrize("count", [None, 2, 601, 600.0, True])
+def test_secondary_cost_targets_require_exact_public_pair_count(count):
+    from tests.test_research_assignments import frozen
+
+    metrics = {
+        "scope": "SOFTWARE_ONLY",
+        "effects": {key: effect(0.4, 0.2, 0.6).__dict__ for key in ("G2A_BYTES", "G2A_DURATION")},
+    }
+    if count is not None:
+        metrics["main_paired_group_denominator"] = count
+    result = next(
+        v
+        for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+        if v.goal_id == "G2a"
+    )
+    assert result.status == "INSUFFICIENT_EVIDENCE"
+    assert set(result.estimate.values()) == {"INSUFFICIENT_EVIDENCE"}
+
+
+@pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+@pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+def test_secondary_cost_domains_check_their_own_denominator(key, count):
+    from tests.test_research_assignments import frozen
+
+    effects = {name: dict(effect(0.4, 0.2, 0.6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+    if count is None:
+        del effects[key]["denominator"]
+    else:
+        effects[key]["denominator"] = count
+    metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+    result = next(
+        v
+        for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+        if v.goal_id == "G2a"
+    )
+    assert result.status == "INSUFFICIENT_EVIDENCE"
+    assert result.estimate == {
+        name: "INSUFFICIENT_EVIDENCE" if name == key else "PASS" for name in effects
+    }
+
+
+@pytest.mark.parametrize(
+    "byte_effect,time_effect,expected",
+    [
+        ((0.25, 0.1, 0.5), (0.15, 0.05, 0.4), ("PASS", "PASS", "PASS")),
+        ((0.2, 0.1, 0.4), (0.2, 0.1, 0.4), ("FAIL", "PASS", "FAIL")),
+        (
+            (0.3, 0, 0.5),
+            (None, None, None),
+            ("INSUFFICIENT_EVIDENCE", "INSUFFICIENT_EVIDENCE", "INSUFFICIENT_EVIDENCE"),
+        ),
+        (None, (0.20, 0.1, 0.4), ("NOT_RUN", "PASS", "INSUFFICIENT_EVIDENCE")),
+        (None, None, ("NOT_RUN", "NOT_RUN", "NOT_RUN")),
+    ],
+)
+def test_secondary_full_denominator_respects_separate_targets(byte_effect, time_effect, expected):
+    from tests.test_research_assignments import frozen
+
+    estimates = {
+        key: effect(*values).__dict__
+        for key, values in (("G2A_BYTES", byte_effect), ("G2A_DURATION", time_effect))
+        if values is not None
+    }
+    metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": estimates}
+    result = next(
+        v
+        for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+        if v.goal_id == "G2a"
+    )
+    assert result.status == expected[2]
+    if estimates:
+        assert result.estimate == dict(
+            zip(("G2A_BYTES", "G2A_DURATION"), expected[:2], strict=True)
+        )

@@ -192,10 +192,7 @@ def evaluate_goals(
     adjusted = holm_adjust(
         {key: float(value) if value is not None else 1.0 for key, value in raw_p.items()}
     )
-    estimates = {
-        key: _effect(effects, key)
-        for key in (*protocol.spec.hypothesis_family, "G2A_BYTES", "G2A_DURATION")
-    }
+    estimates = {key: _effect(effects, key) for key in protocol.spec.hypothesis_family}
     verdicts: dict[str, GoalVerdict] = {}
     for goal in GOAL_IDS:
         verdicts[goal] = GoalVerdict(
@@ -272,9 +269,17 @@ def evaluate_goals(
             evidence_scope=scope,
         )
     secondary: dict[str, GoalStatus] = {}
+    complete_pairs = type(required) is int and required > 0 and type(n) is int and n == required
     for key, target in (("G2A_BYTES", 0.25), ("G2A_DURATION", 0.15)):
-        estimate = estimates[key]
-        secondary[key] = improvement_status(estimate, target) if estimate is not None else "NOT_RUN"
+        if key not in effects:
+            secondary[key] = "NOT_RUN"
+            continue
+        raw = effects[key]
+        count = raw.get("denominator") if isinstance(raw, Mapping) else None
+        if not complete_pairs or type(count) is not int or count != required:
+            secondary[key] = "INSUFFICIENT_EVIDENCE"
+            continue
+        secondary[key] = improvement_status(EffectEstimate(**raw), target)
     if any(status != "NOT_RUN" for status in secondary.values()):
         secondary_status: GoalStatus = (
             "PASS"

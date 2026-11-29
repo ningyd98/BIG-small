@@ -1,0 +1,453 @@
+FFFFFFFFFFFFFFF.....                                                     [100%]
+=================================== FAILURES ===================================
+______ test_secondary_cost_targets_require_exact_public_pair_count[None] _______
+
+count = None
+
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, True])
+    def test_secondary_cost_targets_require_exact_public_pair_count(count):
+        from tests.test_research_assignments import frozen
+    
+        metrics = {"scope": "SOFTWARE_ONLY", "effects": {
+            key: effect(0.4, 0.2, 0.6).__dict__ for key in ("G2A_BYTES", "G2A_DURATION")
+        }}
+        if count is not None:
+            metrics["main_paired_group_denominator"] = count
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:648: AssertionError
+________ test_secondary_cost_targets_require_exact_public_pair_count[2] ________
+
+count = 2
+
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, True])
+    def test_secondary_cost_targets_require_exact_public_pair_count(count):
+        from tests.test_research_assignments import frozen
+    
+        metrics = {"scope": "SOFTWARE_ONLY", "effects": {
+            key: effect(0.4, 0.2, 0.6).__dict__ for key in ("G2A_BYTES", "G2A_DURATION")
+        }}
+        if count is not None:
+            metrics["main_paired_group_denominator"] = count
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:648: AssertionError
+_______ test_secondary_cost_targets_require_exact_public_pair_count[601] _______
+
+count = 601
+
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, True])
+    def test_secondary_cost_targets_require_exact_public_pair_count(count):
+        from tests.test_research_assignments import frozen
+    
+        metrics = {"scope": "SOFTWARE_ONLY", "effects": {
+            key: effect(0.4, 0.2, 0.6).__dict__ for key in ("G2A_BYTES", "G2A_DURATION")
+        }}
+        if count is not None:
+            metrics["main_paired_group_denominator"] = count
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:648: AssertionError
+______ test_secondary_cost_targets_require_exact_public_pair_count[600.0] ______
+
+count = 600.0
+
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, True])
+    def test_secondary_cost_targets_require_exact_public_pair_count(count):
+        from tests.test_research_assignments import frozen
+    
+        metrics = {"scope": "SOFTWARE_ONLY", "effects": {
+            key: effect(0.4, 0.2, 0.6).__dict__ for key in ("G2A_BYTES", "G2A_DURATION")
+        }}
+        if count is not None:
+            metrics["main_paired_group_denominator"] = count
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:648: AssertionError
+______ test_secondary_cost_targets_require_exact_public_pair_count[True] _______
+
+count = True
+
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, True])
+    def test_secondary_cost_targets_require_exact_public_pair_count(count):
+        from tests.test_research_assignments import frozen
+    
+        metrics = {"scope": "SOFTWARE_ONLY", "effects": {
+            key: effect(0.4, 0.2, 0.6).__dict__ for key in ("G2A_BYTES", "G2A_DURATION")
+        }}
+        if count is not None:
+            metrics["main_paired_group_denominator"] = count
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:648: AssertionError
+___ test_secondary_cost_domains_check_their_own_denominator[None-G2A_BYTES] ____
+
+key = 'G2A_BYTES', count = None
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+>       result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      if v.goal_id == "G2a")
+
+tests/test_research_acceptance.py:663: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/cloud_edge_robot_arm/research/acceptance.py:196: in evaluate_goals
+    key: _effect(effects, key)
+         ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+values = {'G2A_BYTES': {'adjusted_p_value': 0.001, 'lower95': 0.2, 'method': 'SOFTWARE_ONLY', 'one_sided_lower95': 0.2, ...}, 'G2A_DURATION': {'adjusted_p_value': 0.001, 'denominator': 600, 'lower95': 0.2, 'method': 'SOFTWARE_ONLY', ...}}
+key = 'G2A_BYTES'
+
+    def _effect(values: Mapping[str, Any], key: str) -> EffectEstimate | None:
+        raw = values.get(key)
+>       return EffectEstimate(**raw) if isinstance(raw, Mapping) else None
+               ^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: EffectEstimate.__init__() missing 1 required positional argument: 'denominator'
+
+src/cloud_edge_robot_arm/research/acceptance.py:134: TypeError
+__ test_secondary_cost_domains_check_their_own_denominator[None-G2A_DURATION] __
+
+key = 'G2A_DURATION', count = None
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+>       result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      if v.goal_id == "G2a")
+
+tests/test_research_acceptance.py:663: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/cloud_edge_robot_arm/research/acceptance.py:196: in evaluate_goals
+    key: _effect(effects, key)
+         ^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+values = {'G2A_BYTES': {'adjusted_p_value': 0.001, 'denominator': 600, 'lower95': 0.2, 'method': 'SOFTWARE_ONLY', ...}, 'G2A_DURATION': {'adjusted_p_value': 0.001, 'lower95': 0.2, 'method': 'SOFTWARE_ONLY', 'one_sided_lower95': 0.2, ...}}
+key = 'G2A_DURATION'
+
+    def _effect(values: Mapping[str, Any], key: str) -> EffectEstimate | None:
+        raw = values.get(key)
+>       return EffectEstimate(**raw) if isinstance(raw, Mapping) else None
+               ^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: EffectEstimate.__init__() missing 1 required positional argument: 'denominator'
+
+src/cloud_edge_robot_arm/research/acceptance.py:134: TypeError
+_____ test_secondary_cost_domains_check_their_own_denominator[2-G2A_BYTES] _____
+
+key = 'G2A_BYTES', count = 2
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:665: AssertionError
+___ test_secondary_cost_domains_check_their_own_denominator[2-G2A_DURATION] ____
+
+key = 'G2A_DURATION', count = 2
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:665: AssertionError
+____ test_secondary_cost_domains_check_their_own_denominator[601-G2A_BYTES] ____
+
+key = 'G2A_BYTES', count = 601
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:665: AssertionError
+__ test_secondary_cost_domains_check_their_own_denominator[601-G2A_DURATION] ___
+
+key = 'G2A_DURATION', count = 601
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+        result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                      if v.goal_id == "G2a")
+>       assert result.status == "INSUFFICIENT_EVIDENCE"
+E       AssertionError: assert 'PASS' == 'INSUFFICIENT_EVIDENCE'
+E         
+E         - INSUFFICIENT_EVIDENCE
+E         + PASS
+
+tests/test_research_acceptance.py:665: AssertionError
+___ test_secondary_cost_domains_check_their_own_denominator[600.0-G2A_BYTES] ___
+
+key = 'G2A_BYTES', count = 600.0
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+>       result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      if v.goal_id == "G2a")
+
+tests/test_research_acceptance.py:663: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/cloud_edge_robot_arm/research/acceptance.py:196: in evaluate_goals
+    key: _effect(effects, key)
+         ^^^^^^^^^^^^^^^^^^^^^
+src/cloud_edge_robot_arm/research/acceptance.py:134: in _effect
+    return EffectEstimate(**raw) if isinstance(raw, Mapping) else None
+           ^^^^^^^^^^^^^^^^^^^^^
+<string>:12: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EffectEstimate(point=0.4, lower95=0.2, upper95=0.6, p_value=0.001, adjusted_p_value=0.001, denominator=600.0, method='SOFTWARE_ONLY', one_sided_lower95=0.2, one_sided_upper95=0.6)
+
+    def __post_init__(self) -> None:
+        if type(self.denominator) is not int or self.denominator < 0 or not self.method:
+>           raise ValueError("effect denominator/method invalid")
+E           ValueError: effect denominator/method invalid
+
+src/cloud_edge_robot_arm/research/statistics.py:34: ValueError
+_ test_secondary_cost_domains_check_their_own_denominator[600.0-G2A_DURATION] __
+
+key = 'G2A_DURATION', count = 600.0
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+>       result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      if v.goal_id == "G2a")
+
+tests/test_research_acceptance.py:663: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/cloud_edge_robot_arm/research/acceptance.py:196: in evaluate_goals
+    key: _effect(effects, key)
+         ^^^^^^^^^^^^^^^^^^^^^
+src/cloud_edge_robot_arm/research/acceptance.py:134: in _effect
+    return EffectEstimate(**raw) if isinstance(raw, Mapping) else None
+           ^^^^^^^^^^^^^^^^^^^^^
+<string>:12: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EffectEstimate(point=0.4, lower95=0.2, upper95=0.6, p_value=0.001, adjusted_p_value=0.001, denominator=600.0, method='SOFTWARE_ONLY', one_sided_lower95=0.2, one_sided_upper95=0.6)
+
+    def __post_init__(self) -> None:
+        if type(self.denominator) is not int or self.denominator < 0 or not self.method:
+>           raise ValueError("effect denominator/method invalid")
+E           ValueError: effect denominator/method invalid
+
+src/cloud_edge_robot_arm/research/statistics.py:34: ValueError
+___ test_secondary_cost_domains_check_their_own_denominator[False-G2A_BYTES] ___
+
+key = 'G2A_BYTES', count = False
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+>       result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      if v.goal_id == "G2a")
+
+tests/test_research_acceptance.py:663: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/cloud_edge_robot_arm/research/acceptance.py:196: in evaluate_goals
+    key: _effect(effects, key)
+         ^^^^^^^^^^^^^^^^^^^^^
+src/cloud_edge_robot_arm/research/acceptance.py:134: in _effect
+    return EffectEstimate(**raw) if isinstance(raw, Mapping) else None
+           ^^^^^^^^^^^^^^^^^^^^^
+<string>:12: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EffectEstimate(point=0.4, lower95=0.2, upper95=0.6, p_value=0.001, adjusted_p_value=0.001, denominator=False, method='SOFTWARE_ONLY', one_sided_lower95=0.2, one_sided_upper95=0.6)
+
+    def __post_init__(self) -> None:
+        if type(self.denominator) is not int or self.denominator < 0 or not self.method:
+>           raise ValueError("effect denominator/method invalid")
+E           ValueError: effect denominator/method invalid
+
+src/cloud_edge_robot_arm/research/statistics.py:34: ValueError
+_ test_secondary_cost_domains_check_their_own_denominator[False-G2A_DURATION] __
+
+key = 'G2A_DURATION', count = False
+
+    @pytest.mark.parametrize("key", ["G2A_BYTES", "G2A_DURATION"])
+    @pytest.mark.parametrize("count", [None, 2, 601, 600.0, False])
+    def test_secondary_cost_domains_check_their_own_denominator(key, count):
+        from tests.test_research_assignments import frozen
+    
+        effects = {name: dict(effect(.4, .2, .6).__dict__) for name in ("G2A_BYTES", "G2A_DURATION")}
+        if count is None:
+            del effects[key]["denominator"]
+        else:
+            effects[key]["denominator"] = count
+        metrics = {"scope": "SOFTWARE_ONLY", "main_paired_group_denominator": 600, "effects": effects}
+>       result = next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      if v.goal_id == "G2a")
+
+tests/test_research_acceptance.py:663: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/cloud_edge_robot_arm/research/acceptance.py:196: in evaluate_goals
+    key: _effect(effects, key)
+         ^^^^^^^^^^^^^^^^^^^^^
+src/cloud_edge_robot_arm/research/acceptance.py:134: in _effect
+    return EffectEstimate(**raw) if isinstance(raw, Mapping) else None
+           ^^^^^^^^^^^^^^^^^^^^^
+<string>:12: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EffectEstimate(point=0.4, lower95=0.2, upper95=0.6, p_value=0.001, adjusted_p_value=0.001, denominator=False, method='SOFTWARE_ONLY', one_sided_lower95=0.2, one_sided_upper95=0.6)
+
+    def __post_init__(self) -> None:
+        if type(self.denominator) is not int or self.denominator < 0 or not self.method:
+>           raise ValueError("effect denominator/method invalid")
+E           ValueError: effect denominator/method invalid
+
+src/cloud_edge_robot_arm/research/statistics.py:34: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_research_acceptance.py::test_secondary_cost_targets_require_exact_public_pair_count[None]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_targets_require_exact_public_pair_count[2]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_targets_require_exact_public_pair_count[601]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_targets_require_exact_public_pair_count[600.0]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_targets_require_exact_public_pair_count[True]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[None-G2A_BYTES]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[None-G2A_DURATION]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[2-G2A_BYTES]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[2-G2A_DURATION]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[601-G2A_BYTES]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[601-G2A_DURATION]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[600.0-G2A_BYTES]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[600.0-G2A_DURATION]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[False-G2A_BYTES]
+FAILED tests/test_research_acceptance.py::test_secondary_cost_domains_check_their_own_denominator[False-G2A_DURATION]
+15 failed, 5 passed, 44 deselected in 0.38s
