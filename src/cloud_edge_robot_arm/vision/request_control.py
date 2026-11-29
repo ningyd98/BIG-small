@@ -63,16 +63,21 @@ def bounded_model_call[T](
     cancelled: Callable[[], bool] | None = None,
     resource_key: str = "visual-provider",
     on_wait: Callable[[], object] | None = None,
+    on_wait_until: Callable[[float], object] | None = None,
 ) -> T:
     if not math.isfinite(timeout_s) or timeout_s <= 0:
         raise ModelCallTimedOut("visual request deadline expired")
     deadline = time.monotonic() + timeout_s
 
-    def check() -> None:
+    def check(wait_until: float | None = None) -> None:
         if cancelled is not None and cancelled():
             raise ModelCallCancelled("visual request cancelled; result discarded")
         if on_wait is not None:
             on_wait()
+        if wait_until is not None and on_wait_until is not None:
+            on_wait_until(wait_until)
+            if cancelled is not None and cancelled():
+                raise ModelCallCancelled("visual request cancelled; result discarded")
         if time.monotonic() >= deadline:
             raise ModelCallTimedOut("visual request deadline expired; result discarded")
 
@@ -82,6 +87,8 @@ def bounded_model_call[T](
         check()
         if slot.acquire(timeout=min(0.025, max(0, deadline - time.monotonic()))):
             break
+        if on_wait_until is not None:
+            check(time.monotonic())
     try:
         check()
     except BaseException:
@@ -89,10 +96,16 @@ def bounded_model_call[T](
         raise
     result: queue.Queue[tuple[bool, object]] = queue.Queue(maxsize=1)
 
+    finished_at: float | None = None
+
     def invoke() -> None:
+        nonlocal finished_at
         try:
-            result.put((True, call()))
+            value = call()
+            finished_at = time.monotonic()
+            result.put((True, value))
         except BaseException as exc:
+            finished_at = time.monotonic()
             result.put((False, exc))
         finally:
             # Only the actual request can free capacity, even if the caller left.
@@ -104,8 +117,12 @@ def bounded_model_call[T](
         try:
             ok, value = result.get(timeout=min(0.025, max(0, deadline - time.monotonic())))
         except queue.Empty:
+            if on_wait_until is not None:
+                polled_at = time.monotonic()
+                cutoff = finished_at
+                check(min(polled_at, cutoff) if cutoff is not None else polled_at)
             continue
-        check()
+        check(finished_at)
         if not ok:
             raise cast(BaseException, value)
         return cast(T, value)

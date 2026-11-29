@@ -1116,7 +1116,8 @@ class _VisualEpisode:
                     timeout_s=timeout,
                     cancelled=self.policy.cancelled,
                     resource_key=self.planner.base_url,
-                    on_wait=self.wait_clock.advance_wait if self.wait_clock is not None else None,
+                    on_wait_until=(self.wait_clock.advance_wait_until
+                                   if self.wait_clock is not None else None),
                 )
             finally:
                 self._worker_plan_wait_claim = None

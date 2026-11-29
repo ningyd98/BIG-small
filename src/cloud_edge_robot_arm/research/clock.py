@@ -19,8 +19,11 @@ class ExperimentClock:
         self._wait_anchor = time.monotonic()
 
     def advance_wait(self) -> None:
-        now = time.monotonic()
-        steps = int((now - self._wait_anchor) / self._dt)
+        self.advance_wait_until(time.monotonic())
+
+    def advance_wait_until(self, observed_at: float) -> None:
+        """Account for whole physics ticks through an observed request timestamp."""
+        steps = max(0, int((observed_at - self._wait_anchor) / self._dt))
         if steps:
             self._advance(steps)
             self._wait_steps += steps

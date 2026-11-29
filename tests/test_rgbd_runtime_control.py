@@ -363,3 +363,36 @@ def test_dispatcher_reports_latest_real_worker_heartbeat(tmp_path):
     timestamp = datetime.now(UTC)
     dispatcher._workers[0].heartbeat_at = timestamp.isoformat()
     assert dispatcher.workers()[0].heartbeat_at == timestamp
+
+
+def test_timed_wait_includes_occupied_slot_and_checks_deadline_after_drain():
+    from cloud_edge_robot_arm.vision.request_control import ModelCallTimedOut, bounded_model_call
+
+    occupied = threading.Event()
+    release = threading.Event()
+
+    def holder():
+        occupied.set()
+        assert release.wait(2)
+
+    key = "timed-slot"
+    other = threading.Thread(target=lambda: bounded_model_call(holder, timeout_s=2, resource_key=key))
+    other.start()
+    assert occupied.wait(2)
+    called = []
+    cutoffs = []
+
+    def tick(until):
+        cutoffs.append(until)
+        release.set()
+
+    try:
+        assert bounded_model_call(lambda: called.append(True) or 42, timeout_s=2,
+                                  resource_key=key, on_wait_until=tick) == 42
+    finally:
+        release.set()
+        other.join(2)
+    assert not other.is_alive() and called == [True]
+    assert len(cutoffs) >= 2 and cutoffs == sorted(cutoffs)
+    with pytest.raises(ModelCallTimedOut):
+        bounded_model_call(lambda: 42, timeout_s=.03, on_wait_until=lambda _: time.sleep(.06))

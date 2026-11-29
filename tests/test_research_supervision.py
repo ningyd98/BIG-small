@@ -77,3 +77,34 @@ def test_wall_wait_callback_keeps_main_thread_responsive():
     assert result == "response"
     assert len(calls) >= 2
     assert set(calls) == {main_thread}
+
+
+def test_request_clock_stops_at_reply_while_owner_drains_wait_steps():
+    from cloud_edge_robot_arm.research.clock import ExperimentClock
+
+    release = threading.Event()
+    reply = threading.Event()
+    cutoffs = []
+    callback_ended = []
+    steps = []
+    clock = ExperimentClock(.001, steps.append)
+
+    def call():
+        assert release.wait(2)
+        reply.set()
+        return 42
+
+    def advance(cutoff):
+        cutoffs.append(cutoff)
+        if not release.is_set():
+            release.set()
+            assert reply.wait(2)
+            time.sleep(.05)
+            callback_ended.append(time.monotonic())
+        clock.advance_wait_until(cutoff)
+
+    clock.begin_wait()
+    assert bounded_model_call(call, timeout_s=2, on_wait_until=advance) == 42
+    assert len(cutoffs) >= 2 and sum(steps) > 0
+    assert cutoffs[-1] < callback_ended[0]
+    assert cutoffs == sorted(cutoffs)
