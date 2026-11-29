@@ -26,6 +26,7 @@ class RuntimeSpy:
         # SOFTWARE_ONLY：沿用非local的durable编排预算，不认证worker所有权。
         self._local_mode = False
         self.episode_id = "software-runtime-episode"
+        self.registered_episode_id = self.episode_id
         self.is_adopted = False
         self.bootstrap = SimpleNamespace(planning_source_usable=True, digest=lambda: "a" * 64)
         self.verification_state = VerificationBudgetState.start(VerificationBudget(2, 0, 3, 120))

@@ -704,7 +704,7 @@ class _VisualEpisode:
             raise _EpisodeStopped("CANCELLED")
         runtime = self.worker_runtime
         if runtime is not None:
-            if self.backend._episode_id != runtime.episode_id:
+            if self.backend._episode_id != runtime.registered_episode_id:
                 raise _EpisodeStopped("WORKER_BACKEND_EPISODE_CHANGED")
             _, self.budget = self.worker_call(lambda: runtime.check_active_state(self.robot.get_state()))
         if self.budget.exhausted_reason is not None:

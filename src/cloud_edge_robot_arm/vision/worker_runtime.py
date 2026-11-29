@@ -354,6 +354,7 @@ class VisualWorkerRuntime:
         if type(source) is not WorkerRuntimeSource or type(role_binding) is not RoleRuntimeBinding:
             raise TypeError("concrete worker source and role binding required")
         self.source = source
+        self._registered_episode_id = episode_id
         self.role_binding = role_binding
         self._operational_owner = (
             _consume_handoff(
@@ -1562,6 +1563,11 @@ class VisualWorkerRuntime:
         return self.bootstrap.terminal_reason == "original_adopted"
 
     @property
+    def registered_episode_id(self) -> str:
+        """Identity bound during initialization or validated restart."""
+        return self._registered_episode_id
+
+    @property
     def episode_id(self) -> str:
         return self.bootstrap.episode_id
 
@@ -1612,6 +1618,8 @@ class VisualWorkerRuntime:
         ).status != "VALID":
             raise RuntimeError("original operational task/verification window unavailable")
         record = self.bootstrap
+        if record.episode_id != self.registered_episode_id:
+            raise RuntimeError("durable bootstrap episode differs from registered worker")
         self._validate_role_sources(record.verification_limits, local_definition=self._local_mode)
         if type(robot_state) is not RobotState or (
             not robot_state.connected or robot_state.estop_engaged or robot_state.collision_detected

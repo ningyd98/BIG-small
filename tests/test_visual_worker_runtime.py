@@ -574,6 +574,9 @@ def test_active_check_returns_its_own_live_budget(runtime_source, monkeypatch, a
     lease, budget = owner.check_active_state(robot)
     assert isinstance(lease, WorkerLeaseObservation) and asdict(budget) == expected
     assert bootstrap.call_count == 1 and observer.call_count == int(adopted)
+    bootstrap.return_value = Mock(episode_id="different-durable-episode")
+    with pytest.raises(RuntimeError, match="durable bootstrap episode differs"):
+        owner.check_active_state(robot)
     bootstrap.return_value = None
     with pytest.raises(RuntimeError, match="bootstrap source missing"):
         owner.check_active_state(robot)
