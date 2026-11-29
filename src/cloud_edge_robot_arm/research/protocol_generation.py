@@ -502,11 +502,14 @@ def _payloads_match(directory: Path, header: dict) -> None:
             raise ValueError("protocol payload drift")
 
 
-def _allocation_records(directory: Path, pools: dict, allowed_hashes: set[str]) -> dict:
+def _allocation_records(
+    directory: Path, pools: dict, allowed_hashes: set[str], *, verify_results: bool = False
+) -> dict:
     """Read the canonical consumed ledger; missing outputs remain consumed."""
     _plain_path(directory)
     allowed_ids = {row["assignment_id"] for row in pools["recovery"]}
     records: dict[str, dict[int, dict]] = {}
+    seen_outputs: set[Path] = set()
     for path in sorted(directory.glob("*.json")):
         _plain_path(path)
         record = _read(path)
@@ -524,9 +527,19 @@ def _allocation_records(directory: Path, pools: dict, allowed_hashes: set[str]) 
         _plain_path(output)
         if str(output.resolve()) != record["output"]:
             raise ValueError("canonical allocation output path mismatch")
-        result = _read(output / "result.json") if (output / "result.json").is_file() else None
+        if verify_results and output in seen_outputs:
+            raise ValueError("canonical allocations share an output")
+        seen_outputs.add(output)
+        terminal = output / "result.json"
+        _plain_path(terminal)
+        result = _read(terminal) if terminal.is_file() else None
         if result is not None:
-            _plain_path(output / "result.json")
+            if verify_results and (
+                result.get("assignment_id") != assignment
+                or type(result.get("attempt")) is not int
+                or result["attempt"] != ordinal
+            ):
+                raise ValueError("canonical result identity differs from its allocation")
             if result["status"] not in {"PROVEN", "FAILED", "INCOMPLETE", "EXCLUDED"}:
                 raise ValueError("unknown canonical allocation result status")
         records.setdefault(assignment, {})[ordinal] = {"record": record, "result": result}
@@ -540,37 +553,67 @@ def _allocation_records(directory: Path, pools: dict, allowed_hashes: set[str]) 
     return records
 
 
+_V3_WALL_CONTRACT = {
+    "scope": "DEVELOPMENT",
+    "clock": "CLOCK_BOOTTIME",
+    "fault_limit_ns": 60_000_000_000,
+    "operation_limit_ns": 1_800_000_000_000,
+    "fault_sim_limit_s": 60.0,
+    "formal_wall_accepted": False,
+    "g4_measured": False,
+}
+
+
 def prepare_successor_generation(
     predecessor: Path, output: Path, *, expected_predecessor_hash: str
 ) -> dict:
-    """Pure CPU, one v2 overlay; preserve original inputs/evidence/consumed ledger."""
+    """Prepare a CPU-only successor against the registered origin and its shared ledger."""
     _plain_path(predecessor)
+    _plain_path(predecessor / "generation.json")
     prior = _read(predecessor / "generation.json")
+    v3 = prior["schema_version"] == "ced.recovery-generation.v2"
     if (
-        prior["schema_version"] != "ced.recovery-generation.v1"
+        prior["schema_version"] not in {"ced.recovery-generation.v1", "ced.recovery-generation.v2"}
         or prior["protocol_directory"] != str(predecessor.resolve())
         or content_digest(prior) != expected_predecessor_hash
     ):
         raise ValueError("reviewed initial predecessor hash/namespace mismatch")
-    _payloads_match(predecessor, prior)
+    inputs = predecessor
+    allowed = {expected_predecessor_hash}
+    additions = {}
+    if v3:
+        inputs, origin = _verified_parent(
+            predecessor, prior, "ced.recovery-generation.v1", exact_archive=True
+        )
+        if prior["allocation_directory"] != str((inputs / "allocations").resolve()):
+            raise ValueError("canonical predecessor allocation directory mismatch")
+        origin_hash = content_digest(origin)
+        allowed.add(origin_hash)
+        additions = {
+            "origin_directory": str(inputs.resolve()),
+            "origin_protocol_hash": origin_hash,
+            "origin_manifest_sha256": _hash(inputs / "generation.json"),
+            "wall_contract": dict(_V3_WALL_CONTRACT),
+        }
+    _payloads_match(inputs, prior)
     if prior["environment"] != _environment():
         raise ValueError("predecessor environment drift")
-    inventory = _read(predecessor / "history.json")
+    inventory = _read(inputs / "history.json")
     if not inventory["complete"] or not prior["history_complete"]:
         raise ValueError("predecessor history closure incomplete")
     for entry in inventory["entries"]:
         _plain_path(Path(entry["path"]))
         if _hash(Path(entry["path"])) != entry["sha256"]:
             raise ValueError("predecessor history source drift")
-    pools = _read(predecessor / "pools.json")
+    pools = _read(inputs / "pools.json")
     _verify_frozen_pool_source(prior, pools)
     _pool_check(pools, set(pools["_evidence"]["excluded_groups"]))
     if not _topology_complete(
         {k: v for k, v in pools.items() if not k.startswith("_")}, "ced.research.v2"
     ):
         raise ValueError("predecessor complete3260v2 topology required")
-    allocations = predecessor / "allocations"
-    records = _allocation_records(allocations, pools, {expected_predecessor_hash})
+    allocations = inputs / "allocations"
+    records = _allocation_records(allocations, pools, allowed, verify_results=v3)
     evidence: dict[str, str] = {}
     roots = []
     for assignment, attempts in records.items():
@@ -604,7 +647,8 @@ def prepare_successor_generation(
     _write(output / "predecessor-generation.json", prior)
     header = {
         **prior,
-        "schema_version": "ced.recovery-generation.v2",
+        **additions,
+        "schema_version": "ced.recovery-generation.v3" if v3 else "ced.recovery-generation.v2",
         "protocol_directory": str(output.resolve()),
         "predecessor_directory": str(predecessor.resolve()),
         "predecessor_protocol_hash": expected_predecessor_hash,
@@ -630,66 +674,121 @@ def prepare_successor_generation(
     }
 
 
+def _verified_parent(
+    protocol: Path, header: dict, parent_version: str, *, exact_archive: bool
+) -> tuple[Path, dict]:
+    """Verify an overlay against its original parent namespace and frozen evidence."""
+    _plain_path(protocol / "predecessor-generation.json")
+    inputs = Path(header["predecessor_directory"])
+    _plain_path(inputs)
+    _plain_path(inputs / "generation.json")
+    prior = _read(inputs / "generation.json")
+    if (
+        prior["schema_version"] != parent_version
+        or prior["protocol_directory"] != str(inputs.resolve())
+        or content_digest(prior) != header["predecessor_protocol_hash"]
+        or _hash(inputs / "generation.json") != header["predecessor_manifest_sha256"]
+        or _hash(protocol / "predecessor-generation.json") != header["predecessor_archive_sha256"]
+        or _read(protocol / "predecessor-generation.json") != prior
+        or header["payload_hashes"] != prior["payload_hashes"]
+        or ("pool_source" in header) != ("pool_source" in prior)
+        or header.get("pool_source") != prior.get("pool_source")
+        or any(
+            header[k] != prior[k]
+            for k in (
+                "seed",
+                "history_complete",
+                "config",
+                "settle_steps",
+                "provider_calls",
+                "implicit_retries",
+            )
+        )
+    ):
+        raise ValueError("immutable predecessor manifest/payload/config drift")
+    if exact_archive:
+        archive = protocol / "source-archive"
+        _plain_path(archive)
+        members = set()
+        for member in archive.rglob("*"):
+            _plain_path(member)
+            if member.is_file():
+                members.add(str(member.relative_to(archive)))
+        expected_archive = {
+            **header["source_hashes"],
+            "tests/test_protocol_generation_sources.py": header["source_archive_hashes"][
+                "tests/test_protocol_generation_sources.py"
+            ],
+        }
+        if members != set(expected_archive) or header["source_archive_hashes"] != expected_archive:
+            raise ValueError("successor source archive membership or runtime hashes differ")
+    for name, digest in header["source_archive_hashes"].items():
+        if Path(name).is_absolute() or ".." in Path(name).parts:
+            raise ValueError("source archive path invalid")
+        path = protocol / "source-archive" / name
+        _plain_path(path)
+        if _hash(path) != digest:
+            raise ValueError("execution source archive drift")
+    for name, digest in header["predecessor_evidence_hashes"].items():
+        path = Path(name)
+        _plain_path(path)
+        if _hash(path) != digest:
+            raise ValueError("immutable predecessor evidence drift")
+    for name in header["predecessor_evidence_roots"]:
+        root = Path(name)
+        _plain_path(root)
+        actual = set()
+        for member in root.rglob("*"):
+            _plain_path(member)
+            if member.is_file():
+                actual.add(str(member))
+        expected = {
+            p for p in header["predecessor_evidence_hashes"] if Path(name) in Path(p).parents
+        }
+        if actual != expected:
+            raise ValueError("immutable predecessor evidence file coverage drift")
+    return inputs, prior
+
+
 def _generation_inputs(protocol: Path) -> tuple[dict, Path, Path]:
     _plain_path(protocol)
+    _plain_path(protocol / "generation.json")
     header = _read(protocol / "generation.json")
     if header.get("protocol_directory") != str(protocol.resolve()):
         raise ValueError("copied or renamed protocol directory cannot reset attempt identity")
     if header["schema_version"] == "ced.recovery-generation.v1":
         inputs, allocations = protocol, protocol / "allocations"
     elif header["schema_version"] == "ced.recovery-generation.v2":
-        inputs = Path(header["predecessor_directory"])
-        _plain_path(inputs)
-        _plain_path(inputs / "generation.json")
-        prior = _read(inputs / "generation.json")
-        if (
-            prior["schema_version"] != "ced.recovery-generation.v1"
-            or prior["protocol_directory"] != str(inputs.resolve())
-            or content_digest(prior) != header["predecessor_protocol_hash"]
-            or _hash(inputs / "generation.json") != header["predecessor_manifest_sha256"]
-            or _hash(protocol / "predecessor-generation.json")
-            != header["predecessor_archive_sha256"]
-            or _read(protocol / "predecessor-generation.json") != prior
-            or header["payload_hashes"] != prior["payload_hashes"]
-            or ("pool_source" in header) != ("pool_source" in prior)
-            or header.get("pool_source") != prior.get("pool_source")
-            or any(
-                header[k] != prior[k]
-                for k in (
-                    "seed",
-                    "history_complete",
-                    "config",
-                    "settle_steps",
-                    "provider_calls",
-                    "implicit_retries",
-                )
-            )
-        ):
-            raise ValueError("immutable predecessor manifest/payload/config drift")
+        inputs, _ = _verified_parent(
+            protocol, header, "ced.recovery-generation.v1", exact_archive=False
+        )
         allocations = inputs / "allocations"
-        if header["allocation_directory"] != str(allocations.resolve()):
-            raise ValueError("canonical predecessor allocation directory mismatch")
-        for name, digest in header["source_archive_hashes"].items():
-            if Path(name).is_absolute() or ".." in Path(name).parts:
-                raise ValueError("source archive path invalid")
-            path = protocol / "source-archive" / name
-            _plain_path(path)
-            if _hash(path) != digest:
-                raise ValueError("execution source archive drift")
-        for name, digest in header["predecessor_evidence_hashes"].items():
-            path = Path(name)
-            _plain_path(path)
-            if _hash(path) != digest:
-                raise ValueError("immutable predecessor evidence drift")
-        for name in header["predecessor_evidence_roots"]:
-            actual = {str(p.resolve()) for p in Path(name).rglob("*") if p.is_file()}
-            expected = {
-                p for p in header["predecessor_evidence_hashes"] if Path(name) in Path(p).parents
-            }
-            if actual != expected:
-                raise ValueError("immutable predecessor evidence file coverage drift")
+    elif header["schema_version"] == "ced.recovery-generation.v3":
+        direct, parent = _verified_parent(
+            protocol, header, "ced.recovery-generation.v2", exact_archive=True
+        )
+        inputs, origin = _verified_parent(
+            direct, parent, "ced.recovery-generation.v1", exact_archive=True
+        )
+        allocations = inputs / "allocations"
+        if (
+            not parent["predecessor_evidence_hashes"].items()
+            <= header["predecessor_evidence_hashes"].items()
+            or not set(parent["predecessor_evidence_roots"])
+            <= set(header["predecessor_evidence_roots"])
+            or parent["allocation_directory"] != str(allocations.resolve())
+            or header["origin_directory"] != str(inputs.resolve())
+            or header["origin_protocol_hash"] != content_digest(origin)
+            or header["origin_manifest_sha256"] != _hash(inputs / "generation.json")
+            or header["wall_contract"] != _V3_WALL_CONTRACT
+        ):
+            raise ValueError("immutable v3 origin or clock contract mismatch")
     else:
         raise ValueError("unsupported generation protocol")
+    if header["schema_version"] != "ced.recovery-generation.v1" and header[
+        "allocation_directory"
+    ] != str(allocations.resolve()):
+        raise ValueError("canonical predecessor allocation directory mismatch")
     _payloads_match(inputs, header)
     if header["source_hashes"] != _source_pins() or header["environment"] != _environment():
         raise ValueError("execution source/environment drift")
@@ -718,9 +817,12 @@ def preflight_generation(protocol: Path, assignment_id: str, attempt: int = 1) -
     if len(rows) != 1:
         raise ValueError("canonical recovery assignment required")
     allowed_hashes = {content_digest(header)}
-    if header["schema_version"] == "ced.recovery-generation.v2":
+    if header["schema_version"] in {"ced.recovery-generation.v2", "ced.recovery-generation.v3"}:
         allowed_hashes.add(header["predecessor_protocol_hash"])
-    records = _allocation_records(allocations, pools, allowed_hashes)
+    v3 = header["schema_version"] == "ced.recovery-generation.v3"
+    if v3:
+        allowed_hashes.add(header["origin_protocol_hash"])
+    records = _allocation_records(allocations, pools, allowed_hashes, verify_results=v3)
     attempts = records.get(assignment_id, {})
     if attempt in attempts:
         raise ValueError("canonical allocation ordinal already consumed")
@@ -1920,6 +2022,8 @@ def execute_recovery_once(
 ) -> dict:
     """Allocate once before actual work and retain failure/partial physical input."""
     plan = preflight_generation(protocol, assignment_id, attempt)
+    if plan["schema_version"] == "ced.recovery-generation.v3":
+        raise ValueError("v3 execution closed pending independent dual evidence integration")
     if expected_protocol_hash != plan["protocol_hash"]:
         raise ValueError("review protocol hash differs from frozen input")
     if any(p.is_symlink() for p in (output, *output.parents)) or output.exists():

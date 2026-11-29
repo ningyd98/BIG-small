@@ -757,11 +757,12 @@ def test_successor_pins_immutable_first_actual_without_relabeling(tmp_path):
 
 def test_successor_cli_freezes_overlay_and_default_preflight_is_cpu_only(tmp_path):
     import subprocess
+    import sys
 
     predecessor, reviewed_hash = cpu_predecessor(tmp_path)
     output = tmp_path / "cli-successor"
     root = Path(__file__).resolve().parents[1]
-    common = [str(root / ".venv/bin/python"), "scripts/generate_rgbd_protocol_evidence.py"]
+    common = [sys.executable, "scripts/generate_rgbd_protocol_evidence.py"]
     prepared = subprocess.run(
         common
         + [
@@ -2042,3 +2043,170 @@ def test_recovery_wall_alarm_tightens_without_reset(tmp_path, monkeypatch, case)
         if case not in {"worker", "busy"} and arms:
             assert arms[-1] == 0
         recovery_wall_finish(owner, backend, failure="CPU cleanup")
+
+
+def wall_v3_namespaces(tmp_path):
+    original, digest = cpu_predecessor(tmp_path)
+    allocation = next((original / "allocations").glob("*.json"))
+    record = json.loads(allocation.read_bytes())
+    previous_result = Path(record["output"]) / "result.json"
+    previous_result.write_text(
+        json.dumps(
+            {
+                "assignment_id": record["assignment_id"],
+                "attempt": 1,
+                "status": "FAILED",
+                "reason": "CPU_ONLY_NO_PHYSICAL_CALL",
+            }
+        )
+    )
+    v2 = tmp_path / "v2"
+    reviewed = api().prepare_successor_generation(original, v2, expected_predecessor_hash=digest)
+    v3 = tmp_path / "v3"
+    result = api().prepare_successor_generation(
+        v2, v3, expected_predecessor_hash=reviewed["protocol_hash"]
+    )
+    return original, digest, v2, reviewed, v3, result
+
+
+def test_wall_v3_preserves_v2_v1_canonical_ledger(tmp_path):
+    original, digest, v2, reviewed, v3, result = wall_v3_namespaces(tmp_path)
+    header = json.loads((v3 / "generation.json").read_bytes())
+    assert header["schema_version"] == "ced.recovery-generation.v3"
+    assert header["predecessor_protocol_hash"] == reviewed["protocol_hash"]
+    assert header["origin_protocol_hash"] == digest
+    assert not (v3 / "allocations").exists() and not (v3 / "pools.json").exists()
+    plan = api().preflight_generation(v3, "recovery-0002")
+    assert (plan["attempted"], plan["unattempted"], plan["denominator"]) == (1, 199, 200)
+    assert plan["allocation_directory"] == str(original / "allocations")
+    assert plan["input_directory"] == str(original)
+    assert result["actual_calls"] == plan["actual_calls"] == 0
+    with pytest.raises(ValueError, match="consumed"):
+        api().preflight_generation(v3, "recovery-0001", 1)
+
+    fresh = tmp_path / "closed"
+    with pytest.raises(ValueError, match="v3 execution closed"):
+        api().execute_recovery_once(
+            v3, "recovery-0002", fresh, expected_protocol_hash=result["protocol_hash"]
+        )
+    assert not fresh.exists() and len(list((original / "allocations").iterdir())) == 1
+
+
+@pytest.mark.parametrize(
+    "drift",
+    [
+        "direct_hash",
+        "origin_hash",
+        "origin_archive",
+        "copied_v3",
+        "extra_archived_source",
+        "extra_evidence",
+        "alias_evidence",
+        "dangling_evidence",
+        "linked_manifest",
+        "omitted_evidence_set",
+        "wrong_result_identity",
+        "unknown_ledger_hash",
+        "shared_output",
+        "skipped_attempt",
+        "after_unfinished",
+    ],
+)
+def test_wall_v3_rejects_ancestry_and_receipt_drift(tmp_path, drift):
+    import shutil
+
+    origin, digest, v2, reviewed, v3, result = wall_v3_namespaces(tmp_path)
+    ledger = origin / "allocations"
+    entry = json.loads(next(ledger.glob("*.json")).read_bytes())
+    if drift in {"direct_hash", "origin_hash"}:
+        header = json.loads((v3 / "generation.json").read_bytes())
+        key = "origin_protocol_hash" if drift == "origin_hash" else "predecessor_protocol_hash"
+        header[key] = "0" * 64
+        (v3 / "generation.json").write_text(json.dumps(header))
+    elif drift == "origin_archive":
+        (v2 / "predecessor-generation.json").write_text("{}")
+    elif drift == "copied_v3":
+        v3 = Path(shutil.copytree(v3, tmp_path / "copy"))
+    elif drift == "extra_archived_source":
+        (v2 / "source-archive/unregistered").touch()
+    elif drift in {"alias_evidence", "dangling_evidence"}:
+        target = "result.json" if drift == "alias_evidence" else "missing.json"
+        (Path(entry["output"]) / "alias.json").symlink_to(target)
+    elif drift == "linked_manifest":
+        manifest = v3 / "generation.json"
+        manifest.symlink_to(manifest.rename(tmp_path / "same-bytes.json"))
+    elif drift == "omitted_evidence_set":
+        manifest = v3 / "generation.json"
+        header = json.loads(manifest.read_bytes())
+        header["predecessor_evidence_hashes"] = {}
+        header["predecessor_evidence_roots"] = []
+        manifest.write_text(json.dumps(header))
+    elif drift == "extra_evidence":
+        (Path(entry["output"]) / "unregistered").touch()
+    else:
+        ordinal = 3 if drift == "skipped_attempt" else 1
+        output = Path(entry["output"]) if drift == "shared_output" else tmp_path / "later"
+        if drift == "wrong_result_identity":
+            output.mkdir()
+            (output / "result.json").write_text(
+                json.dumps({"assignment_id": "recovery-0001", "attempt": 1, "status": "FAILED"})
+            )
+        new = dict(
+            entry,
+            assignment_id="recovery-0002",
+            attempt=ordinal,
+            output=str(output),
+            protocol_hash="0" * 64 if drift == "unknown_ledger_hash" else result["protocol_hash"],
+        )
+        (ledger / f"recovery-0002-attempt-{ordinal}.json").write_text(json.dumps(new))
+        if drift == "after_unfinished":
+            new.update(attempt=2, output=str(tmp_path / "other"))
+            (ledger / "recovery-0002-attempt-2.json").write_text(json.dumps(new))
+    with pytest.raises(ValueError):
+        api().preflight_generation(v3, "recovery-0003")
+
+
+def test_wall_v3_frozen_origin_stays_consumed(tmp_path):
+    producer = (
+        Path(__file__).resolve().parents[1]
+        / "artifacts/research/process/20261004-ced-development"
+        / "astra-repair-execution/R07/producer"
+    )
+    copy = producer / "duration-fix/successor/protocol/generation.json"
+    header = json.loads(copy.read_bytes())
+    direct = Path(header["protocol_directory"])
+    assert (direct / "generation.json").read_bytes() == copy.read_bytes()
+    expected = "4944004b4804cf2b9f403be1981b6ca1228889b53a6c434f39b60f50a2515db8"
+    assert api().content_digest(header) == expected
+    v3 = tmp_path / "development"
+    result = api().prepare_successor_generation(direct, v3, expected_predecessor_hash=expected)
+    assert result["actual_calls"] == 0
+    plan = api().preflight_generation(v3, "recovery-0002")
+    assert plan["predecessor_evidence_hashes"] == header["predecessor_evidence_hashes"]
+    assert len(plan["predecessor_evidence_hashes"]) == 18
+    assert (plan["attempted"], plan["unattempted"], plan["denominator"]) == (1, 199, 200)
+    for attempt, reason in ((1, "consumed"), (2, "PROVEN")):
+        with pytest.raises(ValueError, match=reason):
+            api().preflight_generation(v3, "recovery-0001", attempt)
+
+
+def test_wall_v3_unfinished_v2_allocation_remains_consumed(tmp_path):
+    original, _, v2, reviewed, v3, _ = wall_v3_namespaces(tmp_path)
+    ledger = original / "allocations"
+    entry = json.loads(next(ledger.glob("*.json")).read_bytes())
+    entry.update(
+        assignment_id="recovery-0002",
+        output=str(tmp_path / "pending"),
+        protocol_hash=reviewed["protocol_hash"],
+    )
+    (ledger / "recovery-0002-attempt-1.json").write_text(json.dumps(entry))
+    plan = api().preflight_generation(v3, "recovery-0003")
+    assert (plan["attempted"], plan["unattempted"]) == (2, 198)
+    with pytest.raises(ValueError, match="consumed"):
+        api().preflight_generation(v3, "recovery-0002")
+    with pytest.raises(ValueError, match="incomplete"):
+        api().preflight_generation(v3, "recovery-0002", 2)
+    fresh = tmp_path / "wrong-pin"
+    with pytest.raises(ValueError, match="hash/namespace"):
+        api().prepare_successor_generation(v2, fresh, expected_predecessor_hash="0" * 64)
+    assert not fresh.exists()
