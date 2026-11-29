@@ -15,6 +15,7 @@ import os
 import struct
 import time
 from collections.abc import Iterator, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict, is_dataclass
 from datetime import UTC, datetime
@@ -166,6 +167,8 @@ class VisualRawRecorderV3:
         self._physics: list[dict[str, Any]] = []
         self._commands: list[dict[str, Any]] = []
         self._actions: list[dict[str, Any]] = []
+        self._source_encoder: ThreadPoolExecutor | None = None
+        self._pending_source: tuple[Future, dict, dict] | None = None
         self._frames: list[dict[str, Any]] = []
         self._frame_aux: dict[str, dict[str, Any]] = {}
         self._joins: list[dict[str, Any]] = []
@@ -218,8 +221,13 @@ class VisualRawRecorderV3:
         except BaseException as audit_error:
             self._audit_failures.append(_error(audit_error))
         finally:
-            self._observer_context.__exit__(exc_type, exc, traceback)
-            self._open = False
+            try:
+                self._finish_source_frame()
+                if self._source_encoder is not None:
+                    self._source_encoder.shutdown(wait=True)
+            finally:
+                self._observer_context.__exit__(exc_type, exc, traceback)
+                self._open = False
 
     def bind_source(
         self, identity: RawEpisodeIdentityV3, original_plan: VisualOriginalPlan
@@ -587,25 +595,41 @@ class VisualRawRecorderV3:
         elif event.kind == "CAPTURE":
             self._record_frame(event, operation)
 
+    def _encode_frame(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        return observation_from_sensor_frame(
+            _sensor_frame(payload), source="mujoco_camera", png_compress_level=self._png_compress_level
+        ).model_dump(mode="json")
+
+    def _finish_source_frame(self) -> None:
+        if self._pending_source is None:
+            return
+        future, frame, interval = self._pending_source
+        self._pending_source = None
+        try:
+            frame["observation_payload"] = future.result()
+        except BaseException as error:
+            interval.update(disposition="ABORTED", error=_error(error))
+
     def _record_frame(self, event: BackendOperationBoundary, operation: dict[str, Any]) -> None:
+        self._finish_source_frame()
         result = event.result or {}
         self._frame_aux[operation["acquisition_id"]] = {
             "instance_ids": tuple(result.get("instance_ids", ())),
             "instance_labels": _plain(result.get("instance_labels", {})),
         }
         observation = None
-        if result.get("sensor_frame") is not None:
+        sensor = result.get("sensor_frame")
+        # Derived online inputs and streaming recorder subclasses consume the
+        # original source immediately. Only implicit base-recorder frames can overlap.
+        background = sensor is not None and not self._explicit_capture and type(self) is VisualRawRecorderV3
+        if sensor is not None and not background:
             try:
                 with timed(
                     "raw_encode",
                     operation_id=event.operation_id,
                     acquisition_id=operation["acquisition_id"],
                 ):
-                    observation = observation_from_sensor_frame(
-                        _sensor_frame(result["sensor_frame"]),
-                        source="mujoco_camera",
-                        png_compress_level=self._png_compress_level,
-                    ).model_dump(mode="json")
+                    observation = self._encode_frame(sensor)
             except BaseException as source_error:
                 operation["row"].update(disposition="ABORTED", error=_error(source_error))
         camera_state = operation["parameters"].get("camera_state")
@@ -626,6 +650,14 @@ class VisualRawRecorderV3:
                 transform_source_hashes={},
             )
         )
+        if background:
+            try:
+                if self._source_encoder is None:
+                    self._source_encoder = ThreadPoolExecutor(max_workers=1, thread_name_prefix="raw-rgbd")
+                future = self._source_encoder.submit(self._encode_frame, sensor)
+                self._pending_source = future, self._frames[-1], operation["row"]
+            except BaseException as error:
+                operation["row"].update(disposition="ABORTED", error=_error(error))
         if observation is not None and operation["input_role"] == "ONLINE":
             self._last_online_id = operation["acquisition_id"]
             span = operation["action"] or self._last_returned_span
@@ -866,6 +898,7 @@ class VisualRawRecorderV3:
             "TERMINAL",
         }:
             raise ValueError("existing actual span and explicit frame relation required")
+        self._finish_source_frame()
         frame = next(
             (
                 item
@@ -924,6 +957,7 @@ class VisualRawRecorderV3:
 
     def build_records(self) -> RawEpisodeRecordsV3:
         self._require_open()
+        self._finish_source_frame()
         if self._identity is None:
             raise RuntimeError("typed records require bound actual episode source")
         intervals = tuple(
@@ -983,6 +1017,7 @@ class VisualRawRecorderV3:
 
     def flush(self) -> dict[str, Any]:
         self._require_open()
+        self._finish_source_frame()
         self.directory.mkdir(parents=True, exist_ok=True)
         ledger = {
             "scope": "SOURCE_CONSISTENCY_ONLY",

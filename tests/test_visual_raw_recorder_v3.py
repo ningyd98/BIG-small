@@ -849,3 +849,36 @@ def test_worker_binding_uses_real_open_attempt_and_actual_reset_sources(
             assert identity.attempt_id.startswith("attempt-")
             assert len(identity.attempt_id) == 72
     assert backend.command_records == [] and backend.total_physics_steps == 0
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_implicit_source_encoder_keeps_original_frame_or_failure(tmp_path, monkeypatch, fail):
+    from threading import current_thread
+    from cloud_edge_robot_arm.vision.observations import observation_from_sensor_frame
+
+    recorder, backend, capture, _, identity, original = recorder_fixture(tmp_path)
+    software_sensor_camera(backend)
+    original_encode = recorder._encode_frame
+    workers = []
+
+    def encode(payload):
+        workers.append(current_thread())
+        if fail:
+            raise ValueError("source encode failed")
+        return original_encode(payload)
+
+    monkeypatch.setattr(recorder, "_encode_frame", encode)
+    with capture, recorder:
+        recorder.bind_source(identity, original)
+        frame, *_ = backend.capture_sensor_frame_with_instances()
+        records = recorder.build_records()
+        assert len(records.frames) == 1
+        assert records.frames[0].input_role == "SOURCE"
+        if fail:
+            assert records.frames[0].observation_payload is None
+            assert records.intervals[0].disposition == "ABORTED"
+            assert "source encode failed" in records.intervals[0].error
+        else:
+            expected = observation_from_sensor_frame(frame, source="mujoco_camera")
+            assert records.to_payload()["frames"][0]["observation_payload"] == expected.model_dump(mode="json")
+    assert len(workers) == 1 and workers[0] is not current_thread() and not workers[0].is_alive()
