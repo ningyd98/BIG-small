@@ -1,0 +1,24 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "2d43ed7567abcada626ad5a62429ab2eff1dc9a4",
+  "cases": [
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02"
+  ],
+  "failure": "2192–2200 步两帧三维位姿差分漏报真实上升超速，驻留窗有14次误报。",
+  "hypothesis": "原顶视图上同一码内部的共同像素可直接测量轴深变化，在接近正对相机的印板上减少姿态外推噪声。",
+  "scope": "独立开发读回；保留原登记、成像、物理阈值及控制器。",
+  "method": "在两张曝光的有序角点四边形中，选同时距边至少2像素且均有效的整数像素。至少9个点。取配对轴深差的中位数除以时差；相机世界Z轴向下。以20 mm/s评估轴向信号。以原工件九个物理步端点峰值以及相同时间内的工件中心Z净位移作独立参考。",
+  "preconditions": "先绑定分配、复位、像素文件、测量及真值的 SHA256 和试次身份。只取相隔8步的LIFT反馈或驻留同阶段对；身份或有效范围不足应拒绝。",
+  "validation": "t01分别覆盖已知上升、驻留及全反馈；t02全反馈作不同摆放核对，保留每个误报和漏报。错试次、错码、失效深度均拒绝。两次冷读一致。",
+  "boundary": "不按真值筛像素或调阈值。无新积分、渲染、正式评测、远程或硬件。轴向变化只作诊断，不能证明全三维速度、角速度或帧间稳定。",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-dwell-pose-differences-20261129/result.public.json": "e873271354d8e9fddab125ff08f6d0960f09097838fb16e656621a368e6daa2d",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/receipt.json": "4c368d0eb7f3826f578d0d4e99f1251cb919be87595dadd0cccd809a8557fc93",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/online-vision-seal.json": "bcad121515c3f191dd779062d2aeafbe9a8a5afec31eecdb881ee6f99b719442",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/acquisition-seal.json": "9a75674f953b9f10a17a16c23057aa9eb62dc813c0f1767a3c8d8c9764196e10",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02/instance/receipt.json": "5e7cfdef08ab244182cd3eafad62021ee1bb3d7aef8b54d9725ff7f0b0949e16",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02/instance/online-vision-seal.json": "b2052710cda3e66111a9c2f732032c1ad2330fd79bccd5098066ec1bb602c2c0",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-full-04/cvfix-t02/instance/acquisition-seal.json": "2ca68827a115585fba19343e41fe31322e7ecb2d8af0fadfb0779f794fe32b0b"
+  }
+}
