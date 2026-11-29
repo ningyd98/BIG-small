@@ -1,0 +1,38 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "65a49114",
+  "failure": "Native B0 MOVE_ABOVE has no geometric/motion bound. Immediate hover endpoints cover 5s; object motion within RK4 stages and delayed dispatch over age+duration have no stage-level verification.",
+  "hypothesis": "During a nominal delay of 1200 ticks and the following 1200 ticks of hover and hold, supported object follows passive reference and all four RK4 evaluation states give small finite motion.",
+  "method": "One independent native development reset. Original XML, camera, seed, scenario and 120-tick endpoint. Check all 2401 sampled object states vs passive original. Instrument mj_step control callback read-only inside each actual step to record 4 stage velocities, center, solver clock, robot-object AABB separation. Restore callback even on failure. Verify stage times and RK4 integrated center displacement, and derive speed control polygon for the standard cubic dense extension. Retain first failure. Offline only, do not install an online bound.",
+  "limits": {
+    "reset": 1,
+    "settle_steps": 120,
+    "delay_steps": 1200,
+    "action_and_hold_steps": 1200,
+    "camera_requests_max": 3,
+    "skill_calls": 1,
+    "formal": 0,
+    "hardware": 0,
+    "remote": 0
+  },
+  "private_output": "cache/research/raw/20261129-b0-delayed-hover-rk4-01",
+  "input_sha256": {
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/capture/receipt.json": "0f52fb8dfdcbd7599846011040ae458c929a9468315648eb5165e9c7e6705c72",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/registration.json": "71bf441b7fb3f10a1dd0f70bf3315a6b9965d35b3f641fda993bc384473d3bb3",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/compiled.xml": "342162ee62dd4fbaccf30ee659f3287d5d834465c7487a20101aeb2e3b1500f0",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/capture/physical.jsonl": "289fefdd96b2d7b8c60fee5bdec1f8f41fd0c0a58e256f7b2b5b94d63c7bb44a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-move-above-endpoint-20261129/endpoint.public.json": "b0e86d8c0ff22d9cc4844086fcbeccd0d748d8c0805cc2c4ae827c494b48f70d",
+    "cache/research/raw/20261129-b0-static-bound-cloud-return-01/B/runtime-boundary.json": "40a65094a05d12ebb7e94ca14dac40b31ed687a8d3bcc055cbf043397f91dae2",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-static-worker-support-window-20261126/support_window.py": "f5ac72c76acd2d66161aaac47338aa7d1902a3c9954232e625d7879464b0b7d5",
+    "src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "4d6dd9e0b92efab1b3895aa66473cb739e46558b3b47260caeec114a638f7bf4",
+    "src/cloud_edge_robot_arm/simulation/mujoco/skill_robot.py": "fb2b5179d76cdc438c67f6447e450b495eba569bfbfefad4d38bb299ff82820c",
+    "src/cloud_edge_robot_arm/simulation/mujoco/motion_controller.py": "9f1179a16aa3ef035c5eb452a900ff221050105455d058c2e3316d664f70307b",
+    "src/cloud_edge_robot_arm/simulation/mujoco/camera.py": "a55c80e80ee469c6956274675fe48d684b43563c7f9bd4c85d5b45077ae5c107",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-move-above-dynamics-20261129/measure.py": "daf8641de3ea519783d8fe73fdad92fd6d23cdad6b1da8c0cca26520552f24c6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-move-above-dynamics-20261129/dynamics.public.json": "649a11d3f7d61de47f8cb219ff28da5d5ec494122da30275cfb4ec04770b448e",
+    "cache/research/raw/20261129-b0-move-above-dynamics-01/physical.jsonl": "049eba2a563846ce2340e810f522e25ba907f76e708b562cc9c1d39e98cadf5b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-hover-same-state-separation-20261129/window.public.json": "9cc2723063d41269500f5fe560d4a752b1ff3342eb51e6c50778a7ccbf9ba77d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-hover-same-state-separation-20261129/separation.py": "38678a61e78f398be09b8b0047bf47be5bf7ad070f7c8c40994cbec97dbb482b",
+    "src/cloud_edge_robot_arm/edge/evidence/validator.py": "cb71ee7c8e05bdb751b34ce6be17c0c7fa29d7cd20fa557b240592d426552674"
+  }
+}
