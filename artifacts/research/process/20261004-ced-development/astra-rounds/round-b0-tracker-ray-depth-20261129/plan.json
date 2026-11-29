@@ -1,0 +1,23 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "b000a6c03d83a5944a5e07e192bb97451af4fdd4",
+  "inputs_sha256": {
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/compiled.xml": "342162ee62dd4fbaccf30ee659f3287d5d834465c7487a20101aeb2e3b1500f0",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/rgb-seeds.json": "3e0ca384341e06f0af566e4ca08295d450fa3cc572cc5d701f6f4513b6f6762c",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/capture/receipt.json": "0f52fb8dfdcbd7599846011040ae458c929a9468315648eb5165e9c7e6705c72",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/capture/physical.jsonl": "289fefdd96b2d7b8c60fee5bdec1f8f41fd0c0a58e256f7b2b5b94d63c7bb44a",
+    "src/cloud_edge_robot_arm/vision/tracking.py": "760da7138c4ea6c6b7dffbf585fb62dc9923d35b2b94c27a482b3c08cf5b0356",
+    "src/cloud_edge_robot_arm/research/freeze_evidence.py": "ee543ff842fda61ad28cb07024a698f8f8e3ed0b2abaf2b3a54541a17a4627d7",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-calibrated-tracker-support-20261129/support.public.json": "178cccbe7bf8345c996cbc223c23cbf81ff3d8c07ce8142adaa61c2c6d5fa8df",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-region-support-edge-20261129/replay.public.json": "bc91ad3a40e8729c982df856fb8c2fd3f30011fd6b458a7ef93abd502f2d1dae",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-axial-depth-metrology-20261129/results.public.json": "788fe9a7b5014de44871f510333d761b42ba3231dc6ae0b9c45205dad419e4fb"
+  },
+  "failure": "Fresh B0 native route rejects target reachability without calibrated depth. Existing ten-level calibration excludes boundary rays; current corrected tracker uses them.",
+  "hypothesis": "All pixels used by the initial calibrated tracker agree with geometric center rays within 0.0001 m and match independently rendered geometry IDs.",
+  "scope": "Registered static archive, eleven optical identities, each at its own physical sample. Actual CPU kinematics and nearest-surface rays only. No integration, render, hardware, transport, online control or formal trials. No image coordinate or threshold search.",
+  "predicate": "Audit union of complete target and destination RGB masks each dilated by one pixel (including exterior witnesses). Use calibrated integer pixel centers, original robot qpos and object geom position/rotation. Require correct pose, time, identity and validity; per-ray unproject with optical intrinsics, nearest original scene geom, compare axial depth to f32 and nearest geom to instance oracle. Record all first failures and maxima. Reject if any ray fails. A single raw image repeated at 11 times provides fixture-only evidence.",
+  "negative_controls": [
+    "swap optical Y convention",
+    "substitute Euclidean ray range for axial depth"
+  ]
+}
