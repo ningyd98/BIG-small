@@ -1,0 +1,35 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "5bc5cb9cb72888f2b056cd1b36db63f9706c7e08",
+  "failure": "1784的286.860 mm原生渲染返回在噪声之前已出现，尚未核对原始图形缓冲或采样影响。",
+  "hypothesis": "在原曝光构型，异常可能首先存在于反向Z读回深度；单采样消融可区分是否依赖原多重采样。",
+  "scope": "纯静态开发诊断。原相机和软件冻结，单采样只作局部消融。",
+  "method": "复原原全场景两个快门，按原RGB后深度顺序投影，直接旁路保存mjr_readPixels写入的float32及原换算结果。独立按原裁剪平面和反向Z系数换算全部像素。每个快门另以禁用多重采样的同资产诊断投影一次。",
+  "precondition": "原模型、姿态、相机及渲染器源摘要校验，独占EGL，原配置与封存米制深度比较；若不闭合报告差异。",
+  "acceptance": "两步分别记录全幅逐字闭合数、中心归因和单采样差异。封存缓冲，双冷读。",
+  "runtime": "experiments/results/g1-complete-cv-repair-20261125/builds/63f8340003bb034011773af4a15b00bc6b2a978a898584abfc7dd24858dd2ac0/runtime-source",
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-two-windows-01/cvfix-t01",
+  "ray_helper": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-same-view-needle-sampling-20261126/rays.py",
+  "out": "experiments/results/g1-t01-liftoff-buffer-resolve-20261129",
+  "budget": {
+    "paired_rgb_depth_projections": 4,
+    "physics_steps": 0,
+    "new_robot_trials": 0,
+    "formal": 0
+  },
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-fixed-solver-second-window-20261129/live.public.json": "48b0fc2b605ea4de9c8a22dac5a3f60d9eb0aecc3ef19d5b7f1d9fef075ef40e",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-two-windows-01/cvfix-t01/instance/receipt.json": "25fd3ccefa7366d99b7cbe2b929523699ee7209389de539ccc39906d41fb8f3a",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-two-windows-01/cvfix-t01/instance/local-clearance-seal.json": "a64088a47174310b492881ba4178c3c9c4e97e4372f854a2caf6a9713c332e49",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-two-windows-01/cvfix-t01/allocation.json": "46054e511b7fd95df2cbd9cb81199196eed09f92a2c332a0f7d48d6e430adaf6",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/63f8340003bb034011773af4a15b00bc6b2a978a898584abfc7dd24858dd2ac0/runtime-source/runtime-build.json": "63f8340003bb034011773af4a15b00bc6b2a978a898584abfc7dd24858dd2ac0",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/63f8340003bb034011773af4a15b00bc6b2a978a898584abfc7dd24858dd2ac0/runtime-source/scripts/graduation/g1_complete_cv_clearance.py": "8bb78fa682f6be3822a88710a1fe4c36d7eba35d1785070f56eba5ac36ee3be0",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-same-view-needle-sampling-20261126/rays.py": "55a3a962ab47db4def7aeae3dca80ee99e22e3fd3ced78ace41f04d106759002",
+    "assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/cache/worktrees/harness-candidate-v10-phase2-20261121/experiments/results/g1-complete-cv-repair-20261125/calibration-gpu-01/manifest.json": "c0369782b42fc17766082770e1c3231545743f7ddcda551c5638a9414c264ca3",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-first-return-20261129/inspect_pixel.py": "7edd0a597ae2e9fb3e4ff245aa932e0ce838d04b133267e4a53c30c1039c18f1",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-first-return-20261129/result.public.json": "fc92898eddc821b6ec230c854bebc406a316937d6509d40901adc257cbb9a3c2",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-depth-stages-20261129/result.public.json": "77e8f6c93f2346e183aa26dbe35fcd85d86411ee89b22d5d4c4b127485e3b959",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/.venv/lib/python3.12/site-packages/mujoco/renderer.py": "91f5bff15ea5ec7bf9939e88a64582bd4d00eee471adf386af635ea050cd0d86"
+  }
+}
