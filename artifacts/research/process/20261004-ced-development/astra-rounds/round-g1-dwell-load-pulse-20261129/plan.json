@@ -1,0 +1,84 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "a2f2f92923b08d15fa335f8b1953ed56bab69f36",
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01",
+  "runtime": "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source",
+  "asset": "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml",
+  "fit": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-encoder-slip-envelope-20261129/result.public.json",
+  "failure": "原拟合轨出现高位闭爪单步低估；真实静止腕部驻留窗对短瞬态扰动的检出能力未知。",
+  "hypothesis": "即使高位夹持持续且原腕速规则的整窗检查通过，横向、轴向或扭转负载仍可产生超过阈值的短暂工件速度。",
+  "scope": "独立动力学诊断，从3064步原生完整状态恢复，保留原物理配置、闭爪与保持控制。用冻结反馈控制律逐步计算。只在3124至3125步间给物体质心施加一次已登记世界系力或力矩。",
+  "conditions": {
+    "control": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "x_positive": [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "x_negative": [
+      -10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "z_positive": [
+      0,
+      0,
+      10,
+      0,
+      0,
+      0
+    ],
+    "z_negative": [
+      0,
+      0,
+      -10,
+      0,
+      0,
+      0
+    ],
+    "yaw_positive": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.05
+    ],
+    "yaw_negative": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      -0.05
+    ]
+  },
+  "preconditions": "无扰动120步首先逐步精确复得原 qpos、qvel 与控制；末步对照封存物理读回。任一不符停止扰动。7个固定分支各120步、不重跑。",
+  "validation": "对121个端点取工件速度与腕速候选，并分开原快门步与帧间步。检查高位、双指接触、TCP距离；报告每一方向和持续时间。第二进程只复核封存数值。",
+  "boundary": "最多840次诊断积分，0新机器人运行、采图、远程、硬件及正式评分。扰动仅作开发挑战，不替代原静态任务。",
+  "inputs": {
+    "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source/runtime-build.json": "93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "a5dd9bbeb1ffeacba8b9a36b946d8fa1c048d446e9acdf3d0d42e2641e2aa8ce",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/lift-qualification-trace.json": "144a34b9143b96222f469783c38ec9feec99c2977c5a64a6d8a5e5fcae5e173a",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/allocation.json": "add8f95b5ce9c351ee5b879726d08613513cb382f3884c10d3721668c74ab2f2",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/receipt.json": "4c368d0eb7f3826f578d0d4e99f1251cb919be87595dadd0cccd809a8557fc93",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/acquisition-seal.json": "9a75674f953b9f10a17a16c23057aa9eb62dc813c0f1767a3c8d8c9764196e10",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/solver-reset.json": "ca246090b9dc0b6ced60b9083d1cb414a825ca2cacf86cbe203c43f3d618afd7",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-encoder-slip-envelope-20261129/result.public.json": "b65196dbd17a908600f018dc02e18dd109ac3976efb4034903d1bf79d34c0e2a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-closed-carry-motion-holdout-20261129/result.public.json": "4d14ade4aa93a05e35c1c87c773540bbfe77c67ae74dc76810884c5589736f43"
+  }
+}
