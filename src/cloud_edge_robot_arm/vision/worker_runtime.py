@@ -73,6 +73,7 @@ from cloud_edge_robot_arm.simulation_runtime.in_memory_repository import (
     InMemorySimulationJobRepository,
 )
 from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import SQLiteSimulationJobRepository
+from cloud_edge_robot_arm.vision.local_temporal import LocalVerificationBudgetState
 from cloud_edge_robot_arm.vision.observations import RGBDObservation
 from cloud_edge_robot_arm.vision.operational_windows import (
     OperationalWindowOwner,
@@ -1584,11 +1585,11 @@ class VisualWorkerRuntime:
         return original
 
     @property
-    def verification_state(self) -> VerificationBudgetState:
+    def verification_state(self) -> VerificationBudgetState | LocalVerificationBudgetState:
         record = self.bootstrap
         if record.terminal_reason == "original_adopted":
             return self._adopted_verification_state(record.definition.episode_id)
-        return self.bootstrap.local_state if self._local_mode else self.bootstrap.verification_state
+        return record.local_state if self._local_mode else record.verification_state
 
     def _adopted_verification_state(self, episode_id: str) -> VerificationBudgetState:
         publication = self._supervision_source_publication(episode_id)
@@ -1597,6 +1598,13 @@ class VisualWorkerRuntime:
         return publication.verification_budget.state
 
     def check_active(self, robot_state: RobotState) -> WorkerLeaseObservation:
+        lease, _ = self.check_active_state(robot_state)
+        return lease
+
+    def check_active_state(
+        self, robot_state: RobotState
+    ) -> tuple[WorkerLeaseObservation, VerificationBudgetState | LocalVerificationBudgetState]:
+        """Observe the live lease and budget together for one caller boundary."""
         lease = self._read_lease()
         owner = self._operational_owner
         if owner is not None and owner.check(
@@ -1614,13 +1622,13 @@ class VisualWorkerRuntime:
         state = (
             self._adopted_verification_state(definition.episode_id)
             if terminal == "original_adopted"
-            else self.verification_state
+            else (record.local_state if self._local_mode else record.verification_state)
         )
         if terminal not in (None, "original_adopted") or state.exhausted_reason:
             raise RuntimeError("durable visual worker already stopped")
         if not self._local_mode and datetime.now(UTC) >= min(record.task_deadline_at, state.deadline_at):
             raise RuntimeError("original worker deadline exhausted")
-        return lease
+        return lease, state
 
     @property
     def supervision_source_publication(self) -> VisualOwnerPublicationRecord:

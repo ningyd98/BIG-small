@@ -33,6 +33,10 @@ class RuntimeSpy:
     def check_active(self, state):
         self.calls.append("source_check")
 
+    def check_active_state(self, state):
+        self.check_active(state)
+        return None, self.verification_state
+
     def reserve_capture(self, state, *, initial=False):
         self.calls.append("reserve_initial" if initial else "reserve_reobservation")
         return "capture-claim"

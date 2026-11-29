@@ -706,8 +706,7 @@ class _VisualEpisode:
         if runtime is not None:
             if self.backend._episode_id != runtime.episode_id:
                 raise _EpisodeStopped("WORKER_BACKEND_EPISODE_CHANGED")
-            self.worker_call(lambda: runtime.check_active(self.robot.get_state()))
-            self.budget = runtime.verification_state
+            _, self.budget = self.worker_call(lambda: runtime.check_active_state(self.robot.get_state()))
         if self.budget.exhausted_reason is not None:
             raise _EpisodeStopped("VERIFICATION_BUDGET_EXHAUSTED")
         if runtime is not None and runtime._local_mode:

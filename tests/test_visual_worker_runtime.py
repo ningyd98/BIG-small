@@ -553,3 +553,27 @@ def test_adopted_budget_rechecks_publication_on_every_read(runtime_source, monke
         _ = owner.verification_state
     with pytest.raises(RuntimeError, match="current observer source publication unavailable"):
         owner.check_active(robot)
+
+
+@pytest.mark.parametrize("adopted", [False, True])
+def test_active_check_returns_its_own_live_budget(runtime_source, monkeypatch, adopted):
+    from unittest.mock import Mock
+    from cloud_edge_robot_arm.vision.worker_owner import WorkerLeaseObservation
+
+    owner = runtime(runtime_source)
+    robot = RobotState(connected=True)
+    if adopted:
+        plan(owner, capture(owner, initial=True))
+        owner.adopt_plan(robot)
+    expected = asdict(owner.verification_state)
+    events = runtime_source["events"]
+    bootstrap = Mock(wraps=events.get_visual_bootstrap)
+    observer = Mock(wraps=events.get_visual_supervision_source_publication)
+    monkeypatch.setattr(events, "get_visual_bootstrap", bootstrap)
+    monkeypatch.setattr(events, "get_visual_supervision_source_publication", observer)
+    lease, budget = owner.check_active_state(robot)
+    assert isinstance(lease, WorkerLeaseObservation) and asdict(budget) == expected
+    assert bootstrap.call_count == 1 and observer.call_count == int(adopted)
+    bootstrap.return_value = None
+    with pytest.raises(RuntimeError, match="bootstrap source missing"):
+        owner.check_active_state(robot)
