@@ -1998,3 +1998,12 @@ def execute_recovery_once(
     }
     _write(output / "result.json", report)
     return report
+
+
+def verify_recovery_wall_receipt(output: Path, plan: dict) -> dict:
+    """Read independently of the live producer, using its preflight plan as the trust anchor."""
+    from cloud_edge_robot_arm.research.recovery_wall_readback import (
+        verify_recovery_wall_receipt as read_receipt,
+    )
+
+    return read_receipt(output, plan)
