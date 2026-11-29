@@ -1,0 +1,70 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "dc34a1fdf19018cf71f2117a1dd50ea02656f249",
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01",
+  "runtime": "experiments/results/g1-complete-cv-repair-20261125/builds/1bf2c21d6a9c5f3bc5eb5bd16558ae7d6726b95ce4a7ced8cb3fad37087663e2/runtime-source",
+  "failure": "第2672步失去认证载荷位姿，训练首次停止；静态小扰动验证通过，但原净空链的结果未知。",
+  "hypothesis": "仅在原单标记资格缺失的该帧引入冻结跨边位姿、使用已比较的原双边误差界后，完整载荷和运动门可能恢复。",
+  "scope": "从原始封存图像重放完整观测序列和1640作用域；仅在指定2672帧替换缺失的独立位姿。不更改任何深度、净空、状态或运动阈值。",
+  "precondition": "核实原回执、生成代、完整观测身份和独立静态负控，绑定候选实现。",
+  "validation": "原门全部复现；候选此前各行保持一致；记录最后一帧的载荷、深度、制停参考、净空及首次拒绝。",
+  "inputs": {
+    "experiments/results/g1-complete-cv-repair-20261125/builds/1bf2c21d6a9c5f3bc5eb5bd16558ae7d6726b95ce4a7ced8cb3fad37087663e2/runtime-source/runtime-build.json": "1bf2c21d6a9c5f3bc5eb5bd16558ae7d6726b95ce4a7ced8cb3fad37087663e2",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/receipt.json": "42c993438adc727c38d9808e7c35183e4fc7252d006b9a254cab5a409ccd2c78",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/acquisition-seal.json": "a4581afe1389422718ac0f2e698475f44bb7b8c811d63523940b0d3eefd417f1",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/local-clearance-seal.json": "aff5c33407f87d3ca08c3290a454ed1fa342ccba928d159ee5921615cfbb0da9",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/online-vision-seal.json": "7c9f2a417bade6daaf09253d7db7aa9ef0f9e8a07f3e66fe5e1cc45d0004ae76",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/allocation.json": "fbdde91b8c893faade84a07e8866099d9831ab9f3a0e4ae8f63eccc9d255ead9",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-1640-live-20261129/result.public.json": "b3a9214c9b33ac1630f376fa8b00041ff9b13e0fcd6f5748e171da70bdd545bb",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-2672-pose-20261129/diagnose.py": "6e8f80a4d242f1bfe9a0132321e31bb7980e1b34590dc760fff179997e15c18f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-2672-pose-20261129/result.public.json": "8c6b54ccfa47f5e81156a769020def260c473bc67322b7f37350cde052775b43",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-2672-plane-20261129/cross_edge.py": "24be3c7e4b41ab6bd445c4eb9c6cb925ee7b09248f538efd886d6d32619c609f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-2672-plane-20261129/candidate.public.json": "afa8240b6ae3ef7ca47b2c84e36c1840263276fa31f34ec381b974d8ef3ef27c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-cross-edge-pose-20261129/read_poses.py": "1b37313cb3583e4a8a5db65d45cb7a070666993b62a1f2e1c72260ca677d86c0",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-cross-edge-pose-20261129/result.public.json": "248d08d7c97ed917775e5a33c3f65bc1092d09c63a70f2b3af18680d7b406cd7",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-1640-stop-20261129/replay.py": "ee3165c01a8f7d607193719d1b253028d227cd3cc373d5562e8176d21577739c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-cross-edge-independent-scenes-20261129/result.public.json": "45af0834df1eefd284f253a86ad812edb780a809e2256ac0f60c5acc62fa6ed9"
+  },
+  "budget": "各一种原门和候选冷读，零新增机器人积分、相机曝光、正式试次、远程及硬件。",
+  "offsets_mm_deg": [
+    [
+      -2,
+      0,
+      1,
+      -1
+    ],
+    [
+      2,
+      0,
+      -1,
+      1
+    ],
+    [
+      0,
+      -3,
+      2,
+      -2
+    ],
+    [
+      0,
+      3,
+      -2,
+      2
+    ],
+    [
+      -3,
+      2,
+      1,
+      1.5
+    ],
+    [
+      3,
+      -2,
+      -1,
+      -1.5
+    ]
+  ],
+  "seed0": 269100,
+  "out": "experiments/results/g1-cross-edge-independent-scenes-20261129",
+  "previous": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-cross-edge-pose-20261129/read_poses.py"
+}
