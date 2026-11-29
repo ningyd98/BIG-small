@@ -616,6 +616,23 @@ class SQLiteSimulationJobRepository:
             if one_shot:
                 reader.close()
 
+    @contextmanager
+    def _visual_worker_lease_read(self) -> Iterator[None]:
+        """Read one job, its leases and attempts under the same publication guard."""
+        with self.publication_guard():
+            if getattr(self._transactions, "connection", None) is not None:
+                self._writer_binding()
+                yield
+                return
+            if self._teacher_checkpoint_snapshot() is not None or self.database_path.is_symlink():
+                # Keep the caller's transaction, or the original getter behavior for aliases.
+                yield
+                return
+            # Preserve schema creation/migration after replacement of the database.
+            self._initialize()
+            with self._teacher_checkpoint_read(self._teacher_checkpoint_database()):
+                yield
+
     def _teacher_checkpoint_snapshot(self) -> _TeacherCheckpointSnapshot | None:
         if getattr(self._transactions, "connection", None) is not None:
             return None

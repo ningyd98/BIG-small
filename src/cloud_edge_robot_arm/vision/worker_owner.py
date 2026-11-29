@@ -149,7 +149,7 @@ def read_visual_worker_lease(
         raise TypeError("concrete simulation repository required")
     for value in (job_id, run_id, worker_id, lease_id):
         _identity_string(value)
-    with SQLiteSimulationJobRepository.publication_guard(repository):
+    with SQLiteSimulationJobRepository._visual_worker_lease_read(repository):
         observed = _aware(now if now is not None else datetime.now(UTC))
         try:
             job = SQLiteSimulationJobRepository.get_job(repository, job_id)

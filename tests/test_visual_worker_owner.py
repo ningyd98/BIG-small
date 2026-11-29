@@ -701,3 +701,40 @@ def test_source_reader_requires_real_regular_file(tmp_path, kind):
     expected = {name: hashlib.sha256(b"ok").hexdigest()}
     with pytest.raises(ValueError):
         api().pin_worker_source_inventory(tmp_path, expected, required_paths={name})
+
+
+def test_worker_lease_snapshot_matches_original_and_nested_reads(running, monkeypatch):
+    repo, _, _, _ = running
+    now = datetime.now(UTC)
+    with monkeypatch.context() as original:
+        original.setattr(SQLiteSimulationJobRepository, "_visual_worker_lease_read",
+                         SQLiteSimulationJobRepository.publication_guard)
+        expected = read(running, now=now)
+    assert read(running, now=now) == expected
+    with repo._teacher_checkpoint_read(repo._teacher_checkpoint_database()):
+        assert read(running, now=now) == expected
+    initialize = repo._initialize
+    inside_writer = []
+
+    def observe_writer():
+        if not inside_writer and getattr(repo._transactions, "connection", None) is not None:
+            inside_writer.append(True)
+            assert read(running, now=now) == expected
+        initialize()
+
+    monkeypatch.setattr(repo, "_initialize", observe_writer)
+    repo.heartbeat_lease(running[2].lease_id, lease_ttl_seconds=60)
+    assert inside_writer == [True]
+
+
+def test_next_lease_snapshot_observes_external_cancel_then_missing_database(running):
+    repo, job, _, _ = running
+    read(running)
+    peer = SQLiteSimulationJobRepository(repo.database_path)
+    peer.request_cancel(job.job_id)
+    with pytest.raises(ValueError, match="job identity/status/lease"):
+        read(running)
+    repo.database_path.unlink()
+    with pytest.raises(ValueError, match="worker job source missing"):
+        read(running)
+    assert repo.database_path.is_file()
