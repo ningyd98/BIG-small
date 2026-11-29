@@ -1,0 +1,26 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "985bf2a1bea6cca400bc713031846bbc72f35796",
+  "failure": "完整抬升场景八处异常近回波，三个超过200 mm；首拒1784。",
+  "hypothesis": "原盒体近掠视角的单个大面可能产生光栅深度误差。在相同六个外表面上细分三角形可能降低这种误差。",
+  "scope": "只在诊断显示列表将ID8横杆替换为同一外形的网格。碰撞盒、惯量、装配、标记、控制器、阈值和运行相机均保留。",
+  "method": "固定一个候选，各轴方向按最长3 mm边段等分，六面平法线、无内部面；内存中添加未参与物理的网格。181个反馈姿态做隔离深度筛查，与原轨的全幅覆盖比较；9个已复原姿态做完整RGB-D配对比对，先做1776、1784原图元正控。",
+  "precondition": "检查冻结来源与原完整基准，GPU独占、四重采样；检查网格顶点、物理模型数组、材质及相机。",
+  "acceptance": "全部181个姿态均无早于横杆几何下界8 mm的像素才通过此项。报告覆盖、首次失败及幅度，无论结果均不授予在线放行。双冷读。",
+  "budget": {
+    "isolated_depth": 181,
+    "full_rgbd": 11,
+    "physics_steps": 0,
+    "formal": 0
+  },
+  "previous": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129",
+  "out": "experiments/results/g1-t01-bar-mesh-pilot-20261129",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/plan.json": "7c304c10d48143258393e16bca1f28fb279528edb4768ad4e47ba8131ad52ea6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/optics.py": "301919aec576b27424b55da4e1dd2951ad2b1dbe141b88e84021881493baa920",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/result.public.json": "cc6b617527a88cde06acf9257fcd018d2f5bc3ff2e8357b12b582120e956a4fc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-bar-depth-20261129/result.public.json": "cbb8b5a5ba078f9ef339b2380268ccfd8ec0d2209c6b898d7458d12661f8edeb",
+    "experiments/results/g1-t01-fixed-solver-full-lift-20261129/3072/trajectory.json": "6dda54a7408ffd247c405a4a4e2b1cfee7af0756a26724a80118b4d26c94fcf5",
+    "experiments/results/g1-t01-full-lift-visible-returns-20261129/cpu-seal.json": "40cf5104a7d4a47e0da717fad91b012910334e22810deaaa63134d9f0919ef1e"
+  }
+}
