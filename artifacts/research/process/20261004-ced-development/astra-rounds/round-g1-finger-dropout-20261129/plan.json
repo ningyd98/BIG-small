@@ -1,0 +1,25 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "de9ab8e94e804e3f1f2af6d6406dcaf89d1225c4",
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01",
+  "asset": "experiments/results/g1-complete-cv-repair-20261125/builds/15b4f5af48b0f07fbdf4a81c50d9f3d1e2f8277eafb15dc5a4eee3f471ff7687/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml",
+  "steps": [
+    3064,
+    3124,
+    3182
+  ],
+  "failure": "原指速读回能区分无载与双侧受阻，但尚未检验半步失载。",
+  "hypothesis": "端点速度残差可能在半步释放后仍超过 1 N，持续持有语义不能由负载二值输出直接推出。",
+  "scope": "仅三个预登记原状态，从相同完整积分状态做隔离 CPU 单步分支；不采图、不下发动作。",
+  "preconditions": "核对源及状态 SHA、物理参数、原质量和摩擦。全接触单步须复得归档末步 qpos、qvel；首差即停并保存。",
+  "validation": "每状态冻结全接触与无接触、左右单侧屏蔽、两半步均全接触、先接触后释放及反序；同一冻结指令。记录每段实际接触标签，计算原无接触 1 N 规则。另测仅改工件标签的动力学等价模型及其资产摘要差异。",
+  "boundary": "每状态最多 12 次积分调用（全步5次，半步6次及一次独立无接触预测），两次冷读总计最多72。诊断开关及改名模型只在内存中使用；原件及正式判据保留。",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-free-finger-step-20261129/read_free.py": "c9d4935715ea788920a21222c7f642f14f1ee642248da5cb484d532881b4f96d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-free-finger-step-20261129/result.public.json": "f26a65932143fccdec25762601d13b0f32c13a9b6398b38ff36a35eb214fbb16",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/instance/assembly-reset.json": "fc48ed35d75122621b46b65c61d3abe8653e3682686cd4eed47bf44e134f6ce1",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/allocation.json": "071834958fecdb7d9278f86b7123c8262de8aaf065104708c3480c35f374de34",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-optical-rays-01/cvfix-t01/lift-qualification-trace.json": "e0d580321dbec13188bbd1e6f2c9a638a7184f3dfd12a5ca5a718c845ebf2fb9",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/15b4f5af48b0f07fbdf4a81c50d9f3d1e2f8277eafb15dc5a4eee3f471ff7687/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6"
+  }
+}
