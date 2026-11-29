@@ -1,0 +1,47 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "54ca45edb4d054d909b3e4b3688a7be1a67e54fa",
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01",
+  "runtime": "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source",
+  "asset": "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml",
+  "fit": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-encoder-slip-envelope-20261129/result.public.json",
+  "failure": "前一轮±0.05 N·m世界Z扭矩均未产生角速度单独超限，腕部对纯转动扰动的漏报边界未检验。",
+  "hypothesis": "绕夹爪不同轴的冲量会产生方向相关的转动；若工件在指间旋转而腕部静止，整个驻留窗可能误通过腕速筛选。",
+  "scope": "只在3124–3125一次原积分施加绕TCP局部X/Y/Z的纯扭矩，零外加平移力。固定正负两向、0.42和0.84 N·m两个档，0.42取两指各6 N乘35 mm名义力臂之和，仅是挑战尺度。全部十二个条件一次，另一次无扰动整窗对照。",
+  "preconditions": "同原生保持起点、冻结载荷、1/240秒、原求解器及控制律。无扰动先逐值闭合每一步及最终同源字段。锁定3124步姿态以确定世界坐标外矩。",
+  "validation": "记录121个端点的原臂指编码器、重算接触、工件与腕部速度、帧间及原快门步分布；分别判定角速单独越限、整个腕速窗是否报警和适用域。保留每个原快门步的积分状态与用于渲染的原生几何变换以供后续独立诊断。两次冷读。",
+  "boundary": "共13个分支各120步，最多1560诊断积分。无真实拍摄、远程、硬件或正式任务。禁止按结果追加幅值或改动速度门。",
+  "inputs": {
+    "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source/runtime-build.json": "93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/93d04b6d19a71e1b1e2ed1c69cd1c9eaf3ad5324280831d49a3a1d48d68d7b78/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "a5dd9bbeb1ffeacba8b9a36b946d8fa1c048d446e9acdf3d0d42e2641e2aa8ce",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/lift-qualification-trace.json": "144a34b9143b96222f469783c38ec9feec99c2977c5a64a6d8a5e5fcae5e173a",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/allocation.json": "add8f95b5ce9c351ee5b879726d08613513cb382f3884c10d3721668c74ab2f2",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/receipt.json": "4c368d0eb7f3826f578d0d4e99f1251cb919be87595dadd0cccd809a8557fc93",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/acquisition-seal.json": "9a75674f953b9f10a17a16c23057aa9eb62dc813c0f1767a3c8d8c9764196e10",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-native-pixels-01/cvfix-t01/instance/solver-reset.json": "ca246090b9dc0b6ced60b9083d1cb414a825ca2cacf86cbe203c43f3d618afd7",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-encoder-slip-envelope-20261129/result.public.json": "b65196dbd17a908600f018dc02e18dd109ac3976efb4034903d1bf79d34c0e2a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-closed-carry-motion-holdout-20261129/result.public.json": "4d14ade4aa93a05e35c1c87c773540bbfe77c67ae74dc76810884c5589736f43",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-dwell-load-pulse-20261129/challenge.py": "3d518f3237183830be0084c0694cea90c5ae47c80aee8c5b4c8ba61826e3d6f9",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-dwell-load-pulse-20261129/plan.json": "ae3319282329d7b443b3a86142d00a619a6f0f9edb8a3ecf235b26ba4c501c3f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-dwell-load-pulse-20261129/run.log": "df0feccec62458052c28dc1c683f6652bb0d610c61bab183e855ffe9b2834f5f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-dwell-load-pulse-20261129/step-report.md": "68e4e9bb8b11b01f771d40390c5c9c7d8be22cd5fdcc260bbd98992645263964",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-dwell-pulse-terminal-source-20261129/manifest.json": "b416ccd975a1a0c5ee1e092f83c4e2c1ed895d652276811045de37bd108de57b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-dwell-pulse-terminal-source-20261129/result.public.json": "25c5d975ff0046d0ecf0beb2109128f31d5affe96bd96c6dece2b88958eb56c9",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-dwell-pulse-terminal-source-20261129/run.py": "1446fae4c847b6b5eec6be3695c1766459f2af9a764223d31bd2ed543968555e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-finger-dropout-solver-20261129/result.public.json": "9eb3895f9131cc17040559672862a6706fde7d8b54d6e3fe7cfd19e02d5314ae"
+  },
+  "magnitudes_nm": [
+    0.42,
+    0.84
+  ],
+  "axis_names": [
+    "x",
+    "y",
+    "z"
+  ],
+  "signs": [
+    1,
+    -1
+  ]
+}
