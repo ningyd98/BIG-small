@@ -9,6 +9,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Callable
+from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -112,7 +113,7 @@ if TYPE_CHECKING:
 class _ObserverSource:
     rows: tuple
     deadline: datetime
-    publication_json: str
+    publication: VisualOwnerPublicationRecord
 
 
 @local_event_repository
@@ -210,7 +211,8 @@ class SQLiteEventAutonomyRepository:
                 return None
             cached = self._observer_source
             if cached is not None and rows == cached.rows and datetime.now(UTC) < cached.deadline:
-                return VisualOwnerPublicationRecord.from_payload(json.loads(cached.publication_json))
+                # This concrete envelope contains only its immutable canonical JSON string.
+                return copy(cached.publication)
             prior = self._visual_record_locked(task_id)
             if prior is None:
                 return None
@@ -228,11 +230,13 @@ class SQLiteEventAutonomyRepository:
                     return None
             except (ValueError, TypeError):
                 return None
+            if type(prior) is not VisualOwnerPublicationRecord:
+                return prior.detached()
             self._observer_source = _ObserverSource(
                 rows, min(prior.effective_deadline_at, original.effective_deadline_at),
-                self._json(prior.to_payload()),
+                prior,
             )
-            return prior.detached()
+            return copy(prior)
 
     def _visual_store_supervision_locked(self, record: VisualSupervisionRecord) -> None:
         self._conn.execute(
