@@ -1,0 +1,31 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "8fc538d24edd085fc4a0bdccc6ada82ccbf20975",
+  "failure": "原专用深度的8处横杆假近值未在原RGB缓冲对应像素复现；全轨假近/假远和细异物可见性未知。",
+  "hypothesis": "同一原采样的颜色缓冲可能既能避免横杆假近，又保留实际窄物体的近深度；二者需独立检验。",
+  "scope": "离线候选。固定相机、原材质/装配、原保护门，控制只在独立诊断模型添加台面支撑的几何物体。",
+  "method": "181个冻结反馈姿态仅绘制ID8横杆，旁路保存颜色深度，与每步原形最近/最远角点比较，统计前景数量和原专用深度覆盖。1784完整原场景无障碍先逐像素复现前轮原颜色缓冲和专用深度，然后同姿态加入两个独立的实心方柱几何正控。顶面中心放在像素(138,146)原GL样本0处，20 mm及0.5 mm正方截面、高50 mm，底面贴台面，对比同像素两种深度及全幅近差异。",
+  "precondition": "冻结文件SHA核对；独占原NVIDIA及四重采样，原完整空白对照一致，新增几何精确投影到登记坐标。",
+  "acceptance": "隔离横杆各姿态均须有前景，前景深度不得超出盒轴深范围8 mm。方柱读数在其顶面4 mm范围且相对无柱近超过8 mm才算检出。两种深度及所有失败单列。通过也只证明固定构型，不作为在线放行或正式指标。",
+  "budget": {
+    "isolated_color_draws": 181,
+    "full_color_depth_pairs": 3,
+    "physics_steps": 0,
+    "formal": 0
+  },
+  "scan": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-bar-depth-20261129",
+  "visible": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129",
+  "passes": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-render-pass-depth-20261129",
+  "out": "experiments/results/g1-t01-color-depth-controls-20261129",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-bar-depth-20261129/plan.json": "4e1f4784fb4a8f599bcf889e3535135acc5ef41ce7b79e4aec0f44e5f6d8bc04",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-bar-depth-20261129/scan.py": "371b330c20e9241940c25ea346385796279cafec6f7f43f90635643fc2786e9b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-bar-depth-20261129/result.public.json": "cbb8b5a5ba078f9ef339b2380268ccfd8ec0d2209c6b898d7458d12661f8edeb",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/optics.py": "301919aec576b27424b55da4e1dd2951ad2b1dbe141b88e84021881493baa920",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/plan.json": "7c304c10d48143258393e16bca1f28fb279528edb4768ad4e47ba8131ad52ea6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/result.public.json": "cc6b617527a88cde06acf9257fcd018d2f5bc3ff2e8357b12b582120e956a4fc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-render-pass-depth-20261129/result.public.json": "75dd775ffa574564e240edd42fa0153698846d7a3262456d07f71fa6a86d6d09",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-render-pass-depth-20261129/plan.json": "ab29554252a0a87e7e28de211bcef9f40c080ef17e97840602a67dc7efce8e3b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-bar-planes-20261129/result.public.json": "a7dfa910e33e7dd5a16c903758ed7cf021f2a31de0e7493048e49b0f4a85fb4a"
+  }
+}
