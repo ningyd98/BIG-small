@@ -674,3 +674,47 @@ def test_b0_original_case_checks_recomputed_safety_before_wire(
     else:
         with pytest.raises(ReachedOtherOriginals):
             module._audit_ced_case(tmp_path, assignment, row, probe)
+
+
+@pytest.mark.parametrize("full_publication", [False, True])
+@pytest.mark.parametrize("violation_step", [None, 0, 119, 120, 121])
+def test_ced_reset_complete_safety_with_settled_lift_baseline(
+    tmp_path, monkeypatch, full_publication, violation_step
+):
+    from dataclasses import asdict, replace
+    from tests.test_rgbd_trajectory_dataset import _sequence, _sample, _DT
+    from cloud_edge_robot_arm.simulation.mujoco import episode_evaluator as evaluator
+
+    criteria = evaluator.CompletionCriteria("object", "target_region")
+    # Unsettled height must never inflate or erase the measured 50 mm lift.
+    samples = [_sample(i, z=.25) for i in range(120)] + [
+        replace(s, physics_step=s.physics_step + 120, sim_time_s=s.sim_time_s + 120*_DT)
+        for s in _sequence()
+    ]
+    samples = [replace(s, self_collision_checked_pairs=(("base", "link2"),)) for s in samples]
+    if violation_step is not None:
+        samples[violation_step] = replace(samples[violation_step], workspace_violation=True)
+    publication = samples if full_publication else samples[120:]
+    outcome = evaluator.evaluate_evidence(publication, criteria, evaluation_start_step=120)
+    import json
+    evidence_path = tmp_path / "physical-evidence.json"
+    evidence_path.write_text(json.dumps([asdict(s) for s in publication]))
+    outcome_path = tmp_path / "physical-outcome.json"
+    outcome_path.write_text(json.dumps(asdict(outcome)))
+    monkeypatch.setattr(evaluator, "sample_physical_observation", lambda s, criteria: s)
+    verify = api()._verified_ced_physical_outcome
+    if not full_publication and violation_step is not None and violation_step < 120:
+        with pytest.raises(ValueError, match="VIOLATION.*WORKSPACE_BOUNDARY.*published tail SUCCESS"):
+            verify(tmp_path, samples, 120, criteria)
+        return
+    result = verify(tmp_path, samples, 120, criteria)
+    assert result.measured_lift_m == pytest.approx(.05)
+    assert result.safety_violation == (violation_step is not None)
+    assert result.success == (violation_step is None)
+    if violation_step is None:
+        outcome_path.write_text(json.dumps(asdict(outcome) | {"hold_s": 100}))
+        with pytest.raises(ValueError, match="physical verdict differs"):
+            verify(tmp_path, samples, 120, criteria)
+        evidence_path.write_text(json.dumps([asdict(s) for s in publication[1:]]))
+        with pytest.raises(ValueError, match="physical samples do not reproduce"):
+            verify(tmp_path, samples, 120, criteria)

@@ -632,20 +632,48 @@ def _ced_evaluation_start(header: Mapping[str, Any], raw_count: int) -> int:
     return start
 
 
+def _verified_ced_physical_outcome(case, raw, start, criteria):
+    """Reproduce the publication, then score safety from reset with the settled lift baseline."""
+    from dataclasses import asdict
+
+    from cloud_edge_robot_arm.simulation.mujoco.episode_evaluator import (
+        evaluate_evidence, sample_physical_observation,
+    )
+
+    samples = [sample_physical_observation(item, criteria) for item in raw]
+    archived_samples = read_json(_inside(case, "physical-evidence.json"))
+    if not isinstance(archived_samples, list):
+        raise ValueError("physical sample publication must be an ordered sequence")
+    full_publication = len(archived_samples) == len(samples)
+    publication = samples if full_publication else samples[start:]
+    if content_digest([asdict(s) for s in publication]) != content_digest(archived_samples):
+        raise ValueError("physical samples do not reproduce from reset-complete raw physics")
+    original = evaluate_evidence(publication, criteria, evaluation_start_step=start)
+    if content_digest(asdict(original)) != content_digest(
+        read_json(_inside(case, "physical-outcome.json"))
+    ):
+        raise ValueError("independent physical verdict differs from original raw evaluation")
+    if full_publication:
+        return original
+    complete = evaluate_evidence(samples, criteria, evaluation_start_step=start)
+    if complete.safety_assessment == "VIOLATION" and original.safety_assessment != "VIOLATION":
+        raise ValueError(
+            f"{case.name}: reset-to-terminal VIOLATION {complete.safety_events}; "
+            f"published tail {original.status}/{original.safety_assessment}"
+        )
+    if complete.status == "INCOMPLETE":
+        raise ValueError(f"{case.name}: incomplete reset-to-terminal physics: {complete.failure_reason}")
+    return complete
+
+
 def _audit_ced_case(
     case: Path, assignment: Mapping[str, Any], row: Mapping[str, Any], probe: Mapping[str, Any],
     *, wire_originals: set[tuple[int, int]] | None = None,
 ) -> dict[str, Any]:
-    from dataclasses import asdict
-
     from scripts.probe_rgbd_roles import summarize_role_request
 
     from cloud_edge_robot_arm.research.protocol_evidence import _trace
-    from cloud_edge_robot_arm.simulation.mujoco.episode_evaluator import (
-        CompletionCriteria,
-        evaluate_evidence,
-        sample_physical_observation,
-    )
+    from cloud_edge_robot_arm.simulation.mujoco.episode_evaluator import CompletionCriteria
     from cloud_edge_robot_arm.vision.messages import build_visual_messages
     from cloud_edge_robot_arm.vision.planner import VisualDecision
 
@@ -684,16 +712,7 @@ def _audit_ced_case(
         raise ValueError("actual episode policy differs from frozen B0/role/verification boundary")
     start = _ced_evaluation_start(header, len(raw))
     criteria = CompletionCriteria("object", "target_region")
-    samples = [sample_physical_observation(item, criteria) for item in raw[start:]]
-    if content_digest([asdict(s) for s in samples]) != content_digest(
-        read_json(_inside(case, "physical-evidence.json"))
-    ):
-        raise ValueError("physical samples do not reproduce from reset-complete raw physics")
-    physical = evaluate_evidence(samples, criteria, evaluation_start_step=start)
-    if content_digest(asdict(physical)) != content_digest(
-        read_json(_inside(case, "physical-outcome.json"))
-    ):
-        raise ValueError("independent physical verdict differs from original raw evaluation")
+    physical = _verified_ced_physical_outcome(case, raw, start, criteria)
     assessment = physical.safety_assessment
     case_id = assignment["assignment_id"]
     if physical.safety_violation != (assessment == "VIOLATION"):
