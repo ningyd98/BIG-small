@@ -221,6 +221,12 @@ class PayloadClearance:
                 },
             )
 
+    def source_speed_class(self, speed):
+        for limit in SPEED_CLASSES:
+            if speed <= limit and str(limit) in self.source_classes:
+                return str(limit)
+        return "all" if "all" in self.source_classes else None
+
     def check(
         self,
         stage,
@@ -311,10 +317,9 @@ class PayloadClearance:
         floor_uncertainty = (local_error @ abs(rot[2])).max(1)
         world_pad = allowance["world"]
         if stage == "LIFT" and allow_grasp_station_contact and self.source_classes:
-            source_keys = [
-                str(k) for k in SPEED_CLASSES if speed <= k and str(k) in self.source_classes
-            ]
-            source_key = source_keys[0] if source_keys else "all"
+            source_key = self.source_speed_class(speed)
+            if source_key is None:
+                return dict(reason="source_speed_outside_qualified_range")
             world_pad, windows = self.source_classes[source_key]
             result["registered_source_windows"] = windows
             result["registered_source_speed_class"] = source_key

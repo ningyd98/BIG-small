@@ -190,15 +190,17 @@ class LocalClearance:
         ):
             raise ValueError("unbound named support qualification")
         self.source_support = json.loads(source_path.read_bytes())
-        near_path = Path(__file__).with_name("g1_complete_cv_source_motion_profile.json")
+        near_path = Path(__file__).with_name("g1_complete_cv_refit_source_motion_profile.json")
         near = json.loads(near_path.read_bytes())
         if (
-            digest(near_path) != "afeaa3ca7360f8287a094a4cb3285126cd47398548fb3b51b2f41d2e3be16f76"
+            digest(near_path) != "a798114d905d00166c83ca45575f609503927faf04150224a0464f5d759d3ab3"
             or near["asset_sha256"] != asset_hash
             or near["parts"] != self.motion.names
             or near["source_support_sha256"] != digest(source_path)
         ):
             raise ValueError("unbound swept volume at registered source support")
+        # The independent grid-02 challenge exercised these three source bins.
+        near["classes"] = {key: near["classes"][key] for key in ("0.075", "0.15", "0.25")}
         self.payload_gate = PayloadClearance(self.motion, payload, near)
         self.payload_history = {}
         from scripts.graduation.g1_complete_cv_payload_observation import frozen_red_geometry
