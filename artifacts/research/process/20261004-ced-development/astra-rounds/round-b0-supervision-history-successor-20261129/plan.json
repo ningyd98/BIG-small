@@ -1,0 +1,24 @@
+{
+  "round": "round-b0-supervision-history-successor-20261129",
+  "planner": "gpt-6.2-astra",
+  "baseline": "7b0ac9c2cab45789069787b1634fb25b2728ddfc",
+  "inputs": {
+    "cache/research/raw/20261129-b0-first-native-hover-attempt-01/worker-runtime/pilot-run-7e03c4beed31461b925668da91fab367/events.sqlite": "31dbc6c0f7e5fb17977f18287962bc829a46559206e149cb3dc106cfdebcff01",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-first-native-hover-attempt-20261129/result.public.json": "390bc0c05c46f63aa5458da687c906d2fc81e99e1efde2508ff6129e256513f9",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-first-native-hover-attempt-20261129/plan.json": "719c3f078c468ce58295e510ae0568effab5cb3b3d88df4029a738c16fdec6b4",
+    "src/cloud_edge_robot_arm/repositories/event_autonomy/sqlite.py": "e0556227df7643293bf0fd9dc835b0477a3c38a539df7306d55a3ab09078ea0a",
+    "src/cloud_edge_robot_arm/repositories/event_autonomy/visual_supervision.py": "1c2c2a8e2bbfa61ae196cfa2eb36e285a891e6f4420174e56d864d3cfc93d16c",
+    "src/cloud_edge_robot_arm/vision/worker_runtime.py": "e54c8f338ab53ea67970632671cd6cb55f9ec3e85be04517037a270a7ba5a05f",
+    "tests/test_visual_supervision_repository.py": "a6b61e48f4fa6aeedb076997d38365b3071b7fa7018b8c97937449b57f87574a"
+  },
+  "failure": "Step 169 RESERVE_PLAN refused. Final capture cursor 95 CAPTURED, 11 calls reserved of 119, 35 committed transitions, 16788191 bytes.",
+  "hypothesis": "A growing sequence repeatedly cold-replays all historical RGB-D transitions when one row advances, contributing to source expiry. Actual failed transaction UTC was not recorded.",
+  "scope": "Optimize legacy SQLite verification only for adjacent previously verified ledger revisions. Independently apply the last event to the entire previously verified body and compare complete canonical output. Preserve full cold replay on miss or nonmatching bytes, all column checks and live gates. Filter duplicate candidates before constructing a historical request on already validated ledgers.",
+  "verification": "Reconstruct the penultimate archived state by full replay and compare cold and adjacent final bytes, test tampered old history, costs and timestamp, compare measured durations. Reconstruct last RESERVE_PLAN at archived frame boundary, distinguishing copied lease evidence from missing failed request. Run related runtime/repository tests. No action retry in this offline round.",
+  "limits": {
+    "new_simulations": 0,
+    "hardware": 0,
+    "remote": 0,
+    "formal": 0
+  }
+}

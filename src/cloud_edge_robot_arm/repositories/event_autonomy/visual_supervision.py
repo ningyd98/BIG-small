@@ -511,6 +511,24 @@ class VisualSupervisionRecord:
     def from_json(cls, raw: str) -> VisualSupervisionRecord:
         return cls.from_payload(_load(raw))
 
+    @classmethod
+    def _read_successor(cls, previous_json: str, raw: str) -> VisualSupervisionRecord:
+        """Reproduce the complete new row from a verified state and its last event."""
+        candidate = _load(raw)
+        history = candidate.get("history")
+        if isinstance(history, list) and history:
+            try:
+                event = history[-1]
+                request = VisualSupervisionTransitionInput.from_payload(event["request"])
+                state, _ = _apply(
+                    _load(previous_json), request, aware(datetime.fromisoformat(event["committed_at"]))
+                )
+                if canonical(state) == raw:
+                    return cls._from_verified_json(raw)
+            except (KeyError, ValueError, TypeError, OverflowError):
+                pass
+        return cls.from_payload(candidate)
+
     def to_payload(self) -> dict[str, Any]:
         return _load(self._json)
 
@@ -940,13 +958,14 @@ def derive_supervision(
 
     body = request.to_payload()
     history = record.to_payload()["history"]
+    claim_key = _claim_key(body)
     for event in history:
-        old = VisualSupervisionTransitionInput.from_payload(event["request"])
         same_event = event["request"]["event_key"] == body["event_key"]
         same_source = event["request"]["kind"] == body["kind"] and _claim_key(
             event["request"]
-        ) == _claim_key(body)
+        ) == claim_key
         if same_event or same_source:
+            old = VisualSupervisionTransitionInput.from_payload(event["request"])
             if old.semantic_hash() != request.semantic_hash():
                 raise IdempotencyConflictError("supervision event/claim changed source bytes")
             return VisualSupervisionTransitionResult(

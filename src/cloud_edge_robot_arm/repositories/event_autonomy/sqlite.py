@@ -146,9 +146,13 @@ class SQLiteEventAutonomyRepository:
         identity = tuple(row[name] for name in (
             "task_id", "revision", "definition_hash", "record_hash", "payload_json"
         ))
-        if self._visual_supervision_verified_bytes.get(task_id) == identity:
+        previous = self._visual_supervision_verified_bytes.get(task_id)
+        if previous == identity:
             return VisualSupervisionRecord._from_verified_json(row["payload_json"])
-        record = VisualSupervisionRecord.from_json(row["payload_json"])
+        if previous is not None and row["revision"] == previous[1] + 1 and row["definition_hash"] == previous[2]:
+            record = VisualSupervisionRecord._read_successor(previous[4], row["payload_json"])
+        else:
+            record = VisualSupervisionRecord.from_json(row["payload_json"])
         if (record.definition.task_id != task_id or record.digest() != row["record_hash"]
             or record.definition.digest() != row["definition_hash"]
             or record.revision != row["revision"]):
