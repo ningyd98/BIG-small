@@ -1,0 +1,39 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "c2bdb3962a3695002e04d34b0f2447c393557360",
+  "problem": "原四重采样在第1784步出现0.286860 m孤立深度，单采样为1.346707 m。",
+  "hypothesis": "同一姿态和原采样下，ID8横杆单独绘制即可复现异常，移除它则异常消失。",
+  "scope": "仅修改诊断显示列表，将排除图元置于远裁剪面外；原模型动力学、相机、采样、门和归档均保持。",
+  "precondition": "绑定前轮四重采样原始缓冲、快门状态和恢复源码，独占本机EGL；完整场景必须逐像素复现同一步的原RGB和深度。",
+  "method": "1776、1784步依次绘制完整、排除横杆、仅横杆三个显示列表；保留成对RGB与深度、中心及邻域和实际图元数量，封存后两次冷读。",
+  "acceptance": "仅当完整基准闭合，排除横杆消除该近值且仅横杆逐字复现时，才将本次异常定位于该图元绘制路径。不能由此推断具体三角形或推广至其他任务。",
+  "budget": {
+    "static_rgbd_pairs": 6,
+    "steps": 0,
+    "robot_trials": 0,
+    "formal": 0
+  },
+  "runtime": "experiments/results/g1-complete-cv-repair-20261125/builds/63f8340003bb034011773af4a15b00bc6b2a978a898584abfc7dd24858dd2ac0/runtime-source",
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-two-windows-01/cvfix-t01",
+  "ray_helper": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-same-view-needle-sampling-20261126/rays.py",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-fixed-solver-second-window-20261129/live.public.json": "48b0fc2b605ea4de9c8a22dac5a3f60d9eb0aecc3ef19d5b7f1d9fef075ef40e",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-two-windows-01/cvfix-t01/instance/receipt.json": "25fd3ccefa7366d99b7cbe2b929523699ee7209389de539ccc39906d41fb8f3a",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-two-windows-01/cvfix-t01/instance/local-clearance-seal.json": "a64088a47174310b492881ba4178c3c9c4e97e4372f854a2caf6a9713c332e49",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-two-windows-01/cvfix-t01/allocation.json": "46054e511b7fd95df2cbd9cb81199196eed09f92a2c332a0f7d48d6e430adaf6",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/63f8340003bb034011773af4a15b00bc6b2a978a898584abfc7dd24858dd2ac0/runtime-source/runtime-build.json": "63f8340003bb034011773af4a15b00bc6b2a978a898584abfc7dd24858dd2ac0",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/63f8340003bb034011773af4a15b00bc6b2a978a898584abfc7dd24858dd2ac0/runtime-source/scripts/graduation/g1_complete_cv_clearance.py": "8bb78fa682f6be3822a88710a1fe4c36d7eba35d1785070f56eba5ac36ee3be0",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-same-view-needle-sampling-20261126/rays.py": "55a3a962ab47db4def7aeae3dca80ee99e22e3fd3ced78ace41f04d106759002",
+    "assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/cache/worktrees/harness-candidate-v10-phase2-20261121/experiments/results/g1-complete-cv-repair-20261125/calibration-gpu-01/manifest.json": "c0369782b42fc17766082770e1c3231545743f7ddcda551c5638a9414c264ca3",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-first-return-20261129/inspect_pixel.py": "7edd0a597ae2e9fb3e4ff245aa932e0ce838d04b133267e4a53c30c1039c18f1",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-first-return-20261129/result.public.json": "fc92898eddc821b6ec230c854bebc406a316937d6509d40901adc257cbb9a3c2",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-depth-stages-20261129/result.public.json": "77e8f6c93f2346e183aa26dbe35fcd85d86411ee89b22d5d4c4b127485e3b959",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/.venv/lib/python3.12/site-packages/mujoco/renderer.py": "91f5bff15ea5ec7bf9939e88a64582bd4d00eee471adf386af635ea050cd0d86",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-buffer-resolve-20261129/result.public.json": "511eb2ad71ba3c10198f15ac4ee1426ce857c08b91cca8b25a03f10691aeb643",
+    "experiments/results/g1-t01-liftoff-buffer-resolve-20261129/native-1776.npz": "651098683ed9365abfc4a4eb1e1427240fc83c1e4bc4023e2c148184b7ae995f",
+    "experiments/results/g1-t01-liftoff-buffer-resolve-20261129/native-1784.npz": "3f00e88bcd0b122d05279737445c18f8bcc5e6a4bd4ac0c2b8559c47bc787721"
+  },
+  "prior_out": "experiments/results/g1-t01-liftoff-buffer-resolve-20261129",
+  "out": "experiments/results/g1-t01-liftoff-draw-isolation-20261129"
+}

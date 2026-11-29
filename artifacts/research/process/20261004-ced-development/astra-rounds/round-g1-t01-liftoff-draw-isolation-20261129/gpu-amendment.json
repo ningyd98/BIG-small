@@ -1,0 +1,15 @@
+{
+  "planner": "gpt-6.2-astra",
+  "parent_sha256": "0e7c3058ffed03cde190564ced93152b7e172bdcc2df0e001bc839f616b21bfb",
+  "failed_program_sha256": "31e30da205ed02642c8333c6ebd79bc2415889f6f990b08e0bd4f554794dda50",
+  "failure_file": "experiments/results/g1-t01-liftoff-draw-isolation-20261129/1776-full.npz",
+  "failure_sha256": "e66f0d75168cf3b2603f92801765786fbe478c74e8500e0be8800f5e14d8c854",
+  "failure": "1776 full scene first pair failed equality; 39508 depth values and 90926 RGB channels differed before any ablation. Sandbox has no /dev/nvidia0. Actual failed GL vendor was not captured.",
+  "hypothesis": "The original host GPU backend is required for byte reproduction.",
+  "scope": "Register GL_VENDOR/GL_RENDERER before projection, require NVIDIA, allocate an independent output and preserve failed full scene.",
+  "out": "experiments/results/g1-t01-liftoff-draw-isolation-20261129-host",
+  "allowed_host_pairs": 6,
+  "total_pairs_including_failure": 7,
+  "acceptance": "仅当完整基准闭合，排除横杆消除该近值且仅横杆逐字复现时，才将本次异常定位于该图元绘制路径。不能由此推断具体三角形或推广至其他任务。",
+  "precondition": "绑定前轮四重采样原始缓冲、快门状态和恢复源码，独占本机EGL；完整场景必须逐像素复现同一步的原RGB和深度。"
+}
