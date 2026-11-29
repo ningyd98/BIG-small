@@ -673,3 +673,31 @@ def test_v2_canonical_requirement_rejects_metadata(name, position, problem):
     invalid = ConditionSpec(name, "object", tolerances)
     with pytest.raises(ValueError, match="canonical declared condition"):
         replace(base, **{position: (*getattr(base, position), valid, invalid)})
+
+
+@pytest.mark.parametrize("kind", ["directory", "fifo", "missing", "file_alias", "parent_alias"])
+def test_source_reader_requires_real_regular_file(tmp_path, kind):
+    import hashlib
+    import os
+
+    directory = tmp_path / "real"
+    directory.mkdir()
+    source = directory / "file"
+    name = "real/file"
+    if kind == "directory":
+        source.mkdir()
+    elif kind == "fifo":
+        if not hasattr(os, "mkfifo"):
+            pytest.skip("FIFO unavailable")
+        os.mkfifo(source)
+    elif kind in {"file_alias", "parent_alias"}:
+        source.write_bytes(b"ok")
+        if kind == "file_alias":
+            (directory / "alias").symlink_to(source)
+            name = "real/alias"
+        else:
+            (tmp_path / "alias").symlink_to(directory, target_is_directory=True)
+            name = "alias/file"
+    expected = {name: hashlib.sha256(b"ok").hexdigest()}
+    with pytest.raises(ValueError):
+        api().pin_worker_source_inventory(tmp_path, expected, required_paths={name})

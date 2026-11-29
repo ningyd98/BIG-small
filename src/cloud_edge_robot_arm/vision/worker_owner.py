@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
+import stat
 import re
 from collections.abc import Mapping, Set
+from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -250,6 +253,43 @@ def _plain_worker_sources(value: Mapping[str, str]) -> Mapping[str, str]:
     return _sources(copied)
 
 
+def _verify_worker_files_at(root: Path, inventory: Mapping[str, str]) -> None:
+    """Reuse directory handles only during this verification; read every file anew."""
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    file_flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+    with ExitStack() as handles:
+        directories: dict[Path, int] = {}
+
+        def open_directory(path: Path) -> int:
+            if path not in directories:
+                if path == path.parent:
+                    fd = os.open(path, directory_flags)
+                else:
+                    fd = os.open(path.name, directory_flags, dir_fd=open_directory(path.parent))
+                handles.callback(os.close, fd)
+                directories[path] = fd
+            return directories[path]
+
+        try:
+            for name, expected in inventory.items():
+                path = root / name
+                fd = os.open(path.name, file_flags, dir_fd=open_directory(path.parent))
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    os.close(fd)
+                    raise ValueError("regular source inside registered root required")
+                with os.fdopen(fd, "rb", buffering=0) as source:
+                    if hashlib.sha256(source.read()).hexdigest() != expected:
+                        raise ValueError("current source bytes differ from registered source")
+            # A renamed ancestor must not let detached directory handles authorize a source.
+            for path, fd in directories.items():
+                if path != path.parent and not os.path.samestat(
+                    os.fstat(fd), os.stat(path.name, dir_fd=directories[path.parent], follow_symlinks=False)
+                ):
+                    raise ValueError("source directory changed during validation")
+        except OSError as error:
+            raise ValueError("regular source inside registered root required") from error
+
+
 def pin_worker_source_inventory(
     root: Path,
     expected: Mapping[str, str],
@@ -281,6 +321,12 @@ def pin_worker_source_inventory(
         relative = PurePosixPath(name)
         if str(relative) != name or "\\" in name or relative.is_absolute():
             raise ValueError("canonical relative source path required")
+    if (os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd
+            and os.stat in os.supports_follow_symlinks and hasattr(os, "O_DIRECTORY")
+            and hasattr(os, "O_NOFOLLOW") and hasattr(os, "O_NONBLOCK")):
+        _verify_worker_files_at(lexical_root, copied)
+        return copied
+    for name, digest in copied.items():
         path = lexical_root / name
         if any(part.is_symlink() for part in (path, *path.parents)):
             raise ValueError("source file/ancestor symlink rejected")
