@@ -15,6 +15,7 @@ from collections.abc import Mapping, Set
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import ClassVar
@@ -253,41 +254,63 @@ def _plain_worker_sources(value: Mapping[str, str]) -> Mapping[str, str]:
     return _sources(copied)
 
 
+@lru_cache(maxsize=1)
+def _worker_directory_layout(root: Path, names: tuple[str, ...]) -> tuple[
+    tuple[tuple[int, str], ...], tuple[tuple[int, str], ...]
+]:
+    """Compile only lexical paths; no file identity or permissions are retained."""
+    paths = [root / name for name in names]
+    directories = sorted({parent for path in paths for parent in path.parents},
+                         key=lambda parent: (len(parent.parts), parent.parts))
+    indices = {directory: i for i, directory in enumerate(directories)}
+    return (
+        tuple((indices[directory.parent], directory.name) for directory in directories),
+        tuple((indices[path.parent], path.name) for path in paths),
+    )
+
+
+_SOURCE_BYTE_LIMIT = 8 * 1024 * 1024
+_verified_source_bytes: Mapping[str, bytes] = MappingProxyType({})
+
+
 def _verify_worker_files_at(root: Path, inventory: Mapping[str, str]) -> None:
-    """Reuse directory handles only during this verification; read every file anew."""
+    """Read current files and verify them against their registered fingerprints."""
+    global _verified_source_bytes
+    previous = _verified_source_bytes
+    retained: dict[str, bytes] = {}
+    available = _SOURCE_BYTE_LIMIT
+    directories, files = _worker_directory_layout(root, tuple(inventory))
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     file_flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
     with ExitStack() as handles:
-        directories: dict[Path, int] = {}
-
-        def open_directory(path: Path) -> int:
-            if path not in directories:
-                if path == path.parent:
-                    fd = os.open(path, directory_flags)
-                else:
-                    fd = os.open(path.name, directory_flags, dir_fd=open_directory(path.parent))
-                handles.callback(os.close, fd)
-                directories[path] = fd
-            return directories[path]
-
+        descriptors = []
         try:
-            for name, expected in inventory.items():
-                path = root / name
-                fd = os.open(path.name, file_flags, dir_fd=open_directory(path.parent))
+            for parent, basename in directories:
+                fd = (os.open(basename, directory_flags, dir_fd=descriptors[parent])
+                      if descriptors else os.open(root.anchor, directory_flags))
+                handles.callback(os.close, fd)
+                descriptors.append(fd)
+            for (parent, basename), expected in zip(files, inventory.values(), strict=True):
+                fd = os.open(basename, file_flags, dir_fd=descriptors[parent])
                 if not stat.S_ISREG(os.fstat(fd).st_mode):
                     os.close(fd)
                     raise ValueError("regular source inside registered root required")
                 with os.fdopen(fd, "rb", buffering=0) as source:
-                    if hashlib.sha256(source.read()).hexdigest() != expected:
-                        raise ValueError("current source bytes differ from registered source")
-            # A renamed ancestor must not let detached directory handles authorize a source.
-            for path, fd in directories.items():
-                if path != path.parent and not os.path.samestat(
-                    os.fstat(fd), os.stat(path.name, dir_fd=directories[path.parent], follow_symlinks=False)
-                ):
+                    content = source.read()
+                known = previous.get(expected)
+                if known != content and hashlib.sha256(content).hexdigest() != expected:
+                    raise ValueError("current source bytes differ from registered source")
+                if basename.endswith(".py") and expected not in retained and len(content) <= available:
+                    retained[expected] = content
+                    available -= len(content)
+            for index, (parent, basename) in enumerate(directories[1:], start=1):
+                current = os.stat(basename, dir_fd=descriptors[parent], follow_symlinks=False)
+                if not os.path.samestat(os.fstat(descriptors[index]), current):
                     raise ValueError("source directory changed during validation")
         except OSError as error:
             raise ValueError("regular source inside registered root required") from error
+    # Publish only a fully verified immutable map. Concurrent calls retain their own input.
+    _verified_source_bytes = MappingProxyType(retained)
 
 
 def pin_worker_source_inventory(
@@ -319,7 +342,7 @@ def pin_worker_source_inventory(
         raise ValueError("complete required source inventory missing")
     for name, digest in copied.items():
         relative = PurePosixPath(name)
-        if str(relative) != name or "\\" in name or relative.is_absolute():
+        if not relative.parts or str(relative) != name or "\\" in name or relative.is_absolute():
             raise ValueError("canonical relative source path required")
     if (os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd
             and os.stat in os.supports_follow_symlinks and hasattr(os, "O_DIRECTORY")

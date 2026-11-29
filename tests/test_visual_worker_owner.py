@@ -767,3 +767,47 @@ def test_ordinary_lease_read_repairs_initialized_schema(running, damage, monkeyp
     assert initialize.call_count == 1
     assert read(running, now=now) == original
     assert initialize.call_count == 1
+
+
+def test_worker_inventory_reads_changed_bytes_even_with_same_metadata(tmp_path):
+    import hashlib
+    import os
+
+    source = tmp_path / "checked.py"
+    source.write_bytes(b"old")
+    pinned = {"checked.py": hashlib.sha256(b"old").hexdigest()}
+    def verify(expected):
+        return dict(api().pin_worker_source_inventory(tmp_path, expected, required_paths=pinned.keys()))
+    assert verify(pinned) == pinned
+    saved = source.stat()
+    source.write_bytes(b"new")
+    os.utime(source, ns=(saved.st_atime_ns, saved.st_mtime_ns))
+    with pytest.raises(ValueError):
+        verify(pinned)
+    other = {"checked.py": hashlib.sha256(b"new").hexdigest()}
+    assert verify(other) == other
+    source.write_bytes(b"old")
+    with pytest.raises(ValueError):
+        verify(other)
+    assert verify(pinned) == pinned
+
+
+def test_worker_source_layout_and_bytes_do_not_cross_authorize_roots(tmp_path):
+    import hashlib
+    from concurrent.futures import ThreadPoolExecutor
+
+    roots = [tmp_path / name for name in ("left", "right")]
+    inventories = []
+    for root in roots:
+        root.mkdir()
+        (root / "worker.py").write_bytes(root.name.encode())
+        inventories.append({"worker.py": hashlib.sha256(root.name.encode()).hexdigest()})
+    def check(i):
+        expected = inventories[i]
+        for _ in range(12):
+            assert dict(api().pin_worker_source_inventory(
+                roots[i], expected, required_paths=expected.keys())) == expected
+            with pytest.raises(ValueError):
+                api().pin_worker_source_inventory(roots[1-i], expected, required_paths=expected.keys())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(check, range(2)))
