@@ -35,6 +35,7 @@ class EpisodeRecorder:
 
     def __init__(self) -> None:
         self.frames: list[TrajectoryFrame] = []
+        self.pending_observation: RGBDObservation | None = None
         self.unframed_actions: list[ActionResult] = []
         self.physical_samples: list[PhysicalSample] = []
         self.evaluation_start_step: int | None = None
@@ -96,6 +97,7 @@ def run_teacher_episode(
     settle_steps: int = 120,
     physical_observer: Callable[[PhysicsStepObservation], None] | None = None,
     action_observer: Callable[[Mapping[str, Any]], None] | None = None,
+    execution_checkpoint: Callable[[str], None] | None = None,
 ) -> EpisodeOutcome:
     """Execute an offline ground-truth teacher inside one prepared MuJoCo episode.
 
@@ -107,7 +109,10 @@ def run_teacher_episode(
     backend._require_not_in_observer_callback()
     if case not in {"NORMAL", "NO_CONTACT"} or not 0 <= settle_steps <= 10000:
         raise ValueError("unsupported teacher case or settling budget")
-    if recorder.frames or recorder.unframed_actions or recorder.outcome is not None:
+    if (
+        recorder.frames or recorder.unframed_actions or recorder.outcome is not None
+        or recorder.pending_observation is not None
+    ):
         raise ValueError("teacher recorder must be empty at episode start")
     config = backend._config
     if config is None or backend._episode_id is None or backend._scenario is None:
@@ -142,12 +147,19 @@ def run_teacher_episode(
         target = initial_truth.object_position_m
         destination = initial_truth.region_center_xy_m
         half_height = target[2] - initial_truth.object_bottom_z_m
+        if execution_checkpoint is not None:
+            execution_checkpoint("BEFORE_CAPTURE")
         observation = _capture(backend)
+        if execution_checkpoint is not None:
+            recorder.pending_observation = observation
+            execution_checkpoint("AFTER_CAPTURE")
 
         def execute(action: Callable[[], ActionResult]) -> bool:
             nonlocal observation
             before_step = backend.total_physics_steps
             command_start = len(backend.command_records) + 1
+            if execution_checkpoint is not None:
+                execution_checkpoint("BEFORE_ACTION")
             result = action()
             details = dict(result.details)
             details["teacher_source"] = "GROUND_TRUTH_TEACHER"
@@ -169,11 +181,23 @@ def run_teacher_episode(
                     action_observer(event)
                 finally:
                     backend._in_observer_callback = False
+            if execution_checkpoint is not None:
+                try:
+                    execution_checkpoint("AFTER_ACTION")
+                except BaseException:
+                    recorder.unframed_actions.append(result)
+                    raise
             if actual_steps == 0:
                 recorder.unframed_actions.append(result)
                 return False
             if result.details.get("physics_steps") != actual_steps:
                 raise RuntimeError("teacher action physics step count disagrees with backend")
+            if execution_checkpoint is not None:
+                try:
+                    execution_checkpoint("BEFORE_CAPTURE")
+                except BaseException:
+                    recorder.unframed_actions.append(result)
+                    raise
             try:
                 next_observation = _capture(backend)
             except Exception:
@@ -186,6 +210,9 @@ def run_teacher_episode(
                 sim_time_s=next_observation.sim_time_s,
                 skill_boundary=True,
             ))
+            if execution_checkpoint is not None:
+                recorder.pending_observation = None
+                execution_checkpoint("AFTER_CAPTURE")
             observation = next_observation
             return result.success
 
