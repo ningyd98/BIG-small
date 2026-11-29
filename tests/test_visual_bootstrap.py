@@ -1,5 +1,6 @@
 """Initial source/budget software tests; no real capture, request or authority."""
 
+import json
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from importlib import import_module
@@ -491,3 +492,17 @@ def test_promotion_event_key_cannot_reuse_a_capture_or_planning_event(source):
     )
     with pytest.raises(ValueError, match="event key"):
         api().promote_bootstrap(record, request, record.verification_state, retry, now=current[2])
+
+
+def test_repeated_history_reads_stay_detached_and_reject_changed_bytes(source):
+    record, _ = captured(source)
+    raw = record.to_json()
+    first = api().VisualBootstrapRecord.from_json(raw)
+    second = api().VisualBootstrapRecord.from_json(raw)
+    assert first is not second
+    assert first.to_json() == second.to_json() == raw
+    changed = second.to_payload()
+    changed["revision"] += 1
+    with pytest.raises(ValueError):
+        api().VisualBootstrapRecord.from_json(json.dumps(changed))
+    assert api().VisualBootstrapRecord.from_json(raw).to_json() == raw

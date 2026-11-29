@@ -12,6 +12,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
+from functools import lru_cache
 from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast
 
@@ -409,7 +410,13 @@ class VisualBootstrapRecord(_FrozenJSON):
 
     @classmethod
     def from_json(cls, raw: str) -> VisualBootstrapRecord:
-        return cls.from_payload(_load(raw))
+        if cls is not VisualBootstrapRecord or type(raw) is not str:
+            return cls.from_payload(_load(raw))
+        record_type, validated_json = _validated_bootstrap_json(raw)
+        # Only immutable bytes are shared. Callers receive a detached record.
+        result = object.__new__(record_type)
+        object.__setattr__(result, "_json", validated_json)
+        return result
 
     @property
     def definition(self) -> VisualBootstrapDefinition:
@@ -1320,3 +1327,10 @@ def promote_bootstrap(
                 raise ValueError("promotion event key changed original source or pools")
             return record
     return _promote(record, promotion, verification_state, retry_budget, now=now)
+
+
+@lru_cache(maxsize=4)
+def _validated_bootstrap_json(raw: str) -> tuple[type[VisualBootstrapRecord], str]:
+    """Replay a distinct immutable history once; live rows and lease checks stay current."""
+    record = VisualBootstrapRecord.from_payload(_load(raw))
+    return type(record), record.to_json()
