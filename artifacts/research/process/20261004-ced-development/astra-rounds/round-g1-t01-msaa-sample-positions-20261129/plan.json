@@ -1,0 +1,18 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "a4006277cb4816140f1918e3468e378be69ae03a",
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-lift55-optical-first-stop-20261126/plan.json": "84e69ca3329aecff13121a0262d34029c84135259b8bd9de9ffa7c068cc6b266",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-lift55-optical-first-stop-20261126/first_stop_readback.py": "0efc1910241d76bf1a55ace18555051f2bea0bce284a213ae8cb799d8e587e20",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-lift55-optical-first-stop-20261126/optical-first-stop.public.json": "a18b96dbb7e8b8f5c1e74718dd58f5d0f76f8af73680e5b4d195d1efdbbd17f4",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-same-view-needle-sampling-20261126/rays.py": "55a3a962ab47db4def7aeae3dca80ee99e22e3fd3ced78ace41f04d106759002",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-lift55-qualification-01/cvfix-t01/instance/receipt.json": "62a8336911852a6c9d67d2ea129290ef085dcd09adecccc9a4a5d2988643e694",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-lift55-qualification-01/cvfix-t01/instance/acquisition-seal.json": "edf2d7aa2d4bffd800f4656bd8b34f022bf411a8a46f2123229da47891c682d4",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-lift55-qualification-01/cvfix-t01/allocation.json": "ab8314a4de29eaa160ac01fe9afad1202fc19becb71dde62a9b76f3da95b7a08",
+    "experiments/results/g1-t01-lift55-optical-first-stop-20261126/reader-1/pixels.json": "cece3c7c3aaeb4838feb8bd66fba7679d1d0a4c86b21f6d4587bbf0f6e8d1b0d"
+  },
+  "failure": "t01 LIFT 1848 rejects UV(173,130); center ray sees right finger, old regular 4x4 grid sees 7 finger and 9 table. Actual native multisample locations unmeasured.",
+  "hypothesis": "At native 320x240 and 4x MSAA the physical sample pattern intersects both right finger and table. A mean in depth buffer space (harmonic metric axial depth) may be consistent with both old observations.",
+  "method": "Use original allocation and XML; initialize offscreen native EGL on registered RTX 4070 Ti SUPER, query active framebuffer sample count and GL_SAMPLE_POSITION, no scene rendering. Convert GL bottom-up offsets to optical top-down coordinates, restore both independently bound frames. Compute exact first hits on original rays for fixed UV and its four immediate neighbors. Compare observed axial depth with harmonic, arithmetic and center depth; use original 4 mm band. No offset or noise search. Report failures; sample layout and analytic mixture do not establish historical resolve algorithm or visibility of a foreign object.",
+  "limits": "One EGL context, two CPU readbacks from sealed offsets, zero exposures, integrations, actions, formal runs, hardware or remote. No gate change."
+}
