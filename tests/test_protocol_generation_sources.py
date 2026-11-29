@@ -2210,3 +2210,168 @@ def test_wall_v3_unfinished_v2_allocation_remains_consumed(tmp_path):
     with pytest.raises(ValueError, match="hash/namespace"):
         api().prepare_successor_generation(v2, fresh, expected_predecessor_hash="0" * 64)
     assert not fresh.exists()
+
+
+def test_wall_v3_readback_source_and_test_archive(tmp_path, monkeypatch):
+    origin, _, v2, _, v3, _ = wall_v3_namespaces(tmp_path)
+    module = api()
+    direct = json.loads((v2 / "generation.json").read_bytes())
+    header = json.loads((v3 / "generation.json").read_bytes())
+    reader = "src/cloud_edge_robot_arm/research/recovery_wall_readback.py"
+    checks = "tests/test_recovery_wall_readback.py"
+    assert set(header["source_hashes"]) == set(direct["source_hashes"]) | {reader}
+    assert set(header["source_archive_hashes"]) == set(header["source_hashes"]) | {
+        checks,
+        "tests/test_protocol_generation_sources.py",
+    }
+    for name in (checks, reader):
+        archive = v3 / "source-archive" / name
+        assert archive.read_bytes() == (module.REPOSITORY / name).read_bytes()
+        saved = archive.read_bytes()
+        archive.write_bytes(saved + b"\n")
+        with pytest.raises(ValueError, match="archive"):
+            module.preflight_generation(v3, "recovery-0002")
+        archive.write_bytes(saved)
+    original_hash = module._hash
+    monkeypatch.setattr(
+        module,
+        "_hash",
+        lambda path: "0" * 64 if path == module.REPOSITORY / reader else original_hash(path),
+    )
+    with pytest.raises(ValueError, match="source/environment"):
+        module.preflight_generation(v3, "recovery-0002")
+    assert module.preflight_generation(v2, "recovery-0002")["actual_calls"] == 0
+    assert not (origin / "allocations/recovery-0002-attempt-1.json").exists()
+
+
+@pytest.mark.parametrize("version", ["v1", "v2", "v3"])
+def test_wall_v3_private_collector_uses_one_matching_alarm(tmp_path, monkeypatch, version):
+    import signal
+    from contextlib import contextmanager
+
+    module = api()
+    monkeypatch.setattr(module, "REPOSITORY", tmp_path / "checkout")
+    events = []
+    original_lock = module.renderer_exclusive
+
+    @contextmanager
+    def lease(path):
+        with original_lock(path) as held:
+            events.append(("lease", path, held))
+            yield held
+
+    @contextmanager
+    def legacy(seconds):
+        events.append(("legacy", seconds))
+        yield
+
+    def observe(plan, output, *, wall_lease=None):
+        if version == "v3":
+            assert wall_lease is events[0][2] and wall_lease in module._ACTIVE_WALL_ALARMS
+            assert signal.getitimer(signal.ITIMER_REAL)[0] > 0
+        else:
+            assert wall_lease is None and events[-1] == ("legacy", 1800.0)
+        events.append(("collector",))
+        return {"cpu": True}
+
+    monkeypatch.setattr(module, "renderer_exclusive", lease)
+    monkeypatch.setattr(module, "wall_deadline", legacy)
+    monkeypatch.setattr(module, "_collect_physical", observe)
+    origin = tmp_path / "canonical/protocol-final"
+    plan = {
+        "schema_version": "ced.recovery-generation." + version,
+        "input_directory": str(origin),
+        "budgets": {"wall_s": 1800.0},
+    }
+    result = module._collect_registered_recovery(plan, tmp_path / "unused")
+    assert result == {"cpu": True}
+    if version == "v3":
+        assert events[0][1] == origin.parent / "renderer.lock"
+        assert [e[0] for e in events] == ["lease", "collector"]
+    assert not module._ACTIVE_WALL_ALARMS and signal.getitimer(signal.ITIMER_REAL)[0] == 0
+
+
+def test_wall_v3_public_api_and_cli_closed_before_allocation(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from scripts import generate_rgbd_protocol_evidence as cli
+
+    origin, _, _, _, protocol, prepared = wall_v3_namespaces(tmp_path)
+    ledger = origin / "allocations"
+    original = {file.name: file.read_bytes() for file in ledger.iterdir()}
+    output = tmp_path / "closed-output"
+    called = []
+
+    def forbidden(*args, **kwargs):
+        called.append(args)
+        pytest.fail("public stage-two entry reached allocation or device access")
+
+    for name in ("_write", "_fresh", "renderer_exclusive", "_run_physical", "_collect_physical"):
+        monkeypatch.setattr(api(), name, forbidden)
+    with pytest.raises(ValueError, match="v3 execution closed"):
+        api().execute_recovery_once(
+            protocol, "recovery-0002", output, expected_protocol_hash=prepared["protocol_hash"]
+        )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate_rgbd_protocol_evidence.py",
+            "--execute-once",
+            "--protocol",
+            str(protocol),
+            "--assignment",
+            "recovery-0002",
+            "--output",
+            str(output),
+            "--expected-protocol-hash",
+            prepared["protocol_hash"],
+        ],
+    )
+    assert cli.main() == 3
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "REJECTED" and "v3 execution closed" in result["reason"]
+    assert {file.name: file.read_bytes() for file in ledger.iterdir()} == original
+    assert not called and not output.exists()
+
+
+def test_wall_v3_busy_origin_lease_stops_before_collection(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+
+    module = api()
+    origin = tmp_path / "original" / "protocol-final"
+    origin.mkdir(parents=True)
+    lock = origin.parent / "renderer.lock"
+    # Another producer keeps the original namespace locked until stdin is closed.
+    child = (
+        "import fcntl, sys\n"
+        "with open(sys.argv[1], 'a') as held:\n"
+        "    fcntl.flock(held, fcntl.LOCK_EX)\n"
+        "    print('held', flush=True)\n"
+        "    sys.stdin.read()\n"
+    )
+    monkeypatch.setattr(module, "REPOSITORY", tmp_path / "other-checkout")
+    monkeypatch.setattr(
+        module, "_run_physical", lambda *_a, **_kw: pytest.fail("collection after contention")
+    )
+    with subprocess.Popen(
+        [sys.executable, "-c", child, str(lock)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as process:
+        try:
+            assert process.stdout.readline() == "held\n"
+            with pytest.raises(module.BudgetExceeded, match="leased"):
+                module._collect_registered_recovery(
+                    {
+                        "schema_version": "ced.recovery-generation.v3",
+                        "input_directory": str(origin),
+                    },
+                    tmp_path / "unused",
+                )
+        finally:
+            process.stdin.close()
+            process.wait(timeout=5)
+    assert not (tmp_path / "other-checkout").exists()

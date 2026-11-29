@@ -278,13 +278,20 @@ def inventory_history(sources: list[Path], *, bind_canonical_lineage: bool = Fal
     }
 
 
-def _source_pins() -> dict:
+def _source_pins(*, v3: bool = False) -> dict:
     paths = set(SOURCE_PATHS)
+    if v3:
+        paths.add("src/cloud_edge_robot_arm/research/recovery_wall_readback.py")
     paths.update(
         str(p.relative_to(REPOSITORY))
         for p in (REPOSITORY / "assets/robots/franka_panda").glob("*.xml")
     )
     return {p: _hash(REPOSITORY / p) for p in sorted(paths)}
+
+
+def _archived_tests(v3: bool) -> tuple[str, ...]:
+    producer = "tests/test_protocol_generation_sources.py"
+    return (producer, "tests/test_recovery_wall_readback.py") if v3 else (producer,)
 
 
 def _environment() -> dict:
@@ -628,13 +635,8 @@ def prepare_successor_generation(
                     if path.is_file():
                         evidence[str(path.resolve())] = _hash(path)
     _fresh(output)
-    source_hashes = _source_pins()
-    archive = {
-        **source_hashes,
-        "tests/test_protocol_generation_sources.py": _hash(
-            REPOSITORY / "tests/test_protocol_generation_sources.py"
-        ),
-    }
+    source_hashes = _source_pins(v3=v3)
+    archive = {**source_hashes, **{name: _hash(REPOSITORY / name) for name in _archived_tests(v3)}}
     for name, digest in archive.items():
         path = output / "source-archive" / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -714,11 +716,10 @@ def _verified_parent(
             _plain_path(member)
             if member.is_file():
                 members.add(str(member.relative_to(archive)))
+        tests = _archived_tests(header["schema_version"] == "ced.recovery-generation.v3")
         expected_archive = {
             **header["source_hashes"],
-            "tests/test_protocol_generation_sources.py": header["source_archive_hashes"][
-                "tests/test_protocol_generation_sources.py"
-            ],
+            **{name: header["source_archive_hashes"].get(name) for name in tests},
         }
         if members != set(expected_archive) or header["source_archive_hashes"] != expected_archive:
             raise ValueError("successor source archive membership or runtime hashes differ")
@@ -790,7 +791,11 @@ def _generation_inputs(protocol: Path) -> tuple[dict, Path, Path]:
     ] != str(allocations.resolve()):
         raise ValueError("canonical predecessor allocation directory mismatch")
     _payloads_match(inputs, header)
-    if header["source_hashes"] != _source_pins() or header["environment"] != _environment():
+    if (
+        header["source_hashes"]
+        != _source_pins(v3=header["schema_version"] == "ced.recovery-generation.v3")
+        or header["environment"] != _environment()
+    ):
         raise ValueError("execution source/environment drift")
     if "pool_source" in header or header["seed"] is None:
         _verify_frozen_pool_source(header, _read(inputs / "pools.json"))
@@ -2012,6 +2017,23 @@ def _collect_physical(
     }
 
 
+def _collect_registered_recovery(plan: dict, output: Path) -> dict:
+    if plan["schema_version"] == "ced.recovery-generation.v3":
+        # Every successor of the original protocol shares its producer's lease.
+        lock = Path(plan["input_directory"]).parent / "renderer.lock"
+        with renderer_exclusive(lock) as lease:
+            return _run_physical(plan, output, wall_lease=lease)
+    if plan["schema_version"] not in {"ced.recovery-generation.v1", "ced.recovery-generation.v2"}:
+        raise ValueError("unknown recovery collection version")
+    lock = (
+        REPOSITORY
+        / "artifacts/research/process/20261004-ced-development"
+        / "astra-repair-execution/R07/producer/renderer.lock"
+    )
+    with renderer_exclusive(lock), wall_deadline(plan["budgets"]["wall_s"]):
+        return _run_physical(plan, output)
+
+
 def execute_recovery_once(
     protocol: Path,
     assignment_id: str,
@@ -2058,13 +2080,7 @@ def execute_recovery_once(
         if not plan["eligible"]:
             status, reason = "EXCLUDED", "preregistered workspace eligibility failed"
         else:
-            lease = (
-                REPOSITORY
-                / "artifacts/research/process/20261004-ced-development"
-                / "astra-repair-execution/R07/producer/renderer.lock"
-            )
-            with renderer_exclusive(lease), wall_deadline(plan["budgets"]["wall_s"]):
-                diagnostics = _run_physical(plan, output)
+            diagnostics = _collect_registered_recovery(plan, output)
             _, proof = _recovery(
                 output / "source",
                 plan["row"],
