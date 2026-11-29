@@ -1,0 +1,26 @@
+"""Permit precisely the first owned reobservation in the original bounded worker."""
+from pathlib import Path
+import hashlib
+import json
+
+here = Path(__file__).resolve().parent
+plan = json.loads((here / "plan.json").read_bytes())
+source = here.parent / "round-b0-native-plan-wait-clock-20261129/run_wait.py"
+assert hashlib.sha256(source.read_bytes()).hexdigest() == plan["evidence_sha256"][str(source.relative_to(Path.cwd()))]
+driver = source.read_text()
+for old, new in [
+    ('o.PLAN["private_output"]+"-registered"', 'o.PLAN["private_output"]'),
+    ("if episode.observation is not None:", "if episode.count >= 2:"),
+    ("return initial_capture(*args,**kwargs)", """if episode.observation is None:
+                    return initial_capture(*args,**kwargs)
+                assert kwargs == {"advance_steps": 1} and not args
+                before = backend.total_physics_steps
+                obs = initial_capture(*args,**kwargs)
+                o.write(out/"reobserve.json",dict(start_step=before,end_step=backend.total_physics_steps,
+                    registered_at=runtime.original.registered_at.isoformat(),observation_id=obs.observation_id,
+                    captured_at=obs.captured_at.isoformat(),source_binding=episode.tracker._binding_reason(obs)))
+                return obs"""),
+]:
+    assert driver.count(old) == 1
+    driver = driver.replace(old, new)
+exec(compile(driver, str(source), "exec"), globals())
