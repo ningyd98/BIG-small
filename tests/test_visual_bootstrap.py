@@ -506,3 +506,21 @@ def test_repeated_history_reads_stay_detached_and_reject_changed_bytes(source):
     with pytest.raises(ValueError):
         api().VisualBootstrapRecord.from_json(json.dumps(changed))
     assert api().VisualBootstrapRecord.from_json(raw).to_json() == raw
+
+
+@pytest.mark.parametrize("raw", [
+    '{"a":[{"key":1,"key":2}]}', '{"a":[9223372036854775808]}', '{"a":-9223372036854775808}',
+    '{"a":1e999}', '{"a":-1e999}', '{"a":[NaN]}', '{"a":Infinity}', '[]', b'{}',
+])
+def test_strict_source_decode_rejects_invalid_values_at_depth(raw):
+    with pytest.raises(ValueError):
+        api()._load(raw)
+
+
+def test_strict_source_decode_preserves_numbers_and_detaches_each_result():
+    raw = '{"items":[9223372036854775807,-9223372036854775807,-0.0,1e-300,null,true,"ok"]}'
+    expected = json.loads(raw)
+    first = api()._load(raw)
+    assert first == expected and json.dumps(first) == json.dumps(expected)
+    first["items"].clear()
+    assert api()._load(raw) == expected

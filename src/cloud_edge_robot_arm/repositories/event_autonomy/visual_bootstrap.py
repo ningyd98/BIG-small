@@ -111,10 +111,24 @@ def _load(raw: str) -> dict[str, Any]:
 
     if type(raw) is not str:
         raise ValueError("strict source JSON string required")
-    result = json.loads(raw, object_pairs_hook=pairs, parse_constant=bad)
+    def integer(token: str) -> int:
+        value = int(token)
+        if abs(value) > 2**63 - 1:
+            raise ValueError("finite bounded strict JSON source required")
+        return value
+
+    def floating(token: str) -> float:
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError("finite bounded strict JSON source required")
+        return value
+
+    result = json.loads(
+        raw, object_pairs_hook=pairs, parse_constant=bad, parse_int=integer, parse_float=floating
+    )
     if type(result) is not dict:
         raise ValueError("complete JSON source envelope required")
-    return cast(dict[str, Any], _plain(result))
+    return result
 
 
 def _model[Model: BaseModel](value: Model, model: type[Model]) -> dict[str, Any]:
