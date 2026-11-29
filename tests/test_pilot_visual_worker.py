@@ -102,6 +102,9 @@ def test_attempt_uses_real_queue_lease_open_attempt_and_original_assignment(tmp_
     owner, assignment, binding = attempt(tmp_path, assignments)
     before = datetime.now(UTC)
     with owner:
+        reader = owner.jobs._teacher_reads.reader
+        connection = reader.connection
+        assert connection is not None and not connection.in_transaction
         source = owner.source
         assert source.job_repository is owner.jobs
         assert type(source.job_repository) is SQLiteSimulationJobRepository
@@ -129,6 +132,8 @@ def test_attempt_uses_real_queue_lease_open_attempt_and_original_assignment(tmp_
         assert source.task_timeout_s == 120.0
         assert source.source_root == binding.root
         owner.check_active()
+        assert reader.connection is connection and not connection.in_transaction
+    assert reader.connection is None and not hasattr(owner.jobs._teacher_reads, "reader")
     completed = owner.jobs.get_job(source.job_id)
     assert completed.status == RuntimeJobStatus.FAILED
     assert owner.jobs.list_attempts(source.run_id)[0].ended_at is not None
@@ -199,6 +204,7 @@ def test_start_source_failure_closes_actual_attempt_and_releases_lease(
     with pytest.raises(ValueError, match="source"):
         with owner:
             pytest.fail("changed source reached backend setup")
+    assert not hasattr(owner.jobs._teacher_reads, "reader")
     job = owner.jobs.list_jobs()[0]
     assert job.status == RuntimeJobStatus.FAILED
     assert owner.jobs.list_attempts(job.run_id)[0].ended_at is not None

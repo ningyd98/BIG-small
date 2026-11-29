@@ -197,6 +197,7 @@ class PilotWorkerAttempt:
         self._heartbeat_stop = threading.Event()
         self._heartbeat_thread: threading.Thread | None = None
         self._heartbeat_error: BaseException | None = None
+        self._lease_resources = ExitStack()
         self._entered = False
         self._successful = False
         self._terminal_reason = "PILOT_EPISODE_NOT_COMPLETED"
@@ -206,9 +207,14 @@ class PilotWorkerAttempt:
             raise RuntimeError("pilot attempt lifetime cannot be reused")
         self._entered = True
         try:
+            database = self.jobs._teacher_checkpoint_database()
+            self._lease_resources.enter_context(self.jobs._teacher_checkpoint_lifecycle(database))
             return self._enter_attempt()
         except BaseException as error:
-            self._abort_start(error)
+            try:
+                self._abort_start(error)
+            finally:
+                self._lease_resources.close()
             raise
 
     def _enter_attempt(self) -> PilotWorkerAttempt:
@@ -601,7 +607,10 @@ class PilotWorkerAttempt:
                 self._release_original_lease(terminal)
                 self.publish_source()
         finally:
-            self.events.close()
+            try:
+                self._lease_resources.close()
+            finally:
+                self.events.close()
         if final_source_error is not None:
             raise final_source_error
 
