@@ -1,0 +1,32 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "46555ca96f1ae87c8b339772a6b95ebc6530b9da",
+  "private_output": "cache/research/raw/20261129-b0-move-above-dynamics-01",
+  "input_sha256": {
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/capture/receipt.json": "0f52fb8dfdcbd7599846011040ae458c929a9468315648eb5165e9c7e6705c72",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/registration.json": "71bf441b7fb3f10a1dd0f70bf3315a6b9965d35b3f641fda993bc384473d3bb3",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/compiled.xml": "342162ee62dd4fbaccf30ee659f3287d5d834465c7487a20101aeb2e3b1500f0",
+    "cache/research/raw/20261126-b0-static-worker-support-window-recovered-01/capture/physical.jsonl": "289fefdd96b2d7b8c60fee5bdec1f8f41fd0c0a58e256f7b2b5b94d63c7bb44a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-move-above-endpoint-20261129/endpoint.public.json": "b0e86d8c0ff22d9cc4844086fcbeccd0d748d8c0805cc2c4ae827c494b48f70d",
+    "cache/research/raw/20261129-b0-static-bound-cloud-return-01/B/runtime-boundary.json": "40a65094a05d12ebb7e94ca14dac40b31ed687a8d3bcc055cbf043397f91dae2",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-static-worker-support-window-20261126/support_window.py": "f5ac72c76acd2d66161aaac47338aa7d1902a3c9954232e625d7879464b0b7d5",
+    "src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "4d6dd9e0b92efab1b3895aa66473cb739e46558b3b47260caeec114a638f7bf4",
+    "src/cloud_edge_robot_arm/simulation/mujoco/skill_robot.py": "fb2b5179d76cdc438c67f6447e450b495eba569bfbfefad4d38bb299ff82820c",
+    "src/cloud_edge_robot_arm/simulation/mujoco/motion_controller.py": "9f1179a16aa3ef035c5eb452a900ff221050105455d058c2e3316d664f70307b",
+    "src/cloud_edge_robot_arm/simulation/mujoco/camera.py": "a55c80e80ee469c6956274675fe48d684b43563c7f9bd4c85d5b45077ae5c107"
+  },
+  "original_failure": "At CLOUD_RETURN first action has no motion certificate. Endpoint static target error 0.849 mm with a native IK solution, but motion of the part during move unmeasured.",
+  "hypothesis": "Original MOVE_ABOVE in a separate native physics characterization stays disjoint from the object and the object matches passive reference at every recorded tick.",
+  "prerequisites": "Exclusive EGL; original nominal XML, scenario, calibration, original 120-step settle, support contacts and full object/robot coordinates must match archival step 120. Use original native controller velocity, acceleration, endpoint and original timeout. One local development skill characterization, no owner publication or dispatch, no formal scenes.",
+  "limits": {
+    "reset": 1,
+    "settle_steps": 120,
+    "subsequent_steps_max": 1200,
+    "native_skill_calls": 1,
+    "max_exposures": 3,
+    "hardware": 0,
+    "remote": 0,
+    "formal": 0
+  },
+  "measure": "Observe each native tick through step 1320; after skill returns, retain final controller hold and complete remaining 5s window if safe. Record object pose, twist, contacts, closest robot geometry clearance and TCP. Preserve timeout or failure. Stop on contact other than object-table, loss of support, robot collision/estop, negative physical clearance, frame or state mismatch. Compare with prior passive window over same times. Sampling does not prove a continuous or general upper bound."
+}
