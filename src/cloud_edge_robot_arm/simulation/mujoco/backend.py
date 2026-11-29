@@ -248,7 +248,7 @@ def _observed_operation(kind: str) -> Callable[[Callable[..., Any]], Callable[..
     def decorate(function: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(function)
         def observed(self: MuJoCoPhysicsBackend, *args: Any, **kwargs: Any) -> Any:
-            self._require_not_in_observer_callback()
+            self._require_not_in_observer_callback(capture=kind == "CAPTURE")
             safe = function.__name__ in {"hold_current_joints", "_emergency_stop_observed"} or (
                 function.__name__ == "_apply_control"
                 and getattr(self._guard_stop_context, "control_active", False)
@@ -328,6 +328,8 @@ class MuJoCoPhysicsBackend:
         self._sensor_capture_on_demand = False
         self._episode_id: str | None = None
         self._step_observer: Callable[[PhysicsStepObservation], None] | None = None
+        self._after_step_capture: Callable[[], None] | None = None
+        self._capture_callback_thread: int | None = None
         self._actuator_observer: Callable[[ActuatorStepObservation], None] | None = None
         self._in_observer_callback = False
         self._self_collision_geom_pairs: tuple[tuple[str, str, int, int], ...] = ()
@@ -1066,15 +1068,7 @@ class MuJoCoPhysicsBackend:
                 self._advance_observed_physics_step()
                 executed += 1
                 if observer is not None:
-                    snapshot = self._build_physics_observation(self._last_contacts)
-                    self._in_observer_callback = True
-                    try:
-                        observer(snapshot)
-                    except BaseException:
-                        self._step_observer = None
-                        raise
-                    finally:
-                        self._in_observer_callback = False
+                    self._notify_physics_observer(observer)
                 self._capture_completed_physics_step()
         elif observer is None:
             for _ in range(steps):
@@ -1091,15 +1085,7 @@ class MuJoCoPhysicsBackend:
                 self._advance_unobserved_physics_step()
                 executed += 1
                 self._last_contacts = self._read_contacts()
-                snapshot = self._build_physics_observation(self._last_contacts)
-                self._in_observer_callback = True
-                try:
-                    observer(snapshot)
-                except BaseException:
-                    self._step_observer = None
-                    raise
-                finally:
-                    self._in_observer_callback = False
+                self._notify_physics_observer(observer)
         self._update_sensor_frame()
         return SimulationStepResult(
             sim_time_s=self.get_sim_time(),
@@ -1107,6 +1093,25 @@ class MuJoCoPhysicsBackend:
             contacts=list(self._last_contacts),
             sensor_frame=self._sensor_frame,
         )
+
+    def _notify_physics_observer(self, observer: Callable[[PhysicsStepObservation], None]) -> None:
+        snapshot = self._build_physics_observation(self._last_contacts)
+        try:
+            self._in_observer_callback = True
+            try:
+                observer(snapshot)
+            finally:
+                self._in_observer_callback = False
+            if self._after_step_capture is not None:
+                self._capture_callback_thread = threading.get_ident()
+                try:
+                    self._after_step_capture()
+                finally:
+                    self._capture_callback_thread = None
+        except BaseException:
+            self._step_observer = None
+            self._after_step_capture = None
+            raise
 
     def _advance_unobserved_physics_step(self) -> None:
         self._require_not_in_observer_callback()
@@ -1180,7 +1185,8 @@ class MuJoCoPhysicsBackend:
 
     @contextmanager
     def observe_physics_steps(
-        self, callback: Callable[[PhysicsStepObservation], None]
+        self, callback: Callable[[PhysicsStepObservation], None], *,
+        after_step_capture: Callable[[], None] | None = None,
     ) -> Iterator[None]:
         """Observe every mj_step for one episode; never retain a step history."""
         self._require_not_in_observer_callback()
@@ -1192,11 +1198,13 @@ class MuJoCoPhysicsBackend:
         if self._step_observer is not None:
             raise RuntimeError("a physics step observer is already active")
         self._step_observer = callback
+        self._after_step_capture = after_step_capture
         try:
             yield
         finally:
             if self._step_observer is callback:
                 self._step_observer = None
+                self._after_step_capture = None
 
     def get_sensor_frame(self) -> SensorFrame:
         return self._sensor_frame
@@ -1577,11 +1585,14 @@ class MuJoCoPhysicsBackend:
         if self._model is None or self._data is None:
             raise RuntimeError("MuJoCo backend is not initialized")
 
-    def _require_not_in_observer_callback(self) -> None:
+    def _require_not_in_observer_callback(self, *, capture: bool = False) -> None:
         if self._in_execution_guard_callback:
             raise RuntimeError("execution guard callback cannot mutate or step the backend")
         if self._in_observer_callback:
             raise RuntimeError("observer callback cannot mutate or step the backend")
+        owner = self._capture_callback_thread
+        if owner is not None and (not capture or threading.get_ident() != owner):
+            raise RuntimeError("post-step capture callback permits only owner-thread capture")
 
     def _build_physics_observation(self, contacts: list[ContactSnapshot]) -> PhysicsStepObservation:
         assert self._mujoco is not None and self._model is not None and self._data is not None

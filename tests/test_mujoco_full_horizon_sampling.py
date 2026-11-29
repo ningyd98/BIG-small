@@ -146,3 +146,32 @@ def test_sampling_failure_retains_effect_stops_chunk_and_preserves_cause(failure
     if failure in {"render", "deadline"}:
         assert caught.value is rejected
     assert backend.execution_guard_events[-1]["kind"] == "FAILURE"
+
+
+@pytest.mark.parametrize("record", [False, True])
+def test_post_step_capture_keeps_physics_read_only_and_stops_at_first_error(record):
+    backend = sampled_backend()
+    order = []
+
+    def observe(snapshot):
+        order.append(("physics", snapshot.physics_step))
+        with pytest.raises(RuntimeError, match="observer callback"):
+            backend.capture_sensor_frame_with_instances()
+
+    def capture():
+        order.append(("capture", backend.total_physics_steps))
+        with pytest.raises(RuntimeError, match="only owner-thread capture"):
+            backend.step()
+        backend.capture_sensor_frame_with_instances()
+        if backend.total_physics_steps == 2:
+            raise ValueError("sample rejected")
+
+    with ExitStack() as stack:
+        if record:
+            stack.enter_context(backend.observe_operation_boundaries(lambda _: None))
+        stack.enter_context(backend.observe_physics_steps(observe, after_step_capture=capture))
+        with pytest.raises(ValueError, match="sample rejected"):
+            backend.step(3)
+    assert order == [("physics", 1), ("capture", 1), ("physics", 2), ("capture", 2)]
+    backend.step()
+    assert backend.total_physics_steps == 3

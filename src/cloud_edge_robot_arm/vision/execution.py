@@ -1678,12 +1678,14 @@ class _VisualEpisode:
     def monitor_physics_state(self) -> None:
         """Proprioceptive contact checks only; detached oracle samples stay separate."""
         self.check_active()
-        if self._supervision_started and self.supervision is not None:
-            self.supervision.poll(atomic_action_active=True)
         if self.require_continuous_grasp:
             state = self.robot.get_state()
             if state.gripper_open or state.holding_object_id != "object":
                 raise _EpisodeStopped("GRASP_LOST_DURING_LIFT_HOLD")
+
+    def poll_step_supervision(self) -> None:
+        if self._supervision_started and self.supervision is not None:
+            self.supervision.poll(atomic_action_active=True)
 
     def supervision_context(self, observation: RGBDObservation) -> Any:
         from cloud_edge_robot_arm.vision.supervision import SupervisionContext
@@ -2030,6 +2032,7 @@ class _VisualEpisode:
         self.require_continuous_grasp = True
         try:
             self.monitor_physics_state()
+            self.poll_step_supervision()
             while self.backend.total_physics_steps - start_step < total_steps:
                 chunk_start = self.backend.total_physics_steps
                 requested = min(chunk_steps, total_steps - (chunk_start - start_step))
@@ -2264,7 +2267,9 @@ def run_visual_episode(
     try:
         with (
             run.supervision if run.supervision is not None else nullcontext(),
-            robot._backend.observe_physics_steps(collect),
+            robot._backend.observe_physics_steps(
+                collect, after_step_capture=run.poll_step_supervision if run.supervision else None
+            ),
         ):
             try:
                 online_complete = run.run_online()
