@@ -1,0 +1,22 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "6bf59ecde3a479f589ff861da3b96d422e291ede",
+  "failure": "1784 原四重采样中，横杆单独绘制产生 0.286859542 m 回波；移出横杆读到台面。",
+  "hypothesis": "横杆某个近乎沿视线的面在采样位置产生异常深度。逐样本的几何射线与原多采样深度对照可区分异常是在解析之前还是之后出现。",
+  "scope": "原姿态、原相机和采样下的静态开发诊断。仅旁路读取原渲染缓冲，生产路径及保护条件冻结。",
+  "method": "独占宿主 NVIDIA EGL。两个反馈姿态各绘制一次原RGB和深度。在原深度读回前同采样同格式拷贝深度，读取四个真实样本和子像素位置，恢复原FBO与渲染状态。对每个样本与中心计算横杆六个无限平面交点、有限盒首交和投影深度。全幅 RGB 和解析后的深度与冻结帧闭合方可解释。",
+  "acceptance": "列出各样本、有限横杆深度及解析值；用有限面命中与无限平面外插分别判断。无法闭合时保留失败；不得据此更改安全门。双冷读。",
+  "budget": {
+    "original_rgb_depth_pairs": 2,
+    "physics_steps": 0,
+    "formal": 0
+  },
+  "previous": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-draw-isolation-20261129",
+  "out": "experiments/results/g1-t01-liftoff-bar-planes-20261129",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-draw-isolation-20261129/plan.json": "0e7c3058ffed03cde190564ced93152b7e172bdcc2df0e001bc839f616b21bfb",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-draw-isolation-20261129/gpu-amendment.json": "1d10187c3f45e792722598fc11c4dd86b40853909a955837d6cfce4536b2b949",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-draw-isolation-20261129/result.public.json": "83db4d152cab96f2bbc5d83aa675dc73dae2fe68778076f3e304ad35a7b778a1",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-liftoff-draw-isolation-20261129/isolate.py": "e1bb5847a9194930f1d42c955dd35c51e6a840e93e42138e9951d2e64649b0c8"
+  }
+}
