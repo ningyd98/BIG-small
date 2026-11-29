@@ -1,0 +1,26 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "5132c1841e061ec1e57132c92df568233e600c05",
+  "failure": "等外形细分仍出现8个假近值。原RGB绘制的深度和专用深度绘制的实际状态尚未比较。",
+  "hypothesis": "若专用深度过程中的坡度偏移产生异常，则普通颜色绘制的深度可能不同，且偏移在异常深度绘制期间应处于启用状态。",
+  "scope": "固定冻结姿态及原色彩/深度绘制顺序，只读两次绘制后的深度并跟踪原生调用。",
+  "method": "宿主原NVIDIA EGL，1776及八个候选各一次原RGB后原深度。颜色读回时同时读深度，统一反向Z换算。记录各次绘制前后偏移开关，使用本地调试器计数原生绘制期间已识别的启用、设置、禁用偏移和横杆绘制调用。",
+  "precondition": "散列绑定渲染实现与依赖，独占宿主GPU及四重采样，所有基准RGB及专用深度与历史全幅相等。",
+  "acceptance": "按步报告RGB深度与专用深度的像素差异、候选读数、横杆绘制时的偏移路径；未能闭合即保留首败。零正式、零物理积分和硬件动作。",
+  "previous": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129",
+  "library": "/home/ningyd/文档/ChatGPT/BIGsmall/.venv/lib/python3.12/site-packages/mujoco/libmujoco.so.3.3.7",
+  "budget": {
+    "static_pairs": 9,
+    "physics_steps": 0,
+    "formal": 0
+  },
+  "out": "experiments/results/g1-t01-render-pass-depth-20261129",
+  "inputs": {
+    "/home/ningyd/文档/ChatGPT/BIGsmall/.venv/lib/python3.12/site-packages/mujoco/renderer.py": "91f5bff15ea5ec7bf9939e88a64582bd4d00eee471adf386af635ea050cd0d86",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/.venv/lib/python3.12/site-packages/mujoco/libmujoco.so.3.3.7": "23841520ecf60ad648405674a757f260949f7cf6b44deb284398b9851b3f061d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/optics.py": "301919aec576b27424b55da4e1dd2951ad2b1dbe141b88e84021881493baa920",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/plan.json": "7c304c10d48143258393e16bca1f28fb279528edb4768ad4e47ba8131ad52ea6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-full-lift-visible-returns-20261129/result.public.json": "cc6b617527a88cde06acf9257fcd018d2f5bc3ff2e8357b12b582120e956a4fc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-bar-mesh-pilot-20261129/result.public.json": "32f2b8aff7437fea437a4ad34244c791e22d049edd30e47d06988dba80a0caa6"
+  }
+}
