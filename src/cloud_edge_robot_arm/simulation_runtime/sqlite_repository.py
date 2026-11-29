@@ -58,6 +58,24 @@ from cloud_edge_robot_arm.simulation_runtime.operational_lease import (
 from cloud_edge_robot_arm.simulation_runtime.state_machine import validate_transition
 
 SCHEMA_VERSION = 1
+
+# Objects created by _initialize. A missing object takes the original repair path.
+_WORKER_LEASE_SCHEMA = frozenset({
+    ("table", "simulation_publication_confirmations_v1"),
+    ("table", "simulation_local_publications_v1"),
+    ("table", "schema_migrations"),
+    ("table", "simulation_jobs"),
+    ("index", "idx_sim_jobs_status_backend"),
+    ("table", "simulation_job_events"),
+    ("index", "idx_sim_events_run_sequence"),
+    ("table", "simulation_job_leases"),
+    ("table", "simulation_job_attempts"),
+    ("table", "simulation_metrics"),
+    ("table", "simulation_artifacts"),
+    ("table", "simulation_operational_leases_v1"),
+    ("table", "simulation_batches"),
+})
+
 _PUBLICATION_REGISTRY_LOCK = threading.Lock()
 _PUBLICATION_LOCKS: dict[tuple[int, str], RLock] = {}
 _PUBLICATION_LOCAL = threading.local()
@@ -628,7 +646,18 @@ class SQLiteSimulationJobRepository:
                 # Keep the caller's transaction, or the original getter behavior for aliases.
                 yield
                 return
-            # Preserve schema creation/migration after replacement of the database.
+            if self.database_path.is_file():
+                with self._teacher_checkpoint_read(self._teacher_checkpoint_database()):
+                    connection = self._teacher_checkpoint_connection()
+                    assert connection is not None
+                    objects = {tuple(row) for row in connection.execute("SELECT type,name FROM sqlite_schema")}
+                    if (_WORKER_LEASE_SCHEMA <= objects
+                        and connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+                        and connection.execute("SELECT 1 FROM schema_migrations WHERE version=?",
+                                               (SCHEMA_VERSION,)).fetchone() is not None):
+                        yield
+                        return
+            # Repair absent schema outside the read transaction, under the original guard.
             self._initialize()
             with self._teacher_checkpoint_read(self._teacher_checkpoint_database()):
                 yield

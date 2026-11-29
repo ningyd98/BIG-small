@@ -738,3 +738,32 @@ def test_next_lease_snapshot_observes_external_cancel_then_missing_database(runn
     with pytest.raises(ValueError, match="worker job source missing"):
         read(running)
     assert repo.database_path.is_file()
+
+
+@pytest.mark.parametrize("damage", ["index", "table", "migration", "journal"])
+def test_ordinary_lease_read_repairs_initialized_schema(running, damage, monkeypatch):
+    import sqlite3
+    from unittest.mock import Mock
+    from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import SCHEMA_VERSION, _WORKER_LEASE_SCHEMA
+
+    repo, _, _, _ = running
+    now = datetime.now(UTC)
+    original = read(running, now=now)
+    initialize = Mock(wraps=repo._initialize)
+    monkeypatch.setattr(repo, "_initialize", initialize)
+    with sqlite3.connect(repo.database_path) as peer:
+        current = {tuple(row) for row in peer.execute("SELECT type,name FROM sqlite_schema")
+                   if not row[1].startswith("sqlite_")}
+        assert current == _WORKER_LEASE_SCHEMA
+        if damage == "index":
+            peer.execute("DROP INDEX idx_sim_jobs_status_backend")
+        elif damage == "table":
+            peer.execute("DROP TABLE simulation_metrics")
+        elif damage == "migration":
+            peer.execute("DELETE FROM schema_migrations WHERE version=?", (SCHEMA_VERSION,))
+        else:
+            assert peer.execute("PRAGMA journal_mode=delete").fetchone()[0] == "delete"
+    assert read(running, now=now) == original
+    assert initialize.call_count == 1
+    assert read(running, now=now) == original
+    assert initialize.call_count == 1
