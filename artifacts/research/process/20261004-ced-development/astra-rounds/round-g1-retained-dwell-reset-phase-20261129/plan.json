@@ -1,0 +1,44 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "9c660520e40202bb811361c4c81db9405ad3d0b3",
+  "problem": "02 在第0步复位比较失败。命令、积分、采图均为零。",
+  "hypothesis": "冻结 reset() 仅在传感器配置打开时把 joint1 和驱动目标同时登记为 −0.8 rad；无图配置留下零。",
+  "scope": "沿用原物理及比较器，在剩余04、05、06各一个隔离分析会话使用原320×240相机配置，同时截断传感器更新并禁止相机、渲染和采集入口。02首败不重跑。",
+  "cutoffs": {
+    "04": 2104,
+    "05": 2120,
+    "06": 2120
+  },
+  "admission": "核对冻结清单和源代码、模型、原始RESET及所有归档快门的同相位可证字段；在候选帧命令序号处截断，空队列，最后驱动与控制器目标一致。",
+  "validation": "原命令逐项复演，核对各快门时钟、关节与指位及速度、TCP、工件位姿及接触。保留首败。独立进程两次读取按步封存的物理量。",
+  "acceptance": "每案最多240步驻留，逐步检查双侧且无其它接触、闭指、无急停及相对LIFT入口横移≤1 mm；高度相对原复位≥50 mm、线速≤20 mm/s、角速≤0.5 rad/s连续121个端点。若走廊或接触失守立即终止该案，程序或来源错误停止整批。原未达高度的两槽保留。",
+  "limits": {
+    "resets": 3,
+    "prefix_steps": 6344,
+    "dwell_steps": 720,
+    "additional_commands": 0,
+    "exposures": 0,
+    "formal": 0,
+    "hardware": 0,
+    "remote": 0
+  },
+  "runtime": "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source",
+  "xml": "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml",
+  "capture": "experiments/results/g1-lift-natural-native-20261126/capture-01",
+  "output": "cache/research/raw/20261129-g1-retained-dwell-reset-phase-01",
+  "inputs": {
+    "experiments/results/g1-lift-natural-native-20261126/capture-01/capture-seal.json": "362f31eec69bebfd40bdc90677b052f632ba29a6869bbcc8b8c23152f47512b9",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-lift-natural-native-20261126/plan.json": "e68ac720029cd1c1081e9f823fa8c481c1330e16e404d4daaafbe5a5fe258f58",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-lift-natural-native-20261126/collect_lift.py": "45554bc7ba794db115878c4ec2b4b81351cb2c78141c0672095256104f6c401f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-dwell-trigger-20261129/six-placement-handoff-readback.md": "3b18db88510bdfa4092259e13fa9d0fc5f0563228f651e02dc9c92f3b5e5e078",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t02-retained-target-dwell-20261129/result.public.json": "714ad23ad353e07ecd4164fe914c404a19037b00baaa4884cfa3e1287950fef4",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/runtime-build.json": "9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-four-placement-retained-dwell-20261129/plan.json": "c3239fd950937d6c3b3d79a50161d341185f4c8ae2ba76e83518bb07cc71fc79",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-four-placement-retained-dwell-20261129/probe.py": "82e89a4c70a78653c87b5637ceb46d22c4ad9641de572d8b8755cde147e5bd42",
+    "cache/research/raw/20261129-g1-four-placement-retained-dwell-01/attempt.json": "ae4a68f62d9e48db1e7c25b3648e7f60f6273b5059988e49bea5a8eaf48c33b6",
+    "cache/research/raw/20261129-g1-four-placement-retained-dwell-01/first-failure.json": "a3342b5bd2339894b5798927641cd9477bd424b78c56f8281f401e3114721917",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-grid04-supported-pin-paired-20261126/pin_prefix.py": "280263d4cb4cff46ebf2614d8fb8ada74a1202f91781eadf164ddf6345667f4d"
+  },
+  "previous_driver": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-four-placement-retained-dwell-20261129/probe.py"
+}
