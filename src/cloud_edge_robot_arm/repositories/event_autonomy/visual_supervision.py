@@ -147,7 +147,7 @@ class VisualSupervisionDefinition:
         object.__setattr__(self, "_json", canonical(body))
 
     @staticmethod
-    def _validate(body: dict[str, Any]) -> None:
+    def _validate(body: dict[str, Any]) -> VisualOriginalPlan:
         if "operational_windows" in body:
             from cloud_edge_robot_arm.vision.operational_windows import _validate_references
 
@@ -213,22 +213,26 @@ class VisualSupervisionDefinition:
             or publication.verification_budget.state.deadline_at != verification_end
         ):
             raise ValueError("supervision original identity/policy/deadline source changed")
+        return original
 
     @classmethod
     def from_payload(cls, body: dict[str, Any]) -> VisualSupervisionDefinition:
         if body.get("schema_version") == "visual.supervision.definition.local.v1":
             return LocalVisualSupervisionDefinition.from_payload(body)
-        copied = _load(canonical(_plain(body)))
-        cls._validate(copied)
+        raw = canonical(_plain(body))
+        if cls is VisualSupervisionDefinition:
+            _definition_fields(raw)
+        else:
+            cls._validate(_load(raw))
         result = object.__new__(cls)
-        object.__setattr__(result, "_json", canonical(copied))
+        object.__setattr__(result, "_json", raw)
         return result
 
     def to_payload(self) -> dict[str, Any]:
         return _load(self._json)
 
     def digest(self) -> str:
-        return digest(self.to_payload())
+        return _definition_fields(self._json).definition_hash
 
     @property
     def original(self) -> VisualOriginalPlan:
@@ -236,23 +240,41 @@ class VisualSupervisionDefinition:
 
     @property
     def task_id(self) -> str:
-        return self.original.identity.task_id
+        return _definition_fields(self._json).task_id
 
     @property
     def deadline_at(self) -> datetime:
-        return self.original.effective_deadline_at
+        return _definition_fields(self._json).deadline
 
     @property
     def max_periodic_captures(self) -> int:
-        body = self.to_payload()
-        period = body["supervision_period_s"]
+        fields = _definition_fields(self._json)
+        period = fields.period_s
         if period is None:
             return 0
-        duration = (
-            self.deadline_at - datetime.fromisoformat(body["task_started_at"])
-        ).total_seconds()
+        duration = (fields.deadline - fields.started).total_seconds()
         # Periodic candidates strictly precede the inherited absolute deadline.
         return max(0, math.ceil(duration / float(period)) - 1)
+
+
+@dataclass(frozen=True, slots=True)
+class _DefinitionFields:
+    definition_hash: str
+    task_id: str
+    deadline: datetime
+    started: datetime
+    period_s: float | None
+
+
+@lru_cache(maxsize=2)
+def _definition_fields(raw: str) -> _DefinitionFields:
+    """Pure validation of an exact legacy definition; current authority is checked separately."""
+    body = _load(raw)
+    original = VisualSupervisionDefinition._validate(body)
+    return _DefinitionFields(
+        digest(body), original.identity.task_id, original.effective_deadline_at,
+        datetime.fromisoformat(body["task_started_at"]), body["supervision_period_s"],
+    )
 
 
 @dataclass(frozen=True, init=False)

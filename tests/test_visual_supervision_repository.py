@@ -492,3 +492,30 @@ def test_owned_supervision_repository_api_exists_before_optional_effects_can_be_
         )
         is not None
     ), "persistent supervision capture/provider/wait claim implementation missing"
+
+
+def test_immutable_definition_fields_detached_and_source_checked(source):
+    _, data = source
+    record = data["record"]
+    first = record.definition
+    second = record.definition
+    assert first is not second and first.digest() == second.digest()
+    assert first.task_id == data["original"].identity.task_id
+    assert first.deadline_at == data["original"].effective_deadline_at
+    for field, replacement in [("task_timeout_s", 1), ("scope", "other"), ("extra", True)]:
+        mutated = first.to_payload()
+        mutated[field] = replacement
+        with pytest.raises(ValueError):
+            api().VisualSupervisionDefinition.from_payload(mutated)
+    wrong_owner = first.to_payload()
+    wrong_owner["lease"]["worker_id"] = "foreign-worker"
+    with pytest.raises(ValueError):
+        api().VisualSupervisionDefinition.from_payload(wrong_owner)
+    duplicate_field = '{"revision":1,' + record.to_json()[1:]
+    with pytest.raises(ValueError, match="duplicate"):
+        api().VisualSupervisionRecord.from_json(duplicate_field)
+    original = first.to_payload()
+    updated = dict(original, supervision_period_s=None)
+    disabled = api().VisualSupervisionDefinition.from_payload(updated)
+    assert disabled.max_periodic_captures == 0 and disabled.digest() != first.digest()
+    assert record.definition.to_payload() == original
