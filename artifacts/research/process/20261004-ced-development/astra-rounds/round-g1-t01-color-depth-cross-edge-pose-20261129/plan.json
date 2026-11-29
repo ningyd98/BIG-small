@@ -1,0 +1,24 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "d655cd95c0dc0a5d5cc4909e8f6aef8245e7a4e3",
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01",
+  "runtime": "experiments/results/g1-complete-cv-repair-20261125/builds/1bf2c21d6a9c5f3bc5eb5bd16558ae7d6726b95ce4a7ced8cb3fad37087663e2/runtime-source",
+  "failure": "第2672步只有诊断性跨边列数，两边支持尚未给出完整三维位姿与误差界。",
+  "hypothesis": "使用两侧相互独立的预测通过后重新拟合共同平面、方向与锚点，可恢复位姿。",
+  "scope": "在同一训练回放所有LIFT/FEEDBACK原始帧上影子计算完整姿态，按实际准入单独记录；用真实封存真值计位置、角度、锚点和矩阵误差；单侧深度删除以及错身份作为软件负控。",
+  "precondition": "固定原算法和数据、原误差界、无真值参与估计。",
+  "validation": "先记录单帧资格与每帧失败，再统计。保留所有超界，确保原状态不变。当前训练轨证据不足以证明独立泛化或正式定位成功。",
+  "inputs": {
+    "experiments/results/g1-complete-cv-repair-20261125/builds/1bf2c21d6a9c5f3bc5eb5bd16558ae7d6726b95ce4a7ced8cb3fad37087663e2/runtime-source/runtime-build.json": "1bf2c21d6a9c5f3bc5eb5bd16558ae7d6726b95ce4a7ced8cb3fad37087663e2",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/receipt.json": "42c993438adc727c38d9808e7c35183e4fc7252d006b9a254cab5a409ccd2c78",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/acquisition-seal.json": "a4581afe1389422718ac0f2e698475f44bb7b8c811d63523940b0d3eefd417f1",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/local-clearance-seal.json": "aff5c33407f87d3ca08c3290a454ed1fa342ccba928d159ee5921615cfbb0da9",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/online-vision-seal.json": "7c9f2a417bade6daaf09253d7db7aa9ef0f9e8a07f3e66fe5e1cc45d0004ae76",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/allocation.json": "fbdde91b8c893faade84a07e8866099d9831ab9f3a0e4ae8f63eccc9d255ead9",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-1640-live-20261129/result.public.json": "b3a9214c9b33ac1630f376fa8b00041ff9b13e0fcd6f5748e171da70bdd545bb",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-2672-pose-20261129/diagnose.py": "6e8f80a4d242f1bfe9a0132321e31bb7980e1b34590dc760fff179997e15c18f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-2672-pose-20261129/result.public.json": "8c6b54ccfa47f5e81156a769020def260c473bc67322b7f37350cde052775b43",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-2672-plane-20261129/cross_edge.py": "24be3c7e4b41ab6bd445c4eb9c6cb925ee7b09248f538efd886d6d32619c609f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-2672-plane-20261129/candidate.public.json": "afa8240b6ae3ef7ca47b2c84e36c1840263276fa31f34ec381b974d8ef3ef27c"
+  }
+}
