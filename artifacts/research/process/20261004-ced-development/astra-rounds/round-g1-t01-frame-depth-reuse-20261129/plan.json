@@ -1,0 +1,28 @@
+{
+  "planner": "gpt-6.2-astra",
+  "parent": "bf0f394d639ea8607daaf6d0bb668e8dc3e5a941d65683089277cae3ee3b25b9",
+  "old_label": "train-t01-cross-edge-live-01",
+  "label": "train-t01-frame-depth-reuse-01",
+  "calibration": "experiments/results/g1-t01-transparent-region-calibration-20261129/calibration",
+  "packet": "experiments/results/g1-t01-color-depth-entry-mechanics-20261129/2944/entry.json",
+  "previous": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-cross-edge-pose-20261129/read_poses.py",
+  "failure": "2659步原墙钟8秒超时。前145次抬升反馈采图至门累计5.295秒，其中门2.676秒；剩余间隔合计2.677秒。",
+  "scope": "只优化一次check_current期间的base64解码；不同帧、尺寸和退出后不复用，原保护阈值、墙钟与积分上限保持。",
+  "precondition": "实际帧逐字验证，测试嵌套、异常、跨帧及只读；若无等价性禁止实跑。核对运行代和原始输入。",
+  "validation": "一次新t01隔离实跑，核验物理状态与逐帧实际保护结果；相同步段比较时钟分解，保留首败。正式、远程、硬件和评分零。",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-cross-edge-clearance-20261129/build_live.py": "f1f52102db92155689bf57e41ae231f75ff812a7f383c3a5959fed06ee03e06f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-cross-edge-clearance-20261129/read_live.py": "0c7af8f78f35cd65421fe476384419511a83d1f38342690786d94d6bdfb4f96f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-cross-edge-clearance-20261129/live.public.json": "5ee2966d388633f99ea1b8136d26926acf6ab77938a595d42e849ce3a0a7e2e4",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-cross-edge-clearance-20261129/candidate.public.json": "dcc1088fe9af86076e9fd58c2bab2bc228671f2836420f439e2138ce7f835f67",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/bf0f394d639ea8607daaf6d0bb668e8dc3e5a941d65683089277cae3ee3b25b9/runtime-source/runtime-build.json": "bf0f394d639ea8607daaf6d0bb668e8dc3e5a941d65683089277cae3ee3b25b9",
+    "experiments/results/g1-t01-transparent-region-calibration-20261129/calibration/manifest.json": "c064c8d6bce261e4d98be5b5ca7009c508130a199763c3fd26ad7cd83fd8e757",
+    "experiments/results/g1-t01-color-depth-entry-mechanics-20261129/2944/trajectory.json": "703434085ad9d676894af719c2a844e21ff4b96c264be1869932aab83957ec69",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-cross-edge-live-01/cvfix-t01/instance/receipt.json": "04c48f4366f17e6723f90b9b9bbdf0c8854ff79384a488945259873d0cd677b4",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-cross-edge-live-01/cvfix-t01/instance/local-clearance-seal.json": "94f2bd65e04d786cfac3ac0dc49fbdf88e23476a6871e52b055959dcf1a1096a",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/receipt.json": "42c993438adc727c38d9808e7c35183e4fc7252d006b9a254cab5a409ccd2c78",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-window-01/cvfix-t01/instance/local-clearance-seal.json": "aff5c33407f87d3ca08c3290a454ed1fa342ccba928d159ee5921615cfbb0da9"
+  },
+  "baseline": "8371532975ceb4b068f70f8697e8df6e478497c4",
+  "hypothesis": "同一不可变帧在同一门内多次解码轴深。共享已解码的只读字节可保留原计算同时节省耗时。"
+}

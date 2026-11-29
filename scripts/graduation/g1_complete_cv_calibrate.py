@@ -4,6 +4,8 @@ import argparse
 import base64
 import hashlib
 import json
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -34,8 +36,22 @@ def write(path, obj):
         stream.write("\n")
 
 
+_frame_depth = ContextVar("current_clearance_depth", default=None)
+
+
+@contextmanager
+def frame_depth_scope(frame):
+    token = _frame_depth.set((frame, base64.b64decode(frame.depth_float32_base64)))
+    try:
+        yield
+    finally:
+        _frame_depth.reset(token)
+
+
 def axial(frame):
-    return np.frombuffer(base64.b64decode(frame.depth_float32_base64), "<f4").reshape(
+    scoped = _frame_depth.get()
+    decoded = scoped[1] if scoped is not None and scoped[0] is frame else base64.b64decode(frame.depth_float32_base64)
+    return np.frombuffer(decoded, "<f4").reshape(
         frame.height, frame.width
     )
 
