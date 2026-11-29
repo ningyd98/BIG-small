@@ -1,0 +1,34 @@
+{
+  "round": "round-b0-lease-transaction-guard-20261129",
+  "planner": "gpt-6.2-astra",
+  "baseline": "eca86fb81d7c960b555e15d635f3a5d882e1cf1d",
+  "inputs": {
+    "cache/research/raw/20261129-b0-safety-boundary-clock-01/worker-runtime/pilot-run-e47f011d9fed4ee2b57f9d423a9cc20b/jobs.sqlite": "16a86f77cc573a0f15637ef465c35a771d7e851c84087ddb055354804840bc92",
+    "cache/research/raw/20261129-b0-safety-boundary-clock-01/worker-runtime/pilot-run-e47f011d9fed4ee2b57f9d423a9cc20b/jobs.sqlite-wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-lease-reader-cost-20261129/measure.py": "207fabb25ca52377bb914b90e9e86b257c2645ad10ccc82200625ca98f2ed2cd",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-ready-reply-first-20261129/result.public.json": "48286fd468b05daa53831f63bc6a606f867a6bfee9edc421f8a3b163a42a8cb0",
+    "src/cloud_edge_robot_arm/simulation_runtime/sqlite_repository.py": "a5e3158f7aeb5341716bdaeb603d32767d32570ab47d315af3ad87b75cceb8ed",
+    "tests/test_native_active_checkpoint_equivalence.py": "898a637e29df2abf8ad2bf0fa45aeed5021926e41a9a36872f4608c136e1a27b",
+    "tests/test_visual_worker_owner.py": "20276dd16e54691a332feddbd85d07463c53aea6b3b1adb912bbfbf671550d7b"
+  },
+  "failure": "STEP_TIMEOUT 8.266314766 s. 784 pilot lease checks 0.619349360 s; 808 runtime checks 0.551279521 s.",
+  "hypothesis": "The common visual-worker reader acquires the same publication guard twice and resolves the current database identity redundantly before one transaction.",
+  "scope": "Factor shared guarded checkpoint transaction in sqlite_repository.py. The caller owning the guard selects current identity, persistent reader must match it. Preserve start/end identity checks, fresh transactions, migrations and writer fallbacks.",
+  "admission": [
+    "Hash original archived job DB and empty WAL before copying",
+    "Verify current code and prior report",
+    "No native execution in this round"
+  ],
+  "validation": [
+    "Use identical disposable-copy benchmark before and after (800 row comparisons apiece, fresh cancellation and database replacement controls)",
+    "Run worker owner and native checkpoint equivalence suites; preserve failure receipts"
+  ],
+  "acceptance": "Software speed and semantic controls only. Native five-second gate and formal metrics remain open.",
+  "limits": {
+    "physics": 0,
+    "render": 0,
+    "hardware": 0,
+    "remote": 0,
+    "formal": 0
+  }
+}

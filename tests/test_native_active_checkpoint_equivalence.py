@@ -297,3 +297,10 @@ def test_rollback_failure_discards_reader_and_preserves_primary_error(
             failed_connection.execute("SELECT 1")
         with repo._teacher_checkpoint_read(database):
             assert repo.get_job(job.job_id).job_id == job.job_id
+
+
+def test_teacher_checkpoint_requires_registered_database(active_teacher_checkpoint):
+    app, _, _ = active_teacher_checkpoint
+    with pytest.raises(RuntimeError, match="database identity changed"):
+        with app.repository._teacher_checkpoint_read(None):
+            pytest.fail("checkpoint admitted a missing database identity")

@@ -595,44 +595,54 @@ class SQLiteSimulationJobRepository:
             return
         if getattr(self._teacher_reads, "snapshot", None) is not None:
             raise RuntimeError("nested teacher checkpoint cannot reuse a read snapshot")
+        if database is None:
+            raise RuntimeError("teacher checkpoint database identity changed")
+        with self.publication_guard(), self._checkpoint_read_locked(database):
+            yield
+
+    @contextmanager
+    def _checkpoint_read_locked(
+        self, expected: _TeacherCheckpointDatabase | None = None
+    ) -> Iterator[None]:
+        """Open a fresh transaction while the caller owns the publication guard."""
+        database = expected if expected is not None else self._teacher_checkpoint_database()
         reader: _TeacherCheckpointReader | None = getattr(self._teacher_reads, "reader", None)
         one_shot = reader is None
         if reader is None:
             reader = _TeacherCheckpointReader(database, os.getpid())
         elif reader.pid != os.getpid() or reader.database != database:
             raise RuntimeError("teacher checkpoint reader owner or database changed")
-        with self.publication_guard():
+        try:
+            if expected is not None and self._teacher_checkpoint_database() != expected:
+                raise RuntimeError("teacher checkpoint database identity changed")
+            connection = reader.connection
+            if connection is None:
+                uri = database.path.as_uri() + "?mode=ro"
+                connection = sqlite3.connect(uri, uri=True, isolation_level=None)
+                reader.connection = connection
+                connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN")
+            self._teacher_reads.snapshot = _TeacherCheckpointSnapshot(
+                reader.pid, connection, {}
+            )
             try:
+                yield
                 if self._teacher_checkpoint_database() != database:
                     raise RuntimeError("teacher checkpoint database identity changed")
-                connection = reader.connection
-                if connection is None:
-                    uri = database.path.as_uri() + "?mode=ro"
-                    connection = sqlite3.connect(uri, uri=True, isolation_level=None)
-                    reader.connection = connection
-                    connection.row_factory = sqlite3.Row
-                connection.execute("BEGIN")
-                self._teacher_reads.snapshot = _TeacherCheckpointSnapshot(
-                    reader.pid, connection, {}
-                )
-                try:
-                    yield
-                    if self._teacher_checkpoint_database() != database:
-                        raise RuntimeError("teacher checkpoint database identity changed")
-                finally:
-                    del self._teacher_reads.snapshot
-                connection.rollback()
-            except BaseException:
-                # Closing also abandons a failed transaction. Keep the original error
-                # if SQLite cannot roll back or close a poisoned connection.
-                if reader.connection is not None:
-                    with suppress(sqlite3.Error):
-                        reader.connection.rollback()
-                    with suppress(sqlite3.Error):
-                        reader.close()
-                raise
-            if one_shot:
-                reader.close()
+            finally:
+                del self._teacher_reads.snapshot
+            connection.rollback()
+        except BaseException:
+            # Closing also abandons a failed transaction. Keep the original error
+            # if SQLite cannot roll back or close a poisoned connection.
+            if reader.connection is not None:
+                with suppress(sqlite3.Error):
+                    reader.connection.rollback()
+                with suppress(sqlite3.Error):
+                    reader.close()
+            raise
+        if one_shot:
+            reader.close()
 
     @contextmanager
     def _visual_worker_lease_read(self) -> Iterator[None]:
@@ -647,7 +657,7 @@ class SQLiteSimulationJobRepository:
                 yield
                 return
             if self.database_path.is_file():
-                with self._teacher_checkpoint_read(self._teacher_checkpoint_database()):
+                with self._checkpoint_read_locked():
                     connection = self._teacher_checkpoint_connection()
                     assert connection is not None
                     objects = {tuple(row) for row in connection.execute("SELECT type,name FROM sqlite_schema")}
@@ -659,7 +669,7 @@ class SQLiteSimulationJobRepository:
                         return
             # Repair absent schema outside the read transaction, under the original guard.
             self._initialize()
-            with self._teacher_checkpoint_read(self._teacher_checkpoint_database()):
+            with self._checkpoint_read_locked():
                 yield
 
     def _teacher_checkpoint_snapshot(self) -> _TeacherCheckpointSnapshot | None:
