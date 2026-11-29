@@ -1,0 +1,21 @@
+--- before/build_issue.py
++++ after/build_issue.py
+@@ -11,6 +11,9 @@
+ here = Path(__file__).resolve().parent
+ repo = Path.cwd()
+ plan = json.loads((here / "plan.json").read_bytes())
++amendment = json.loads((here/"startup-amendment.json").read_bytes())
++assert hashlib.sha256((here/"plan.json").read_bytes()).hexdigest()==amendment["original_plan_sha256"]
++plan["label"] = amendment["label"]
+ digest = lambda b: hashlib.sha256(b).hexdigest()
+ for name, expected in plan["inputs"].items():
+     assert digest(Path(name).read_bytes()) == expected
+@@ -44,6 +47,8 @@
+ asset = stage+"g1_dual_asset.py"
+ edit(asset, 'calibration_version=_sha(np.asarray(intrinsics + extrinsics, dtype="<f8").tobytes())[:16]',
+      'calibration_version=_sha(np.asarray(intrinsics + extrinsics, dtype="<f8").tobytes() + b"\\x00mujoco-color-buffer-v1")[:16]')
++ground = "src/cloud_edge_robot_arm/research/native_collection_grounding.py"
++edit(ground, 'np.asarray(intrinsics + transform, dtype="<f8").tobytes()', 'np.asarray(intrinsics + transform, dtype="<f8").tobytes() + (b"\\x00mujoco-color-buffer-v1" if family.family_id == _g1_dual.FAMILY else b"")')
+ dual = stage+"g1_dual_trials.py"
+ edit(dual, "class RegisteredAssemblyBackend(TranslatedBackend):", """class RegisteredAssemblyBackend(TranslatedBackend):
+     def initialize(self, config):
