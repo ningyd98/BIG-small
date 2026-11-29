@@ -33,6 +33,13 @@ def _instance_tuple(values: Any) -> tuple[int, ...]:
     return tuple(int(value) for value in values.ravel())
 
 
+def depth_calibration_id(intrinsics, camera_to_world, depth_source: DepthSource) -> str:
+    values = np.asarray((*intrinsics, *camera_to_world), dtype="<f8").tobytes()
+    if DepthSource(depth_source) == DepthSource.COLOR_BUFFER:
+        values += b"\x00mujoco-color-buffer-v1"
+    return hashlib.sha256(values).hexdigest()[:16]
+
+
 def read_color_depth(mujoco: Any, model: Any, renderer: Any) -> np.ndarray:
     """Read the current RGB draw's reverse-Z attachment on the native OpenGL backend."""
     if renderer._mjr_context.readDepthMap != mujoco.mjtDepthMap.mjDEPTH_ZEROFAR:
@@ -217,11 +224,7 @@ class MuJoCoRGBDCamera:
         transform[:3, 3] = camera_position
         focal = (self._height / 2) / math.tan(math.radians(camera_fovy) / 2)
         intrinsics = (focal, focal, (self._width - 1) / 2, (self._height - 1) / 2)
-        calibration_values = np.asarray((*intrinsics, *transform.ravel()), dtype="<f8")
-        calibration_bytes = calibration_values.tobytes()
-        if self._depth_source == DepthSource.COLOR_BUFFER:
-            calibration_bytes += b"\x00mujoco-color-buffer-v1"
-        calibration = hashlib.sha256(calibration_bytes).hexdigest()[:16]
+        calibration = depth_calibration_id(intrinsics, transform.ravel(), self._depth_source)
         if self._physics_state_hash(data) != initial_hash:
             raise RuntimeError("physics state changed while finalizing camera calibration")
         check_calibration()

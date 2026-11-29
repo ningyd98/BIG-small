@@ -10,6 +10,10 @@ from scripts.graduation.g1_complete_cv_geometry import Model
 from scripts.graduation.g1_complete_cv_handoff_optics import directional_error
 
 
+from cloud_edge_robot_arm.simulation.config import DepthSource
+from cloud_edge_robot_arm.simulation.mujoco.camera import read_color_depth
+
+
 def compare_face_patch(observed, reference, colors, expected_colors, interior):
     """Require the centre and its independently predicted neighbors on one continuous face."""
     if not (np.all(interior) and np.all(np.isfinite(observed)) and np.all(observed > 0)):
@@ -22,7 +26,8 @@ def compare_face_patch(observed, reference, colors, expected_colors, interior):
 
 
 class CarriedSurface:
-    def __init__(self, asset_path, width=320, height=240, *, additional_physical_fixture=None, defer_projection=False):
+    def __init__(self, asset_path, width=320, height=240, *, additional_physical_fixture=None, defer_projection=False, depth_source=DepthSource.DEDICATED):
+        self.depth_source = DepthSource(depth_source)
         self.boxes = Model(asset_path).object
         self.width, self.height = width, height
         self.asset_path = asset_path
@@ -65,8 +70,11 @@ class CarriedSurface:
         self.renderer.update_scene(self.data, camera="rgbd")
         self.renderer.disable_depth_rendering()
         rgb = self.renderer.render().copy()
-        self.renderer.enable_depth_rendering()
-        depth = self.renderer.render().copy()
+        if self.depth_source == DepthSource.COLOR_BUFFER:
+            depth = read_color_depth(self.mj, self.model, self.renderer)
+        else:
+            self.renderer.enable_depth_rendering()
+            depth = self.renderer.render().copy()
         return rgb, depth
 
     def close(self):

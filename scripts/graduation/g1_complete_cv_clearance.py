@@ -26,7 +26,7 @@ from scripts.graduation.g1_complete_cv_support_domain import (
 )
 
 from cloud_edge_robot_arm.simulation.config import DepthSource
-from cloud_edge_robot_arm.simulation.mujoco.camera import read_color_depth
+from cloud_edge_robot_arm.simulation.mujoco.camera import depth_calibration_id, read_color_depth
 from cloud_edge_robot_arm.simulation.mujoco.skill_robot import _DOWNWARD
 from cloud_edge_robot_arm.vision.observations import RGBDObservation
 
@@ -160,6 +160,7 @@ class LocalClearance:
         *,
         calibration_sha256,
         isolated_scene,
+        depth_source=DepthSource.DEDICATED,
         optical_identity=None,
     ):
         base = Path(calibration_dir)
@@ -169,9 +170,16 @@ class LocalClearance:
         if digest(manifest) != calibration_sha256:
             raise ValueError("unbound calibration manifest")
         reg = json.loads(manifest.read_bytes())
+        self.depth_source = DepthSource(depth_source)
+        expected_schema = (
+            "g1.controlled-workspace.color-calibration.v1"
+            if self.depth_source == DepthSource.COLOR_BUFFER
+            else "g1.controlled-workspace.calibration.v1"
+        )
         asset_hash = digest(asset_path)
         if (
-            reg["schema"] != "g1.controlled-workspace.calibration.v1"
+            reg["schema"] != expected_schema
+            or reg.get("depth_source", "dedicated") != self.depth_source
             or reg["asset_sha256"] != geometry["pose_marker"]["marked_asset_sha256"]
             or reg["asset_sha256"] != asset_hash
             or reg["primary_camera"] != geometry["camera"]
@@ -340,6 +348,10 @@ class LocalClearance:
                 raise ValueError("unbound calibrated depth map")
             depth = np.load(path, allow_pickle=False)
             camera = row["camera"]
+            if camera["calibration_version"] != depth_calibration_id(
+                camera["intrinsics"], camera["camera_to_world"], self.depth_source
+            ):
+                raise ValueError("incorrect map depth source or calibration")
             if depth.shape != (camera["height"], camera["width"]):
                 raise ValueError("invalid calibrated map shape")
             self.maps[label] = (camera, depth)
@@ -640,7 +652,9 @@ class LocalClearance:
         explained_raster = 0
         if unknown.any():
             if self.robot_raster is None:
-                self.robot_raster = RobotDepthReference(self.asset_path, frame.width, frame.height)
+                self.robot_raster = RobotDepthReference(
+                    self.asset_path, frame.width, frame.height, depth_source=self.depth_source
+                )
             pred = self.robot_raster.project(joints, fingers)
             ii = np.flatnonzero(unknown)
             y, x = ys[ii], xs[ii]
@@ -653,7 +667,9 @@ class LocalClearance:
             from scripts.graduation.g1_complete_cv_carried_surface import CarriedSurface
 
             if self.carried_surface is None:
-                self.carried_surface = CarriedSurface(self.asset_path, defer_projection=True)
+                self.carried_surface = CarriedSurface(
+                    self.asset_path, defer_projection=True, depth_source=self.depth_source
+                )
             ii = np.flatnonzero(unknown)
             uv = np.column_stack((xs[ii], ys[ii]))
             verified, carried_evidence = self.carried_surface.explain(
