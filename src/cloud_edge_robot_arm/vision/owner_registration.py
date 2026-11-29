@@ -86,6 +86,12 @@ def _sources(value: Mapping[str, str]) -> Mapping[str, str]:
 
 
 def _plain(value: Any) -> Any:
+    if value is None or type(value) in (str, bool, int):
+        return value
+    if type(value) is float:
+        if not math.isfinite(value):
+            raise ValueError("nonfinite source payload")
+        return value
     if isinstance(value, Enum):
         return value.value
     if isinstance(value, datetime):
@@ -96,10 +102,6 @@ def _plain(value: Any) -> Any:
         return {k: _plain(v) for k, v in value.items()}
     if isinstance(value, (tuple, list)):
         return [_plain(v) for v in value]
-    if type(value) is float and not math.isfinite(value):
-        raise ValueError("nonfinite source payload")
-    if value is None or type(value) in {str, bool, int, float}:
-        return value
     raise ValueError("source payload must contain bounded JSON data")
 
 
@@ -358,18 +360,18 @@ class OriginalActionRequirements:
         return TaskStep.model_validate_json(self._original_step_json)
 
     def to_payload(self) -> dict[str, Any]:
-        step = self.original_step
+        step = json.loads(self._original_step_json)
         return {
-            "original_step": json.loads(self._original_step_json),
-            "original_step_hash": _digest(json.loads(self._original_step_json)),
+            "original_step": step,
+            "original_step_hash": hashlib.sha256(self._original_step_json.encode()).hexdigest(),
             "preconditions": [_condition_payload(c) for c in self.preconditions],
             "postconditions": [_condition_payload(c) for c in self.postconditions],
             "allowed_error_m": self.allowed_error_m,
             "sensor_requirements": list(self.sensor_requirements),
             "ordinary_ttl_s": self.ordinary_ttl_s,
             "expected_duration_s": self.expected_duration_s,
-            "timeout_ms": step.timeout_ms,
-            "retry_limit": step.retry_limit,
+            "timeout_ms": step["timeout_ms"],
+            "retry_limit": step["retry_limit"],
             "policy_source_hashes": dict(self.policy_source_hashes),
         }
 
@@ -420,7 +422,7 @@ class VisualOriginalPlan:
             raise ValueError("complete original identity/requirement coverage required")
         for step in contract.steps:
             requirement = copied[step.step_id]
-            if _model_json(requirement.original_step, TaskStep) != _model_json(step, TaskStep):
+            if requirement._original_step_json != _model_json(step, TaskStep):
                 raise ValueError("direct original requirements differ from original step")
             if any(
                 self.source_hashes.get(k) != v for k, v in requirement.policy_source_hashes.items()
