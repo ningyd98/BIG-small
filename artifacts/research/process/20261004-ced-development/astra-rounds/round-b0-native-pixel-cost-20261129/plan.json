@@ -1,0 +1,28 @@
+{
+  "round": "round-b0-native-pixel-cost-20261129",
+  "planner": "gpt-6.2-astra",
+  "baseline": "5e6e50d8cef3270eca3b8f14c878f53901e5f64f",
+  "sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-raw-state-and-command-copy-20261129/result.public.json": "92c35346e658ad322a8e743ba4f9860905193dd1d6ba481fd614cbd5b23b74ea",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-raw-state-and-command-copy-20261129/step-report.md": "7f7f35b18d4a4929309c4b1711d467f5fba3f59b983722cb6bba181e6509515c",
+    "cache/research/raw/20261129-b0-raw-state-and-command-copy-01/raw_episode_v3/raw-records.json": "fa09c94d2909a33358906f91e4f8eca812c3ce2f500a3301cba77062e5d93529",
+    "cache/research/raw/20261129-b0-raw-state-and-command-copy-01/native-timing.json": "cbc81e56bebf6cd701db7a2c17d98ead2ad257e29d20ca654da26404b7304178",
+    "src/cloud_edge_robot_arm/vision/observations.py": "42e3c2b6a00c1e48db15da8e79ccda4af72eb6a1262d000e68c674eaa5261b4a",
+    "src/cloud_edge_robot_arm/vision/raw_recorder_v3.py": "ba9e52a3414d03d419c8317a56f15e8b79d2405c0eb8e1df0904ac49e8b3e2f3",
+    "src/cloud_edge_robot_arm/simulation/mujoco/camera.py": "a55c80e80ee469c6956274675fe48d684b43563c7f9bd4c85d5b45077ae5c107",
+    "src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "4ba60807ba14d181a0a458c8034cec52906ad19988ebb627a0a20d248f4e47fe"
+  },
+  "failure": "原STEP_TIMEOUT 9.044960302秒，5秒门；原生计时显示证据帧编码0.871秒，所有边界的隔离复制0.600秒。",
+  "hypothesis": "原相机先将深度转换为不可变元组，观察者复查每个元素类型，编码再将元组转回小端float32；应拆分实际成本并检验是否存在足够的可消除开销。",
+  "scope": "仅封存166帧离线测量，按完整原传输字段校验，逐项核对深度、掩码、PNG和元数据。",
+  "validation": "对每个原帧，重新物化原生元组、执行原隔离、原PNG与深度打包、完整编码，核对归档。用同一深度数组取得独立字节，修改源数组后确认快照与已有元组独立。按阶段分别汇总，不累加相互包含的计时。",
+  "limits": {
+    "new_exposures": 0,
+    "physics": 0,
+    "formal": 0,
+    "hardware": 0,
+    "remote": 0
+  },
+  "admission": "输入SHA相符，原记录完整，每帧身份、维度、校验和相符。任何不等保留首败。",
+  "acceptance": "本轮仅定位性能成本；不得将离线估算计作单步实测或任务成功。"
+}
