@@ -1,0 +1,35 @@
+{
+  "round": "round-b0-lease-reader-cost-20261129",
+  "planner": "gpt-6.2-astra",
+  "baseline": "1a2984412b76e009468dc81a768b551e5bff4831",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-safety-boundary-clock-20261129/result.public.json": "dcc87f29482f38e95282e55f0848d5f50254ff43ec26dc47e69250db6d52fd58",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-safety-boundary-clock-20261129/step-report.md": "0488ee1bb2bf614958576bb8a5330cf97ecb3cc47705db21909a90f87085413e",
+    "cache/research/raw/20261129-b0-safety-boundary-clock-01/worker-runtime/pilot-run-e47f011d9fed4ee2b57f9d423a9cc20b/jobs.sqlite": "16a86f77cc573a0f15637ef465c35a771d7e851c84087ddb055354804840bc92",
+    "cache/research/raw/20261129-b0-safety-boundary-clock-01/worker-runtime/pilot-run-e47f011d9fed4ee2b57f9d423a9cc20b/jobs.sqlite-wal": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/cloud_edge_robot_arm/simulation_runtime/sqlite_repository.py": "a5e3158f7aeb5341716bdaeb603d32767d32570ab47d315af3ad87b75cceb8ed",
+    "src/cloud_edge_robot_arm/vision/worker_owner.py": "51311c912b8608bba83d95a5acfd166f5ba3a9bc335b40075762d4f9cf731e53"
+  },
+  "failure": "原 STEP_TIMEOUT 10.603537791 s，784 与 808 次租约读取分别占 0.9503 与 0.9523 s。",
+  "hypothesis": "每次重开 SQLite 只读连接占可重复测量的耗时。",
+  "scope": "仅离线开发诊断，在冻结库独立副本比较现有两种 reader 生命周期。",
+  "admission": [
+    "源 SHA 全等",
+    "封存 WAL 为空",
+    "同一副本、同样三表、每读新事务"
+  ],
+  "validation": [
+    "交错 ABBA 四组，每组 200 次，两组分别使用一次性或已有长寿命 reader",
+    "逐项三表结果相等",
+    "独立连接提交取消字段变化，下次读取可见",
+    "替换库 inode 必须拒绝"
+  ],
+  "acceptance": "仅识别重复读库的可消除成本。保存原始计时和控制结果；单步安全门、正式指标须另证。",
+  "limits": {
+    "physics": 0,
+    "render": 0,
+    "hardware": 0,
+    "remote": 0,
+    "formal": 0
+  }
+}
