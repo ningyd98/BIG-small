@@ -1835,7 +1835,7 @@ class _VisualEpisode:
         if self.supervision is None:
             return
         self.validate_role_boundary()
-        for response in self.supervision.poll(atomic_action_active=False):
+        for response in self.supervision.boundary_replies():
             if isinstance(response, Exception):
                 self.records.append({"layer": "SUPERVISION_ERROR", "type": type(response).__name__})
                 raise _EpisodeStopped("SUPERVISION_UNAVAILABLE")

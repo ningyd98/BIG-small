@@ -108,3 +108,27 @@ def test_request_clock_stops_at_reply_while_owner_drains_wait_steps():
     assert len(cutoffs) >= 2 and sum(steps) > 0
     assert cutoffs[-1] < callback_ended[0]
     assert cutoffs == sorted(cutoffs)
+
+
+def test_ready_reply_precedes_due_capture_at_same_boundary():
+    for already_deferred in (False, True):
+        for stop in (False, True):
+            captures = []
+            with PeriodicSupervision(60, lambda frame: frame, lambda: captures.append(1) or len(captures)) as run:
+                run._ticks = 1
+                assert run.poll(atomic_action_active=True) == []
+                run._worker.join(timeout=2)
+                assert not run._worker.is_alive()
+                if already_deferred:
+                    assert run.poll(atomic_action_active=True) == []
+                run._ticks = 2
+                replies = run.boundary_replies()
+                assert next(replies) == 1
+                assert captures == [1]
+                if stop:
+                    replies.close()
+                    assert run.snapshot()["sent"] == 1
+                else:
+                    assert list(replies) == []
+                    assert captures == [1, 1]
+                    assert run.snapshot()["sent"] == 2

@@ -6,7 +6,7 @@ import math
 import queue
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 
@@ -47,6 +47,20 @@ class PeriodicSupervision:
         self._pending = None
         self._deferred.clear()
 
+    def _collect_finished(self) -> None:
+        if self._worker is not None and not self._worker.is_alive():
+            self._deferred.append(self._result.get_nowait())
+            self._worker = None
+
+    def boundary_replies(self) -> Iterator[Any]:
+        """Let the owner handle completed decisions before capturing another frame."""
+        if self._closed:
+            return
+        self._collect_finished()
+        ready, self._deferred = self._deferred, []
+        yield from ready
+        yield from self.poll(atomic_action_active=False)
+
     def poll(self, *, atomic_action_active: bool) -> list[Any]:
         if self._closed:
             return []
@@ -58,9 +72,7 @@ class PeriodicSupervision:
             if self._pending is not None:
                 self._merged += 1
             self._pending = self._capture()
-        if self._worker is not None and not self._worker.is_alive():
-            self._deferred.append(self._result.get_nowait())
-            self._worker = None
+        self._collect_finished()
         if self._worker is None and self._pending is not None:
             frame, self._pending = self._pending, None
             self._sent += 1

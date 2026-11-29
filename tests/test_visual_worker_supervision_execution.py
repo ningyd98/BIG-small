@@ -159,7 +159,7 @@ def test_supervision_result_completed_once_or_stopped_when_source_changed(stale)
         "decision": decision.model_dump(mode="json"),
         "worker_claim_id": frame.claim_id,
     }
-    run.supervision = SimpleNamespace(poll=lambda **kwargs: [response])
+    run.supervision = SimpleNamespace(boundary_replies=lambda: [response])
     run.worker_runtime.complete_supervision_plan = lambda *args: calls.append("complete_tick_plan")
     if stale:
         run.worker_runtime.publication.digest = lambda: "changed-source"
@@ -195,7 +195,7 @@ def test_changed_supervisor_wire_context_stops_instead_of_discarding_as_old_stat
         "decision": decision.model_dump(mode="json"),
         "worker_claim_id": frame.claim_id,
     }
-    run.supervision = SimpleNamespace(poll=lambda **kwargs: [response])
+    run.supervision = SimpleNamespace(boundary_replies=lambda: [response])
     with pytest.raises(_EpisodeStopped, match="WORKER_SUPERVISION_CONTEXT_CHANGED"):
         run.apply_supervision()
     assert "complete_tick_plan" not in calls
@@ -224,7 +224,7 @@ def test_discard_rechecks_ttl_before_recording_its_owned_reason(monkeypatch, sec
         "decision": decision.model_dump(mode="json"),
         "worker_claim_id": frame.claim_id,
     }
-    run.supervision = SimpleNamespace(poll=lambda **kwargs: [response])
+    run.supervision = SimpleNamespace(boundary_replies=lambda: [response])
     classifications = iter(["CURRENT", second_classification])
     run.worker_runtime.classify_supervision_reply = lambda owned: next(classifications)
     monkeypatch.setattr(
@@ -268,7 +268,7 @@ def test_supervisor_reobservation_waits_for_owned_fresh_effect_frame():
         "decision": decision.model_dump(mode="json"),
         "worker_claim_id": frame.claim_id,
     }
-    run.supervision = SimpleNamespace(poll=lambda **kwargs: [response])
+    run.supervision = SimpleNamespace(boundary_replies=lambda: [response])
     run.worker_runtime.complete_supervision_plan = lambda *args: calls.append("complete_tick_plan")
     run.apply_supervision()
     assert run._worker_supervision_reobserve_pending[0].digest() == completion.digest()
@@ -341,7 +341,7 @@ def test_actual_repositories_capture_provider_owner_receipt_and_cancellation(
         base_url="software-only://supervised-owner", supervise=software_provider
     )
     response = run.supervise_frame(source)
-    run.supervision.poll = lambda **kwargs: [response]
+    run.supervision.boundary_replies = lambda: [response]
     original_publication = owner.publication.digest()
     if cancel_after_return:
         configured["jobs"].request_cancel(owner.source.job_id)

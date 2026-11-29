@@ -57,7 +57,7 @@ def test_matching_stop_response_terminates_the_real_episode_boundary():
                 "context": captured.model_dump(), "decision": reply.model_dump()}
     run = _VisualEpisode.__new__(_VisualEpisode)
     run.policy = ExecutionPolicy("pick red", model_snapshot_hash="a" * 64)
-    run.supervision = SimpleNamespace(poll=lambda **_: [response])
+    run.supervision = SimpleNamespace(boundary_replies=lambda: [response])
     run.observation = SimpleNamespace(episode_id="ep")
     run.supervision_context = lambda _: captured
     run.records = []
