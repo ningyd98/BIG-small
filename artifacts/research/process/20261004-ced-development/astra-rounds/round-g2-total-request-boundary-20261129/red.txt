@@ -1,0 +1,52 @@
+.FF                                                                      [100%]
+=================================== FAILURES ===================================
+________ test_g2_relative_reduction_uses_paired_request_totals[77-PASS] ________
+
+joint_total = 77, expected = 'PASS'
+
+    @pytest.mark.parametrize("joint_total,expected", [(76, "PASS"), (77, "PASS"), (78, "FAIL")])
+    def test_g2_relative_reduction_uses_paired_request_totals(joint_total, expected):
+        from cloud_edge_robot_arm.research.cost_ledger import CostSnapshot
+    
+        rows = []
+        for row in records(24):
+            total = 110 if row.assignment.method_id == "B0" else joint_total
+            whole, remainder = divmod(total, 24)
+            count = whole + (int(row.assignment.group_id[1:]) < remainder)
+            rows.append(replace(row, costs=CostSnapshot(
+                model_requests=count, cloud_model_requests=count, remote_model_requests=count,
+            )))
+        metrics = api("metrics").compute_research_metrics(rows, (), (), software_only=True)
+        result = api("statistics").EffectEstimate(**metrics["effects"]["G2_REQUESTS"])
+>       assert result.point == (110 - joint_total) / 110
+E       AssertionError: assert 0.29999999999999993 == ((110 - 77) / 110)
+E        +  where 0.29999999999999993 = EffectEstimate(point=0.29999999999999993, lower95=0.26851851851851855, upper95=0.3303571428571429, p_value=9.999000099...OUP_PERCENTILE_WITH_LABEL_EXCHANGE_TEST', one_sided_lower95=0.27358490566037735, one_sided_upper95=0.32433617828354655).point
+
+tests/test_research_acceptance.py:633: AssertionError
+________ test_g2_relative_reduction_uses_paired_request_totals[78-FAIL] ________
+
+joint_total = 78, expected = 'FAIL'
+
+    @pytest.mark.parametrize("joint_total,expected", [(76, "PASS"), (77, "PASS"), (78, "FAIL")])
+    def test_g2_relative_reduction_uses_paired_request_totals(joint_total, expected):
+        from cloud_edge_robot_arm.research.cost_ledger import CostSnapshot
+    
+        rows = []
+        for row in records(24):
+            total = 110 if row.assignment.method_id == "B0" else joint_total
+            whole, remainder = divmod(total, 24)
+            count = whole + (int(row.assignment.group_id[1:]) < remainder)
+            rows.append(replace(row, costs=CostSnapshot(
+                model_requests=count, cloud_model_requests=count, remote_model_requests=count,
+            )))
+        metrics = api("metrics").compute_research_metrics(rows, (), (), software_only=True)
+        result = api("statistics").EffectEstimate(**metrics["effects"]["G2_REQUESTS"])
+>       assert result.point == (110 - joint_total) / 110
+E       AssertionError: assert 0.29090909090909084 == ((110 - 78) / 110)
+E        +  where 0.29090909090909084 = EffectEstimate(point=0.29090909090909084, lower95=0.2616822429906542, upper95=0.3185840707964601, p_value=9.9990000999...OUP_PERCENTILE_WITH_LABEL_EXCHANGE_TEST', one_sided_lower95=0.26605504587155965, one_sided_upper95=0.31531531531531537).point
+
+tests/test_research_acceptance.py:633: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_research_acceptance.py::test_g2_relative_reduction_uses_paired_request_totals[77-PASS]
+FAILED tests/test_research_acceptance.py::test_g2_relative_reduction_uses_paired_request_totals[78-FAIL]
+2 failed, 1 passed, 41 deselected in 0.33s

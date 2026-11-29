@@ -231,7 +231,11 @@ def _paired_groups(
 
 
 def _aggregate(x: np.ndarray, y: np.ndarray, metric: str) -> np.ndarray:
-    if "_p95" in metric:
+    if metric == "remote_requests_relative_reduction":
+        # Equal paired denominators cancel. Dividing each total first can round
+        # an exact 30% reduction below the acceptance threshold.
+        base, joint = np.sum(x, axis=-1), np.sum(y, axis=-1)
+    elif "_p95" in metric:
         base, joint = np.quantile(x, 0.95, axis=-1), np.quantile(y, 0.95, axis=-1)
     elif "_median" in metric:
         base, joint = np.median(x, axis=-1), np.median(y, axis=-1)

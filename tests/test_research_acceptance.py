@@ -614,3 +614,21 @@ def test_g2_rejects_conflicting_binary_safety_assessment():
     rows[0] = replace(rows[0], outcome=replace(rows[0].outcome, safety_assessment="VIOLATION"))
     with pytest.raises(ValueError, match="safety flag contradicts"):
         api("metrics").compute_research_metrics(rows, (), (), software_only=True)
+
+
+@pytest.mark.parametrize("joint_total,expected", [(76, "PASS"), (77, "PASS"), (78, "FAIL")])
+def test_g2_relative_reduction_uses_paired_request_totals(joint_total, expected):
+    from cloud_edge_robot_arm.research.cost_ledger import CostSnapshot
+
+    rows = []
+    for row in records(24):
+        total = 110 if row.assignment.method_id == "B0" else joint_total
+        whole, remainder = divmod(total, 24)
+        count = whole + (int(row.assignment.group_id[1:]) < remainder)
+        rows.append(replace(row, costs=CostSnapshot(
+            model_requests=count, cloud_model_requests=count, remote_model_requests=count,
+        )))
+    metrics = api("metrics").compute_research_metrics(rows, (), (), software_only=True)
+    result = api("statistics").EffectEstimate(**metrics["effects"]["G2_REQUESTS"])
+    assert result.point == (110 - joint_total) / 110
+    assert api("acceptance").improvement_status(result, 0.3) == expected

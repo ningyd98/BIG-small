@@ -1,0 +1,18 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "2a00c7d29d97c441d04954b2f0ac1cc9c0b464cc",
+  "failure": "24对分配从110次减至77次，先分别除以24再计算相对差得到0.29999999999999993，低于用户30%门限。",
+  "cause": "相同分母下两个均值分别舍入，然后相减，产生阈值边界误判。",
+  "scope": "仅调整远程请求相对降幅聚合。先对相同配对场景的两臂分别求和，再作差并除以基线和。既有簇内种子平均与分层重采样规则保留。",
+  "validation": "从研究指标正常入口复现110对77，再以76与78验证两侧；核对零基线、缺值、成功率、安全与原回归。测试先红后绿。",
+  "preconditions": "复核输入摘要；不启动原生、远程或正式评价。",
+  "boundary": "只验软件数值。最近B0开发固定周期作业为2次监督预留、0次真实远程、悬停后超时；不能据此计算正式请求降幅。",
+  "inputs": {
+    "src/cloud_edge_robot_arm/research/statistics.py": "7551f2f35c4a9ecd6bd417a9c53eb95f118d47892453763e10a55f2e96e18afa",
+    "src/cloud_edge_robot_arm/research/metrics.py": "c91ed03513f74983fe55f9349ab30945f9c4e22af08762b68a5e86004feee523",
+    "src/cloud_edge_robot_arm/research/acceptance.py": "5a7483b2898bd3a9640a95683de5724610f45bc4fc078bb4cea69a0e54854d89",
+    "tests/test_research_acceptance.py": "e7f906e6b907a68cd5e6639dd2406aa8a200e601b7e1fb1b28bed8adba72bcf0",
+    "tests/test_research_statistics.py": "a9b9d2eb6d076a9ada20175be77f1dadb8e1ea83a9a92c441fe1cedaa8e4121a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-native-root-descriptor-timing-20261129/result.public.json": "834312976101b4121c1a23ad85e0d25db30326e283495113d99cf32850adf40a"
+  }
+}
