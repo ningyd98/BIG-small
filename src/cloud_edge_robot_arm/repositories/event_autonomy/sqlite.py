@@ -9,6 +9,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Lock
@@ -107,6 +108,13 @@ if TYPE_CHECKING:
     )
 
 
+@dataclass(frozen=True)
+class _ObserverSource:
+    rows: tuple
+    deadline: datetime
+    publication_json: str
+
+
 @local_event_repository
 class SQLiteEventAutonomyRepository:
     """SQLite-backed persistent repository with CAS and conflict semantics."""
@@ -119,6 +127,7 @@ class SQLiteEventAutonomyRepository:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._write_lock = Lock()
+        self._observer_source: _ObserverSource | None = None
         self._visual_supervision_verified_bytes: dict[str, tuple[Any, ...]] = {}
         self._create_schema()
         self._migrate_schema()
@@ -160,6 +169,30 @@ class SQLiteEventAutonomyRepository:
         self._visual_supervision_verified_bytes[task_id] = identity
         return record
 
+    def _observer_source_rows_locked(self, task_id: str) -> tuple:
+        # Cover every row used by the legacy observer validator within its read transaction.
+        # Keep SQL storage types distinct even when Python numeric values compare equal.
+        active_version = "AND plan_version=(SELECT plan_version FROM plan_versions WHERE task_id=:task)"
+        selections = (
+            ("visual_owner_publications", "ORDER BY owner_revision DESC LIMIT 2"),
+            ("visual_original_plans", active_version),
+            ("plan_versions", ""),
+            ("task_contract_versions", active_version),
+            ("active_task_contracts", ""),
+            ("execution_checkpoints", "ORDER BY id DESC LIMIT 1"),
+            ("verification_budgets", ""),
+            ("recovery_budgets", ""),
+        )
+        return tuple(
+            tuple(
+                tuple((type(value), value) for value in row)
+                for row in self._conn.execute(
+                    f"SELECT * FROM {table} WHERE task_id=:task {suffix}", {"task": task_id}
+                )
+            )
+            for table, suffix in selections
+        )
+
     def get_visual_supervision_source_publication(
         self, task_id: str
     ) -> VisualOwnerPublicationRecord | None:
@@ -167,10 +200,18 @@ class SQLiteEventAutonomyRepository:
             current_supervision_publication,
         )
 
+        from cloud_edge_robot_arm.repositories.event_autonomy.visual_owner import VisualOwnerPublicationRecord
+
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN")
+            rows = self._observer_source_rows_locked(task_id)
+            if not rows[0] or self._replan_cancelled_locked(task_id):
+                return None
+            cached = self._observer_source
+            if cached is not None and rows == cached.rows and datetime.now(UTC) < cached.deadline:
+                return VisualOwnerPublicationRecord.from_payload(json.loads(cached.publication_json))
             prior = self._visual_record_locked(task_id)
-            if prior is None or self._replan_cancelled_locked(task_id):
+            if prior is None:
                 return None
             original = self._visual_original_locked(task_id, prior.checkpoint.plan_version)
             ancestor = (
@@ -186,6 +227,10 @@ class SQLiteEventAutonomyRepository:
                     return None
             except (ValueError, TypeError):
                 return None
+            self._observer_source = _ObserverSource(
+                rows, min(prior.effective_deadline_at, original.effective_deadline_at),
+                self._json(prior.to_payload()),
+            )
             return prior.detached()
 
     def _visual_store_supervision_locked(self, record: VisualSupervisionRecord) -> None:
