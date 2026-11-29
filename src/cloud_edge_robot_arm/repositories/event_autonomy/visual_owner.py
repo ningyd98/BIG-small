@@ -79,7 +79,10 @@ def _finite(value: Any) -> None:
 
 def serialized_model[ModelT: BaseModel](payload: Any, model: type[ModelT]) -> ModelT:
     """Reject raw schema/type differences before a decoded model can hide them."""
-    if not isinstance(payload, dict) or set(payload) != set(model.model_fields):
+    expected_keys = set(model.model_fields)
+    if model in (TaskStep, TaskContract) and isinstance(payload, dict) and "metadata" not in payload:
+        expected_keys.remove("metadata")
+    if not isinstance(payload, dict) or set(payload) != expected_keys:
         raise ValueError("complete registered durable model schema required")
     for name, field in model.model_fields.items():
         if field.annotation is int:
