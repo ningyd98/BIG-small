@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import lru_cache
 from typing import Any, ClassVar, Literal, cast
 
 from cloud_edge_robot_arm.contracts.models import (
@@ -464,6 +465,19 @@ def _start(definition: VisualSupervisionDefinition) -> dict[str, Any]:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _SupervisionFields:
+    revision: int
+    definition_json: str
+    record_hash: str
+
+
+@lru_cache(maxsize=2)
+def _supervision_fields(raw: str) -> _SupervisionFields:
+    payload = _load(raw)
+    return _SupervisionFields(payload["revision"], canonical(payload["definition"]), digest(payload))
+
+
 @dataclass(frozen=True, init=False)
 class VisualSupervisionRecord:
     _json: str
@@ -536,15 +550,15 @@ class VisualSupervisionRecord:
         return self._json
 
     def digest(self) -> str:
-        return digest(self.to_payload())
+        return _supervision_fields(self._json).record_hash
 
     @property
     def revision(self) -> int:
-        return cast(int, self.to_payload()["revision"])
+        return _supervision_fields(self._json).revision
 
     @property
     def definition(self) -> VisualSupervisionDefinition:
-        return VisualSupervisionDefinition.from_payload(self.to_payload()["definition"])
+        return VisualSupervisionDefinition.from_payload(_load(_supervision_fields(self._json).definition_json))
 
 
 class LocalVisualSupervisionDefinition(LocalDomainEnvelope, VisualSupervisionDefinition):
@@ -957,7 +971,8 @@ def derive_supervision(
     from cloud_edge_robot_arm.repositories.event_autonomy.protocol import IdempotencyConflictError
 
     body = request.to_payload()
-    history = record.to_payload()["history"]
+    stored_state = record.to_payload()
+    history = stored_state["history"]
     claim_key = _claim_key(body)
     for event in history:
         same_event = event["request"]["event_key"] == body["event_key"]
@@ -987,7 +1002,7 @@ def derive_supervision(
     ):
         return None
     try:
-        state, claim_id = _apply(record.to_payload(), request, aware(now))
+        state, claim_id = _apply(stored_state, request, aware(now))
     except (ValueError, TypeError, OverflowError):
         return None
     produced = VisualSupervisionRecord._trusted(state)
