@@ -122,6 +122,17 @@ def _xyz(value):
 
 
 def _capsule(points, eye, ends, radius, tolerance):
+    # Any accepted point lies within radius + tolerance of the segment on every axis.
+    slack = radius + tolerance + 1e-12
+    lo = np.minimum(ends[0], ends[1]) - slack
+    hi = np.maximum(ends[0], ends[1]) + slack
+    nearby = np.ones(len(points), dtype=bool)
+    for axis in range(3):
+        nearby &= (points[:, axis] >= lo[axis]) & (points[:, axis] <= hi[axis])
+    result = np.zeros(len(points), dtype=bool)
+    if not nearby.any():
+        return result
+    points = points[nearby]
     delta = ends[1] - ends[0]
     length = delta @ delta
     t = np.clip((points - ends[0]) @ delta / length, 0, 1) if length > 0 else 0.0
@@ -129,9 +140,10 @@ def _capsule(points, eye, ends, radius, tolerance):
     normals = points - origin
     # At a silhouette a finite pixel cone and optical error can straddle the tangent.
     facing = (normals * (eye - points)).sum(axis=1)
-    return (abs(np.linalg.norm(normals, axis=1) - radius) <= tolerance) & (
+    result[nearby] = (abs(np.linalg.norm(normals, axis=1) - radius) <= tolerance) & (
         facing >= -tolerance * np.linalg.norm(eye - points, axis=1)
     )
+    return result
 
 
 def _covers(points, camera, depth, floor_contact):

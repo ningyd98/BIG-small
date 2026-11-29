@@ -29,8 +29,13 @@ def visible_box(points, eye, box, tolerance):
     """Only camera-facing finite surface patches, with metric localization uncertainty."""
     p = (points - box.c) @ box.r
     camera = (eye - box.c) @ box.r
-    front = (abs(camera) > box.h) & (abs(p * np.sign(camera) - box.h) <= tolerance)
-    return (abs(p) <= box.h + tolerance).all(axis=1) & front.any(axis=1)
+    limit = box.h + tolerance
+    inside = (abs(p[:, 0]) <= limit[0]) & (abs(p[:, 1]) <= limit[1]) & (abs(p[:, 2]) <= limit[2])
+    facing = np.zeros(len(p), dtype=bool)
+    for axis in range(3):
+        if abs(camera[axis]) > box.h[axis]:
+            facing |= abs(p[:, axis] * np.sign(camera[axis]) - box.h[axis]) <= tolerance
+    return inside & facing
 
 
 def box_gaps(a, centers, half_sizes, rotation):
