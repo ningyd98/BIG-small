@@ -486,3 +486,24 @@ def test_saved_clean_yellow_antialias_table_pixels_do_not_hide_visible_top(monke
     for condition, fact in facts.items():
         if condition != "target_visible":
             assert fact["value"] is None
+
+
+@pytest.mark.parametrize("damage", [None, "near", "neighbor", "seed", "interior"])
+def test_raised_region_with_table_sample_at_colored_edge(damage):
+    def raised_region(rgb, depth):
+        depth[20:36, 45:61] = 0.996
+        depth[20, 49] = 0.99 if damage == "near" else 1.0
+        if damage == "neighbor":
+            depth[19, 48:51] = 0.97
+        if damage == "interior":
+            depth[24, 50] = 1.0
+
+    frame = image_variant(scene(), raised_region)
+    opts = {"original_pixel_destination": [49, 20]} if damage == "seed" else {}
+    if damage:
+        with pytest.raises(ValueError):
+            tracker(frame, depth_error_bound_m=0.0001, **opts)
+    else:
+        region = tracker(frame, depth_error_bound_m=0.0001).destination
+        assert region["top_pixels"] == 255
+        assert region["top_plane_height_interval_m"][0] > 0.003

@@ -360,7 +360,40 @@ class OpenCVTargetTracker:
                 float((points[:, 2] + bound).min()),
             ]
             if plane_interval[0] > plane_interval[1]:
-                return None, "region_plane_depth_unresolved"
+                # Color antialiasing can extend one pixel onto the support plane.
+                # Retain it in the outer silhouette, never in the certified inner area.
+                assert inside_pixel_rectangle is not None
+                left, top, right, bottom = inside_pixel_rectangle
+                if not selected[top : bottom + 1, left : right + 1].all():
+                    return None, "region_plane_depth_unresolved"
+                inside = (xs >= left) & (xs <= right) & (ys >= top) & (ys <= bottom)
+                heights = points[:, 2]
+                if heights[inside].min() - bound <= self.support_z + bound:
+                    return None, "region_plane_depth_unresolved"
+                support_depth = observation.camera_to_world[11] - self.support_z
+                exterior = (
+                    ~selected
+                    & (valid > 0)
+                    & np.isfinite(depth)
+                    & (depth > 0)
+                    & (np.abs(depth - support_depth) <= bound)
+                )
+                adjacent = cv2.dilate(exterior.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+                on_support = np.abs(heights - self.support_z) <= bound
+                excluded = ~inside & on_support & adjacent[ys, xs]
+                seed_x, seed_y = self.destination_pixel
+                seed_excluded = np.any(excluded & (xs == seed_x) & (ys == seed_y))
+                if not selected[seed_y, seed_x] or seed_excluded:
+                    return None, "region_plane_depth_unresolved"
+                top_selector = ~excluded
+                plane_interval = [
+                    float(heights[top_selector].max() - bound),
+                    float(heights[top_selector].min() + bound),
+                ]
+                if plane_interval[0] > plane_interval[1] or np.any(
+                    heights[excluded] + bound >= plane_interval[0]
+                ):
+                    return None, "region_plane_depth_unresolved"
         center = np.median(points[top_selector], axis=0)
         bound = self.depth_error_bound_m or 0.0
         corners = [
@@ -384,7 +417,7 @@ class OpenCVTargetTracker:
             if not np.all(selected[corner_y, corner_x]):
                 return None, "region_inside_corner_depth_not_observed"
             if plane_interval is not None:
-                # A horizontal plane validated by every observed depth interval
+                # A horizontal plane validated by every region-plane depth interval
                 # intersects these inside rays at one common height. Intersect the
                 # possible rectangles over its height interval; never fill color.
                 camera_z = observation.camera_to_world[11]
