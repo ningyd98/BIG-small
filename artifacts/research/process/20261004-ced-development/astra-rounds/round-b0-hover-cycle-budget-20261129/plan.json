@@ -1,0 +1,44 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "8b62bcdb3cf1cb364f3f0b453de47c4ea3017eb0",
+  "failure": "Latest ordinary MOVE_ABOVE STEP_TIMEOUT at 8.945 s against 5 s.",
+  "hypothesis": "Isolated long command intervals might explain the entire excess.",
+  "scope": "Offline interval accounting across five archived native runs. No production change.",
+  "runs": [
+    "safety-boundary-clock",
+    "attempt-lease-reader",
+    "bootstrap-episode-identity",
+    "raw-state-and-command-copy",
+    "source-frame-encoder"
+  ],
+  "input_sha256": {
+    "cache/research/raw/20261129-b0-safety-boundary-clock-01/native-timing.json": "59ff1688fc7482fae6a8f3b856f209d76b085e56b6850d6f7b0a5a2ea4d22e5b",
+    "cache/research/raw/20261129-b0-safety-boundary-clock-01/clock.json": "08cb84eb1ab4a93b95ebf3ae279a621a4dec26cc946c6888f14fe64ea197e071",
+    "cache/research/raw/20261129-b0-safety-boundary-clock-01/hover.json": "b9bc298f98a3cd348fa3954e0e31aaf3d844c4f4082f22e73d0c3760c5406a31",
+    "cache/research/raw/20261129-b0-attempt-lease-reader-01/native-timing.json": "4572b191fcdfe9441bbc0599bd16e0af5032c4ad10759a9c2ea27fc04d63c5f9",
+    "cache/research/raw/20261129-b0-attempt-lease-reader-01/clock.json": "33349fc1000e0d773991666dbee1ee25901f4f3436806f389a33aeee8fd9f887",
+    "cache/research/raw/20261129-b0-attempt-lease-reader-01/hover.json": "77c0e27de7656bc60d9afef2463479a9f8bc387adbe5cd4fe0a15580914725cc",
+    "cache/research/raw/20261129-b0-bootstrap-episode-identity-01/native-timing.json": "865effebc24a8e1d53cb10c4c998bffd2a92537de7d0b3db6807569aa2f935bf",
+    "cache/research/raw/20261129-b0-bootstrap-episode-identity-01/clock.json": "d9cd845b407a57b4ad20b54377a6b2774f5af954a6ebc775391e88fb4a369214",
+    "cache/research/raw/20261129-b0-bootstrap-episode-identity-01/hover.json": "ddf1493591219d5ce2a98e586281036ac7896400108e9898f2e1509c948aa158",
+    "cache/research/raw/20261129-b0-raw-state-and-command-copy-01/native-timing.json": "cbc81e56bebf6cd701db7a2c17d98ead2ad257e29d20ca654da26404b7304178",
+    "cache/research/raw/20261129-b0-raw-state-and-command-copy-01/clock.json": "cb9096571c5f9b27da8d78312d3a438dacc4a937aac94a5e0f9a9d44b0e1fa73",
+    "cache/research/raw/20261129-b0-raw-state-and-command-copy-01/hover.json": "4b96dfc300ebac35e2e660750cd5b43d4dbb5fbc065b4968b4b35bc44308c312",
+    "cache/research/raw/20261129-b0-source-frame-encoder-01/native-timing.json": "33c28de96cfe1a0a1d52ce8eb090eb1814e180a2d25bcba97f76a230eeef0a8c",
+    "cache/research/raw/20261129-b0-source-frame-encoder-01/clock.json": "298edd75220ab4fc7de134f64570405c6c0b1a0437e41bb019b2f1e93d5833c9",
+    "cache/research/raw/20261129-b0-source-frame-encoder-01/hover.json": "bec6e3a7cf0141d40090ee4a7c634335bbf324d8b5bc2c8118b48599ceee2692",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-source-frame-encoder-20261129/step-report.md": "c960e39adcbb7cebbb491a6f22d235ab1460c5893bdbdd4f569c9e324664c5c1"
+  },
+  "preconditions": [
+    "Verify all hashes before calculation",
+    "Match 156 joint targets and final HOLD to 157 native command spans inside the original monotonic window, with five physics steps per interval."
+  ],
+  "method": "Partition wall time at native command entry. Compare observed minimum and median cycle with remaining average budget after observed outside time. Also cap above-median intervals at median.",
+  "acceptance": "Exact integer closure per run. Treat counterfactuals only as cost bounds under fixed outside time. No formal performance or causal claim.",
+  "budgets": {
+    "native_runs": 0,
+    "renders": 0,
+    "remote_requests": 0,
+    "hardware": 0
+  }
+}
