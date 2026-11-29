@@ -708,3 +708,73 @@ def test_secondary_full_denominator_respects_separate_targets(byte_effect, time_
         assert result.estimate == dict(
             zip(("G2A_BYTES", "G2A_DURATION"), expected[:2], strict=True)
         )
+
+
+def primary_pair_metrics():
+    return {
+        "scope": "SOFTWARE_ONLY",
+        "main_paired_group_denominator": 600,
+        "g2_request_accounting": {
+            "basis": "REMOTE_SERVICE_SENT_ATTEMPTS",
+            "assigned_episodes": 1200,
+            "episodes_with_remote_request_count": 1200,
+        },
+        "g2_safety_accounting": {
+            "basis": "PAIRED_EPISODE_SAFETY_ASSESSMENT",
+            "assigned_episodes_by_method": {"JOINT": 600, "B0": 600},
+            "known_episodes_by_method": {"JOINT": 600, "B0": 600},
+        },
+        "effects": {
+            "G2_REQUESTS": effect(.35, .1, .6).__dict__,
+            "G2_SUCCESS": effect(.01, -.02, .02).__dict__,
+            "G2_SAFETY": effect(0, -.005, .005).__dict__,
+            "G3_FALSE_ACCEPT": effect(.5, .1, .6, p=.012).__dict__,
+            "G4_DURATION": effect(.35, .1, .6, p=.015).__dict__,
+        },
+    }
+
+
+def primary_verdict(metrics):
+    from tests.test_research_assignments import frozen
+
+    return next(v for v in api("acceptance").evaluate_goals(metrics, frozen([]), software_only=True)
+                if v.goal_id == "G2")
+
+
+@pytest.mark.parametrize("key", ["G2_REQUESTS", "G2_SUCCESS", "G2_SAFETY"])
+@pytest.mark.parametrize("count", [599, 601, True, 600.0, None, "absent"])
+def test_primary_pair_denominator_is_checked_before_holm(key, count):
+    metrics = primary_pair_metrics()
+    if count == "absent":
+        del metrics["effects"][key]
+    elif count is None:
+        del metrics["effects"][key]["denominator"]
+    else:
+        metrics["effects"][key]["denominator"] = count
+    verdict = primary_verdict(metrics)
+    expected = {k: v["p_value"] for k, v in metrics["effects"].items()}
+    expected[key] = 1.
+    assert verdict.status == "INSUFFICIENT_EVIDENCE"
+    assert verdict.estimate["holm_adjusted_p"] == api("statistics").holm_adjust(expected)
+
+
+@pytest.mark.parametrize("count", [599, 601, 600.0, True, None])
+def test_primary_public_count_is_a_strict_integer(count):
+    metrics = primary_pair_metrics()
+    metrics["main_paired_group_denominator"] = count
+    assert primary_verdict(metrics).status == "INSUFFICIENT_EVIDENCE"
+
+
+@pytest.mark.parametrize("bad,valid,args", [
+    ("G2_SUCCESS", "G2_REQUESTS", (.25, .1, .4)),
+    ("G2_SAFETY", "G2_SUCCESS", (-.01, -.02, .02)),
+    ("G2_SAFETY", "G2_SUCCESS", (None, -.05, -.03)),
+    ("G2_SUCCESS", "G2_SAFETY", (.02, .011, .03)),
+])
+def test_primary_valid_failure_survives_other_ineligible_effect(bad, valid, args):
+    metrics = primary_pair_metrics()
+    metrics["effects"][bad]["denominator"] = 599
+    metrics["effects"][valid] = effect(*args).__dict__
+    assert primary_verdict(metrics).status == "FAIL"
+    metrics["effects"][valid]["denominator"] = 599
+    assert primary_verdict(metrics).status == "INSUFFICIENT_EVIDENCE"

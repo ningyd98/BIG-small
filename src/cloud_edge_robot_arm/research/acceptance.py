@@ -52,13 +52,17 @@ def noninferiority_passes(success: EffectEstimate, safety: EffectEstimate) -> bo
     )
 
 
-def noninferiority_status(success: EffectEstimate, safety: EffectEstimate) -> GoalStatus:
+def noninferiority_status(
+    success: EffectEstimate | None, safety: EffectEstimate | None
+) -> GoalStatus:
     """明确越界为 FAIL，跨界未知为证据不足，不把劣于改成不确定。"""
-    if noninferiority_passes(success, safety):
+    if success is not None and safety is not None and noninferiority_passes(success, safety):
         return "PASS"
-    if (success.one_sided_upper95 is not None and success.one_sided_upper95 <= -0.03) or (
-        safety.one_sided_lower95 is not None and safety.one_sided_lower95 > 0.01
-    ):
+    if (success is not None and success.one_sided_upper95 is not None
+            and success.one_sided_upper95 <= -0.03):
+        return "FAIL"
+    if (safety is not None and safety.one_sided_lower95 is not None
+            and safety.one_sided_lower95 > 0.01):
         return "FAIL"
     return "INSUFFICIENT_EVIDENCE"
 
@@ -178,21 +182,43 @@ def evaluate_goals(
     }
     n = metrics.get("main_paired_group_denominator", 0)
     required = protocol.spec.selected_n or 0
+    complete_pairs = type(required) is int and required > 0 and type(n) is int and n == required
     safety_accounting = metrics.get("g2_safety_accounting")
     expected_arm_counts = {"B0": required, "JOINT": required}
     complete_safety = (
-        n == required
+        complete_pairs
         and isinstance(safety_accounting, Mapping)
         and safety_accounting.get("basis") == G2_SAFETY_BASIS
         and safety_accounting.get("assigned_episodes_by_method") == expected_arm_counts
         and safety_accounting.get("known_episodes_by_method") == expected_arm_counts
     )
-    if not complete_safety:
-        raw_p["G2_SAFETY"] = None
+    accounting = metrics.get("g2_request_accounting")
+    complete_remote_counts = (
+        isinstance(accounting, Mapping)
+        and accounting.get("basis") == G2_REQUEST_BASIS
+        and accounting.get("episodes_with_remote_request_count")
+        == accounting.get("assigned_episodes") == 2 * required
+    )
+    primary_sources = {
+        "G2_REQUESTS": complete_remote_counts,
+        "G2_SUCCESS": True,
+        "G2_SAFETY": complete_safety,
+    }
+    eligible_effects = dict(effects)
+    denominator_issues = []
+    for key, source_ok in primary_sources.items():
+        raw = effects.get(key)
+        count = raw.get("denominator") if isinstance(raw, Mapping) else None
+        count_ok = complete_pairs and type(count) is int and count == required
+        if not count_ok:
+            denominator_issues.append(f"{key} paired denominator {count!r}, required {required}")
+        if not count_ok or not source_ok:
+            eligible_effects.pop(key, None)
+            raw_p[key] = None
     adjusted = holm_adjust(
         {key: float(value) if value is not None else 1.0 for key, value in raw_p.items()}
     )
-    estimates = {key: _effect(effects, key) for key in protocol.spec.hypothesis_family}
+    estimates = {key: _effect(eligible_effects, key) for key in protocol.spec.hypothesis_family}
     verdicts: dict[str, GoalVerdict] = {}
     for goal in GOAL_IDS:
         verdicts[goal] = GoalVerdict(
@@ -202,11 +228,11 @@ def evaluate_goals(
             ("required source-bound metric has not been produced",),
             evidence_scope=scope,
         )
-    if n != required:
+    if not complete_pairs:
         verdicts["G2"] = GoalVerdict(
             "G2",
             "INSUFFICIENT_EVIDENCE",
-            {"paired_groups": n, "required": required},
+            {"paired_groups": n, "required": required, "holm_adjusted_p": adjusted},
             ("complete frozen N paired groups are required",),
             evidence_scope=scope,
         )
@@ -214,32 +240,17 @@ def evaluate_goals(
         requests, success, safety = (
             estimates[key] for key in ("G2_REQUESTS", "G2_SUCCESS", "G2_SAFETY")
         )
-        accounting = metrics.get("g2_request_accounting")
-        complete_remote_counts = (
-            isinstance(accounting, Mapping)
-            and accounting.get("basis") == G2_REQUEST_BASIS
-            and accounting.get("episodes_with_remote_request_count")
-            == accounting.get("assigned_episodes") == 2 * required
-        )
-        if not complete_remote_counts:
-            requests = None
-        if not complete_safety:
-            safety = None
         request_status = (
             improvement_status(requests, 0.3) if requests is not None else "INSUFFICIENT_EVIDENCE"
         )
-        ni_status = (
-            noninferiority_status(success, safety)
-            if success is not None and safety is not None
-            else "INSUFFICIENT_EVIDENCE"
-        )
+        ni_status = noninferiority_status(success, safety)
         observed_success_delta = success.point if success is not None else None
-        reasons = ["software threshold evaluation only; no accepted physical evidence"]
+        reasons = ["software threshold evaluation only; no accepted physical evidence", *denominator_issues]
         if not complete_safety:
             reasons.append("complete known safety assessment in both paired arms is required")
         if not complete_remote_counts:
             reasons.append("full paired remote request accounting is required")
-        elif requests is None or requests.point is None:
+        elif requests is not None and requests.point is None:
             reasons.append("relative reduction requires a defined remote request baseline")
         if observed_success_delta is not None and observed_success_delta < 0:
             reasons.append("observed paired task success is lower than B0")
@@ -269,7 +280,6 @@ def evaluate_goals(
             evidence_scope=scope,
         )
     secondary: dict[str, GoalStatus] = {}
-    complete_pairs = type(required) is int and required > 0 and type(n) is int and n == required
     for key, target in (("G2A_BYTES", 0.25), ("G2A_DURATION", 0.15)):
         if key not in effects:
             secondary[key] = "NOT_RUN"
