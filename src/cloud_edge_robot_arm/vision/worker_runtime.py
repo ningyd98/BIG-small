@@ -1585,14 +1585,16 @@ class VisualWorkerRuntime:
 
     @property
     def verification_state(self) -> VerificationBudgetState:
+        record = self.bootstrap
+        if record.terminal_reason == "original_adopted":
+            return self._adopted_verification_state(record.definition.episode_id)
+        return self.bootstrap.local_state if self._local_mode else self.bootstrap.verification_state
+
+    def _adopted_verification_state(self, episode_id: str) -> VerificationBudgetState:
+        publication = self._supervision_source_publication(episode_id)
         if self._local_mode:
-            return (self.supervision_source_publication.verification_budget_history.state
-                    if self.is_adopted else self.bootstrap.local_state)
-        return (
-            self.supervision_source_publication.verification_budget.state
-            if self.is_adopted
-            else self.bootstrap.verification_state
-        )
+            return publication.verification_budget_history.state
+        return publication.verification_budget.state
 
     def check_active(self, robot_state: RobotState) -> WorkerLeaseObservation:
         lease = self._read_lease()
@@ -1602,13 +1604,19 @@ class VisualWorkerRuntime:
         ).status != "VALID":
             raise RuntimeError("original operational task/verification window unavailable")
         record = self.bootstrap
-        self._validate_role_sources(record.definition.verification_limits, local_definition=self._local_mode)
+        definition = record.definition
+        self._validate_role_sources(definition.verification_limits, local_definition=self._local_mode)
         if type(robot_state) is not RobotState or (
             not robot_state.connected or robot_state.estop_engaged or robot_state.collision_detected
         ):
             raise RuntimeError("current robot hard safety source prevents work")
-        state = self.verification_state
-        if record.terminal_reason not in (None, "original_adopted") or state.exhausted_reason:
+        terminal = record.terminal_reason
+        state = (
+            self._adopted_verification_state(definition.episode_id)
+            if terminal == "original_adopted"
+            else self.verification_state
+        )
+        if terminal not in (None, "original_adopted") or state.exhausted_reason:
             raise RuntimeError("durable visual worker already stopped")
         if not self._local_mode and datetime.now(UTC) >= min(record.task_deadline_at, state.deadline_at):
             raise RuntimeError("original worker deadline exhausted")
@@ -1617,9 +1625,10 @@ class VisualWorkerRuntime:
     @property
     def supervision_source_publication(self) -> VisualOwnerPublicationRecord:
         """Coherent observer/budget source, never current grounding action validity."""
-        source = self.source.event_repository.get_visual_supervision_source_publication(
-            self.episode_id
-        )
+        return self._supervision_source_publication(self.episode_id)
+
+    def _supervision_source_publication(self, episode_id: str) -> VisualOwnerPublicationRecord:
+        source = self.source.event_repository.get_visual_supervision_source_publication(episode_id)
         if source is None:
             raise RuntimeError("coherent current observer source publication unavailable")
         return source

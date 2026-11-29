@@ -537,3 +537,19 @@ def test_restart_never_reconstructs_typed_effect_capture_permission(runtime_sour
     restarted = runtime(runtime_source)
     with pytest.raises(RuntimeError, match="live owner"):
         restarted.reserve_effect_capture(completion, RobotState(connected=True))
+
+
+def test_adopted_budget_rechecks_publication_on_every_read(runtime_source, monkeypatch):
+    owner = runtime(runtime_source)
+    robot = RobotState(connected=True)
+    plan(owner, capture(owner, initial=True))
+    owner.adopt_plan(robot)
+    assert owner.verification_state.exhausted_reason is None
+
+    monkeypatch.setattr(
+        runtime_source["events"], "get_visual_supervision_source_publication", lambda _: None
+    )
+    with pytest.raises(RuntimeError, match="current observer source publication unavailable"):
+        _ = owner.verification_state
+    with pytest.raises(RuntimeError, match="current observer source publication unavailable"):
+        owner.check_active(robot)
