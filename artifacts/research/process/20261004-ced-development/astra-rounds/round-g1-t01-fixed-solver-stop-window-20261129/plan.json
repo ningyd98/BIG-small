@@ -1,0 +1,40 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "c0f1f7fc87f72de0c8e75d4a94fd16ac5982b374",
+  "failure": "5.5 秒抬升反馈在1712放行、1720首拒；四秒参考更早拒绝。该八步窗口缺少原生逐延迟制停证据。",
+  "hypothesis": "原生闭爪HOLD能否在该窗口各延迟后维持双指持物及限定接触，需要按真实轨测量。",
+  "method": "九次独立CPU复位，原封存5.5秒轨前缀逐步复演到1712+d (d=0..8)。在下一条命令前调用原生hold_current_joints，闭爪积分240步。封存q、速度、实际驱动、TCP、工件位姿和原生接触。对共同1712原点和分支起点分别测量位移；不在首次拒绝后继续下发轨迹。",
+  "scope": "仅机械开发见证；完整保留缺失接触、额外接触和残余速度。",
+  "precondition": "独占新目录，原生无相机复位，原前缀及制停前物理记录闭合。",
+  "acceptance": "9个延迟各241个端点；原HOLD被接受，时钟、相位、指令不漂移。两个独立冷读一致。不得由此判定1720后新下发安全。",
+  "budget": {
+    "resets": 9,
+    "holds": 9,
+    "physics_steps": 17604,
+    "exposures": 0,
+    "formal": 0
+  },
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-solver-lift-01/cvfix-t01",
+  "runtime": "experiments/results/g1-complete-cv-repair-20261125/builds/68eda0b13205020ccbe6b1431483dbfa049cd1cc1cb8c6d24d7784b70c8d00c1/runtime-source",
+  "inputs": {
+    "experiments/results/g1-complete-cv-repair-20261125/builds/68eda0b13205020ccbe6b1431483dbfa049cd1cc1cb8c6d24d7784b70c8d00c1/runtime-source/scripts/graduation/g1_complete_cv_payload.py": "1880e1e8a0bf10acc9e0a5dca4a073d3f5a035d257ca6bf28c4ba343d9a48ad2",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/68eda0b13205020ccbe6b1431483dbfa049cd1cc1cb8c6d24d7784b70c8d00c1/runtime-source/scripts/graduation/g1_complete_cv_geometry.py": "0f5f8af9fd78a4a764ef2a36e6a16f3cdea384c5ede5d0714eb86a842fc9bd2d",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/68eda0b13205020ccbe6b1431483dbfa049cd1cc1cb8c6d24d7784b70c8d00c1/runtime-source/scripts/graduation/g1_complete_cv_motion.py": "3b32e37e134ea37182abcad08c513f8239e97b4ecfddf81ca063ad32712892f6",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/68eda0b13205020ccbe6b1431483dbfa049cd1cc1cb8c6d24d7784b70c8d00c1/runtime-source/scripts/graduation/g1_complete_cv_payload_profile.json": "48d5108e194fed21373f96133d174951afaf78fbe4a6e36766d2ee0ba6b1a10e",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/68eda0b13205020ccbe6b1431483dbfa049cd1cc1cb8c6d24d7784b70c8d00c1/runtime-source/scripts/graduation/g1_complete_cv_clearance.py": "8bb78fa682f6be3822a88710a1fe4c36d7eba35d1785070f56eba5ac36ee3be0",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/68eda0b13205020ccbe6b1431483dbfa049cd1cc1cb8c6d24d7784b70c8d00c1/runtime-source/runtime-build.json": "68eda0b13205020ccbe6b1431483dbfa049cd1cc1cb8c6d24d7784b70c8d00c1",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-solver-lift-01/cvfix-t01/allocation.json": "fa7e0b35578ee50cf9ff972f8e83ef5cfc7cb021875149c2506845e5290b26c9",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-solver-lift-01/cvfix-t01/instance/receipt.json": "a53380c8619606dc730ceb7c6aaf0f708369fd719e6f8de23b7129e2853edf66",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-solver-lift-01/cvfix-t01/instance/local-clearance-seal.json": "b54f4f0b2c055c314bb84e7ec6243c0119d51230e65502022ad4aa601aac8fcf",
+    "assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-fixed-solver-lift-20261129/result.public.json": "e5a160a06f1ecff5d75bb9a8ca3fba5e03acc8e86d996c722ee4e8293b62d777",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-fixed-solver-lift-domain-20261129/result.public.json": "42c803196c26dc5dec372035caf3169324386e85ee4e77f6a329acc88913a643",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-fixed-solver-lift-01/cvfix-t01/lift-qualification-trace.json": "24e08f3034a1a18d4826339735f90771e0c90450f542f7a8968bc9acf5a50c85",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-lift-entry-force-cache-20261126/replay_entry_cache.py": "99df02247906f9d7a4db24ff13892bdb3049827d1b6044eeb110a557f80d2534",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-release-terminal-rebound-20261125/terminal_rebound.py": "fd1f6fc6d87db50da7c33aff7de717cd1d4387632aba5ce3a31c8f78a3f514cc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-fixed-solver-lift-onset-20261129/paired.py": "38191fba5e3dc83400b7f8e76ffa7bfa8dc572f1d988ac0231c6e10a17774950",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-fixed-solver-lift-onset-20261129/result.public.json": "f570fc5ce3d3f1d995b432bd53fa824afcdbea6732cfdedeca482a399e146f4d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-fixed-solver-native-duration-20261129/result.public.json": "95d1420a1eea2bf7946414853a4fb3fbc9010bf59cbaf1f8522e116b80307389"
+  },
+  "output": "experiments/results/g1-t01-fixed-solver-stop-window-20261129"
+}
