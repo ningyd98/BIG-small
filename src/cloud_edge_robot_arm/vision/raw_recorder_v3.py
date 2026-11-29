@@ -78,6 +78,9 @@ _PURPOSES = {"SETTLE", "WAIT", "VERIFY_ADVANCE", "HOLD", "TERMINATION"}
 
 
 def _plain(value: Any) -> Any:
+    kind = type(value)
+    if kind is float or kind is int or kind is str or kind is bool or value is None:
+        return value
     if is_dataclass(value) and not isinstance(value, type):
         return _plain(asdict(value))
     if hasattr(value, "model_dump"):
@@ -92,8 +95,12 @@ def _plain(value: Any) -> Any:
 
 
 def _digest(value: Any) -> str:
+    return _plain_digest(_plain(value))
+
+
+def _plain_digest(value: Any) -> str:
     return hashlib.sha256(
-        json.dumps(_plain(value), sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     ).hexdigest()
 
 
@@ -544,7 +551,7 @@ class VisualRawRecorderV3:
                     dict(
                         record_seq=self._next_seq(),
                         physics_step=payload["physics_step"],
-                        previous_state_hash=_digest(self._previous_state),
+                        previous_state_hash=_plain_digest(self._previous_state),
                         post_state_payload=payload,
                         control_payload=control[1],
                         physics_interval_id=row["interval_id"],

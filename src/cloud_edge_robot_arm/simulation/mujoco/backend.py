@@ -784,7 +784,7 @@ class MuJoCoPhysicsBackend:
                 actuator_delay_steps=self._actuator_delay_steps,
             )
         if kind == "COMMAND":
-            result["command_records"] = self.command_records[command_start:]
+            result["command_records"] = deepcopy(self._command_records[command_start:])
         return result
 
     def _emit_operation_source(
@@ -879,7 +879,7 @@ class MuJoCoPhysicsBackend:
                 if error is None:
                     result = self._operation_result(kind, source.get("returned"), command_start)
                 elif kind == "COMMAND":
-                    result = {"command_records": self.command_records[command_start:]}
+                    result = {"command_records": deepcopy(self._command_records[command_start:])}
             except BaseException as source_error:
                 self._operation_observer_failures.append(
                     _operation_detach(
