@@ -21,7 +21,7 @@ import signal
 import stat
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 from dataclasses import asdict
@@ -2034,6 +2034,33 @@ def _collect_registered_recovery(plan: dict, output: Path) -> dict:
         return _run_physical(plan, output)
 
 
+def _verify_development_decision(contract: dict, proof: dict, wall: dict) -> None:
+    if canonical_json(contract) != canonical_json(_V3_WALL_CONTRACT):
+        raise ValueError("unexpected development clock scope or limits")
+    outcome = proof["independent_outcome"]
+    if outcome["success"] is not True or outcome["safety_assessment"] != "SCOPED_NO_VIOLATION":
+        raise ValueError("independent physical recovery unsuccessful or unsafe")
+    elapsed = outcome["elapsed_s"] - proof["injection_start_s"]
+    if not 0 <= elapsed <= 60.0:
+        raise ValueError("fault-start simulation cap exceeded")
+    if (
+        wall.get("envelope_verified") is not True
+        or wall.get("wall_timing") != "RECORDED_CLOCK_CONSISTENT"
+        or wall.get("physical_proof") != "SOURCE_AND_T5_VERIFIED"
+        or wall.get("development_eligible") is not True
+        or wall.get("formal_wall_accepted") is not False
+        or wall.get("g4_measured") is not False
+        or "reason" not in wall
+        or wall["reason"] is not None
+    ):
+        raise ValueError(f"independent development receipt rejected: {wall.get('reason')}")
+    details = wall["physical_details"]
+    if canonical_json(details["source_outcome"]) != canonical_json(outcome) or canonical_json(
+        details["fault_to_terminal_sim_s"]
+    ) != canonical_json(elapsed):
+        raise ValueError("independent wall and physical readbacks differ")
+
+
 def execute_recovery_once(
     protocol: Path,
     assignment_id: str,
@@ -2044,8 +2071,7 @@ def execute_recovery_once(
 ) -> dict:
     """Allocate once before actual work and retain failure/partial physical input."""
     plan = preflight_generation(protocol, assignment_id, attempt)
-    if plan["schema_version"] == "ced.recovery-generation.v3":
-        raise ValueError("v3 execution closed pending independent dual evidence integration")
+    v3 = plan["schema_version"] == "ced.recovery-generation.v3"
     if expected_protocol_hash != plan["protocol_hash"]:
         raise ValueError("review protocol hash differs from frozen input")
     if any(p.is_symlink() for p in (output, *output.parents)) or output.exists():
@@ -2076,29 +2102,109 @@ def execute_recovery_once(
     _fresh(output)
     _write(output / "execution-plan.json", plan)
     status, reason, diagnostics, proof = "INCOMPLETE", None, {}, None
-    try:
-        if not plan["eligible"]:
-            status, reason = "EXCLUDED", "preregistered workspace eligibility failed"
-        else:
+    wall = None
+    failures: list[str] = []
+    interrupted: BaseException | None = None
+
+    def remember(error: BaseException) -> None:
+        nonlocal interrupted
+        if not isinstance(error, Exception):
+            if not v3:
+                raise error
+            if interrupted is None:
+                interrupted = error
+        description = f"{type(error).__name__}: {error}"
+        if v3:
+            description = "\n".join([description, *getattr(error, "__notes__", [])])
+        failures.append(description)
+
+    if not plan["eligible"]:
+        status, reason = "EXCLUDED", "preregistered workspace eligibility failed"
+    else:
+        try:
             diagnostics = _collect_registered_recovery(plan, output)
-            _, proof = _recovery(
-                output / "source",
-                plan["row"],
-                plan["fault"],
-                _read(Path(plan["input_directory"]) / "recipe.json"),
-            )
-            # The verified full trace begins at reset/time0, so elapsed is the
-            # terminal timestamp, not duration since the recovery lift baseline.
-            if proof["independent_outcome"]["elapsed_s"] - proof["injection_start_s"] > 60.0:
-                raise BudgetExceeded("fault-start Rcap result exceeded")
-            status = "PROVEN"
-    except Exception as exc:
-        status, reason = "FAILED", f"{type(exc).__name__}: {exc}"
-    files = [p for p in output.rglob("*") if p.is_file()]
-    retained = sum(p.stat().st_size for p in files)
+        except BaseException as exc:
+            remember(exc)
+        if v3 or not failures:
+            try:
+                _, proof = _recovery(
+                    output / "source",
+                    plan["row"],
+                    plan["fault"],
+                    _read(Path(plan["input_directory"]) / "recipe.json"),
+                )
+                if proof["independent_outcome"]["elapsed_s"] - proof["injection_start_s"] > 60.0:
+                    raise BudgetExceeded("fault-start Rcap result exceeded")
+            except BaseException as exc:
+                remember(exc)
+        if v3:
+            try:
+                wall = verify_recovery_wall_receipt(output, plan)
+                if proof is not None:
+                    _verify_development_decision(plan["wall_contract"], proof, wall)
+            except BaseException as exc:
+                remember(exc)
+        status = "FAILED" if failures else "PROVEN"
+        reason = failures[0] if failures else None
+    inventory_errors: dict[str, str] = {}
+    hashes = {}
+    retained = 0
+    retained_complete = True
+    attempted: int | None = None
+
+    def inventory_failure(name: str, error: BaseException) -> None:
+        if not v3:
+            raise error
+        remember(error)
+        inventory_errors[name] = failures[-1]
+
+    def scan_error(error: OSError) -> None:
+        nonlocal retained_complete
+        retained_complete = False
+        inventory_failure(str(error.filename or "."), error)
+
+    def payload_files() -> Iterator[Path]:
+        for directory, _, filenames in output.walk(on_error=scan_error):
+            for filename in filenames:
+                yield directory / filename
+
+    try:
+        for path in payload_files():
+            name = str(path.relative_to(output))
+            try:
+                if v3:
+                    _plain_path(path)
+                info = path.stat()
+                if stat.S_ISREG(info.st_mode):
+                    retained += info.st_size
+            except BaseException as exc:
+                retained_complete = False
+                inventory_failure(name, exc)
+                continue
+            if stat.S_ISREG(info.st_mode):
+                try:
+                    hashes[name] = _hash(path)
+                except BaseException as exc:
+                    inventory_failure(name, exc)
+    except BaseException as exc:
+        retained_complete = False
+        inventory_failure(".", exc)
+    try:
+        attempted = len(
+            {
+                p.name.rsplit("-attempt-", 1)[0]
+                for p in allocations.iterdir()
+                if p.name.endswith(".json")
+            }
+        )
+    except BaseException as exc:
+        inventory_failure("canonical allocations", exc)
     if retained > plan["budgets"]["retained_bytes"]:
-        status, reason = "FAILED", "retained byte budget exceeded; originals preserved"
-    attempted_groups = {p.name.rsplit("-attempt-", 1)[0] for p in allocations.glob("*.json")}
+        byte_failure = "retained byte budget exceeded; originals preserved"
+        failures.append(byte_failure)
+        status, reason = "FAILED", byte_failure
+    if v3 and failures:
+        status, reason = "FAILED", failures[0]
     report = {
         "schema_version": "ced.recovery-generation-result.v1",
         "assignment_id": assignment_id,
@@ -2108,15 +2214,33 @@ def execute_recovery_once(
         "diagnostics": diagnostics,
         "proof": proof,
         "denominator": 200,
-        "attempted": len(attempted_groups),
-        "unattempted": 200 - len(attempted_groups),
+        "attempted": attempted,
+        "unattempted": None if attempted is None else 200 - attempted,
         "g4_measured": False,
         "provider_calls": 0,
         "implicit_retries": 0,
         "retained_bytes": retained,
-        "payload_hashes": {str(p.relative_to(output)): _hash(p) for p in files},
+        "payload_hashes": hashes,
     }
-    _write(output / "result.json", report)
+    if v3:
+        report.update(
+            schema_version="ced.recovery-generation-result.v3",
+            wall_scope="DEVELOPMENT",
+            formal_wall_accepted=False,
+            wall_readback=wall,
+            inventory_errors=inventory_errors,
+            retained_bytes_complete=retained_complete,
+            failures=failures,
+        )
+    try:
+        _write(output / "result.json", report)
+    except BaseException as seal_error:
+        if interrupted is not None:
+            interrupted.add_note(f"result seal: {type(seal_error).__name__}: {seal_error}")
+            raise interrupted from seal_error
+        raise
+    if interrupted is not None:
+        raise interrupted
     return report
 
 

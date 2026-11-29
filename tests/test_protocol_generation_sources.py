@@ -2085,10 +2085,8 @@ def test_wall_v3_preserves_v2_v1_canonical_ledger(tmp_path):
         api().preflight_generation(v3, "recovery-0001", 1)
 
     fresh = tmp_path / "closed"
-    with pytest.raises(ValueError, match="v3 execution closed"):
-        api().execute_recovery_once(
-            v3, "recovery-0002", fresh, expected_protocol_hash=result["protocol_hash"]
-        )
+    with pytest.raises(ValueError, match="review protocol hash"):
+        api().execute_recovery_once(v3, "recovery-0002", fresh, expected_protocol_hash="0" * 64)
     assert not fresh.exists() and len(list((original / "allocations").iterdir())) == 1
 
 
@@ -2291,7 +2289,7 @@ def test_wall_v3_private_collector_uses_one_matching_alarm(tmp_path, monkeypatch
     assert not module._ACTIVE_WALL_ALARMS and signal.getitimer(signal.ITIMER_REAL)[0] == 0
 
 
-def test_wall_v3_public_api_and_cli_closed_before_allocation(tmp_path, monkeypatch, capsys):
+def test_wall_v3_wrong_digest_api_and_cli_stop_before_allocation(tmp_path, monkeypatch, capsys):
     import sys
 
     from scripts import generate_rgbd_protocol_evidence as cli
@@ -2304,13 +2302,13 @@ def test_wall_v3_public_api_and_cli_closed_before_allocation(tmp_path, monkeypat
 
     def forbidden(*args, **kwargs):
         called.append(args)
-        pytest.fail("public stage-two entry reached allocation or device access")
+        pytest.fail("wrong reviewed digest reached allocation or device access")
 
     for name in ("_write", "_fresh", "renderer_exclusive", "_run_physical", "_collect_physical"):
         monkeypatch.setattr(api(), name, forbidden)
-    with pytest.raises(ValueError, match="v3 execution closed"):
+    with pytest.raises(ValueError, match="review protocol hash"):
         api().execute_recovery_once(
-            protocol, "recovery-0002", output, expected_protocol_hash=prepared["protocol_hash"]
+            protocol, "recovery-0002", output, expected_protocol_hash="0" * 64
         )
     monkeypatch.setattr(
         sys,
@@ -2325,12 +2323,12 @@ def test_wall_v3_public_api_and_cli_closed_before_allocation(tmp_path, monkeypat
             "--output",
             str(output),
             "--expected-protocol-hash",
-            prepared["protocol_hash"],
+            "0" * 64,
         ],
     )
     assert cli.main() == 3
     result = json.loads(capsys.readouterr().out)
-    assert result["status"] == "REJECTED" and "v3 execution closed" in result["reason"]
+    assert result["status"] == "REJECTED" and "review protocol hash" in result["reason"]
     assert {file.name: file.read_bytes() for file in ledger.iterdir()} == original
     assert not called and not output.exists()
 
@@ -2375,3 +2373,203 @@ def test_wall_v3_busy_origin_lease_stops_before_collection(tmp_path, monkeypatch
             process.stdin.close()
             process.wait(timeout=5)
     assert not (tmp_path / "other-checkout").exists()
+
+
+def recovery_decision_fixture():
+    outcome = {"success": True, "safety_assessment": "SCOPED_NO_VIOLATION", "elapsed_s": 61.0}
+    physical = {"independent_outcome": outcome, "injection_start_s": 1.0}
+    wall = {
+        "envelope_verified": True,
+        "wall_timing": "RECORDED_CLOCK_CONSISTENT",
+        "physical_proof": "SOURCE_AND_T5_VERIFIED",
+        "development_eligible": True,
+        "formal_wall_accepted": False,
+        "g4_measured": False,
+        "reason": None,
+        "physical_details": {"source_outcome": dict(outcome), "fault_to_terminal_sim_s": 60.0},
+    }
+    return physical, wall
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "mock_positive",
+        "envelope",
+        "scripted",
+        "physical",
+        "eligible",
+        "formal",
+        "g4",
+        "failure",
+        "foreign_outcome",
+        "sim_cap",
+        "wrong_scope",
+        "false_success",
+    ],
+)
+def test_wall_v3_private_dual_evidence_decision(change):
+    module = api()
+    proof, wall = recovery_decision_fixture()
+    contract = dict(module._V3_WALL_CONTRACT)
+    if change == "mock_positive":
+        # Only the decision is exercised with a simulated all-true return.
+        module._verify_development_decision(contract, proof, wall)
+        return
+    if change == "envelope":
+        wall["envelope_verified"] = 1
+    elif change == "scripted":
+        wall["wall_timing"] = "FIXTURE_CLOCK_CONSISTENT"
+    elif change == "physical":
+        wall["physical_proof"] = "NOT_VERIFIED"
+    elif change == "eligible":
+        wall["development_eligible"] = False
+    elif change == "formal":
+        wall["formal_wall_accepted"] = True
+    elif change == "g4":
+        wall["g4_measured"] = 0
+    elif change == "failure":
+        wall["reason"] = "stored first failure"
+    elif change == "foreign_outcome":
+        wall["physical_details"]["source_outcome"]["elapsed_s"] -= 0.1
+    elif change == "sim_cap":
+        proof["independent_outcome"]["elapsed_s"] += 0.0001
+    elif change == "wrong_scope":
+        contract["scope"] = "FORMAL"
+    else:
+        proof["independent_outcome"]["success"] = False
+    with pytest.raises(ValueError):
+        module._verify_development_decision(contract, proof, wall)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "mock_both_pass",
+        "fixture_clock",
+        "missing_wall",
+        "physical_rejected",
+        "collection_failed",
+        "reader_failed",
+    ],
+)
+def test_wall_v3_public_dual_evidence(tmp_path, monkeypatch, case):
+    module = api()
+    original, _, _, _, protocol, prepared = wall_v3_namespaces(tmp_path)
+    output = tmp_path / "cpu-result"
+    events = []
+    proof, wall = recovery_decision_fixture()
+
+    def collect(plan, path):
+        assert path == output and (original / "allocations/recovery-0002-attempt-1.json").is_file()
+        events.append("collect")
+        if case == "collection_failed":
+            raise RuntimeError("first CPU collection failure")
+        return {"fixture": True}
+
+    def physical(source, row, fault, rules):
+        events.append("physical")
+        assert source == output / "source" and row["assignment_id"] == "recovery-0002"
+        if case == "physical_rejected":
+            raise ValueError("independent physical failure")
+        return [], proof
+
+    real_read = module.verify_recovery_wall_receipt
+
+    def read(path, plan):
+        assert path == output and not (path / "result.json").exists()
+        assert plan["allocation_directory"] == str(original / "allocations")
+        events.append("read")
+        if case == "missing_wall":
+            return real_read(path, plan)
+        if case == "reader_failed":
+            raise ValueError("independent read failed")
+        if case == "fixture_clock":
+            return {
+                **wall,
+                "wall_timing": "FIXTURE_CLOCK_CONSISTENT",
+                "development_eligible": False,
+            }
+        return wall
+
+    monkeypatch.setattr(module, "_collect_registered_recovery", collect)
+    monkeypatch.setattr(module, "_recovery", physical)
+    monkeypatch.setattr(module, "verify_recovery_wall_receipt", read)
+    report = module.execute_recovery_once(
+        protocol, "recovery-0002", output, expected_protocol_hash=prepared["protocol_hash"]
+    )
+    assert json.loads((output / "result.json").read_bytes()) == report
+    assert report["status"] == ("PROVEN" if case == "mock_both_pass" else "FAILED")
+    assert report["wall_scope"] == "DEVELOPMENT"
+    assert report["formal_wall_accepted"] is False and report["g4_measured"] is False
+    assert events[0] == "collect" and events.count("read") == 1 and events.count("physical") == 1
+    if case == "collection_failed":
+        assert "first CPU collection failure" in report["reason"]
+    if case == "physical_rejected":
+        assert "independent physical failure" in report["reason"]
+    if case in {"physical_rejected", "collection_failed"}:
+        assert report["wall_readback"] == wall
+    if case == "missing_wall":
+        assert not report["wall_readback"]["envelope_verified"]
+    assert (report["attempted"], report["unattempted"], report["denominator"]) == (2, 198, 200)
+
+
+def test_wall_v3_public_interrupt_seals_first_failure_then_propagates(tmp_path, monkeypatch):
+    module = api()
+    original, _, _, _, protocol, prepared = wall_v3_namespaces(tmp_path)
+    output = tmp_path / "interrupted"
+    interrupt = KeyboardInterrupt("after CPU fault START")
+    interrupt.add_note("CPU cleanup evidence")
+
+    def interrupted(plan, path):
+        (path / "partial-fault.json").write_text('{"started":true}')
+        raise interrupt
+
+    monkeypatch.setattr(module, "_collect_registered_recovery", interrupted)
+    with pytest.raises(KeyboardInterrupt) as thrown:
+        module.execute_recovery_once(
+            protocol, "recovery-0002", output, expected_protocol_hash=prepared["protocol_hash"]
+        )
+    assert thrown.value is interrupt
+    report = json.loads((output / "result.json").read_bytes())
+    assert report["status"] == "FAILED" and report["proof"] is None
+    assert report["reason"].splitlines() == [
+        "KeyboardInterrupt: after CPU fault START",
+        "CPU cleanup evidence",
+    ]
+    assert report["failures"][0] == report["reason"] and len(report["failures"]) >= 2
+    assert report["wall_readback"]["reason"] and not report["wall_readback"]["envelope_verified"]
+    assert "partial-fault.json" in report["payload_hashes"]
+    assert len(list((original / "allocations").glob("recovery-0002*"))) == 1
+
+
+def test_wall_v3_interruption_and_unreadable_payload_keep_original(tmp_path, monkeypatch):
+    module = api()
+    _, _, _, _, protocol, prepared = wall_v3_namespaces(tmp_path)
+    output = tmp_path / "partial-with-unreadable"
+    first = KeyboardInterrupt("original stop")
+
+    def collect(plan, path):
+        (path / "partial.dat").write_bytes(b"fixture")
+        raise first
+
+    real_hash = module._hash
+
+    def hash_file(path):
+        if path == output / "partial.dat":
+            raise OSError("unreadable CPU payload")
+        return real_hash(path)
+
+    monkeypatch.setattr(module, "_collect_registered_recovery", collect)
+    monkeypatch.setattr(module, "_hash", hash_file)
+    with pytest.raises(KeyboardInterrupt) as stopped:
+        module.execute_recovery_once(
+            protocol, "recovery-0002", output, expected_protocol_hash=prepared["protocol_hash"]
+        )
+    assert stopped.value is first
+    report = json.loads((output / "result.json").read_bytes())
+    assert report["status"] == "FAILED" and report["reason"] == "KeyboardInterrupt: original stop"
+    assert "partial.dat" not in report["payload_hashes"]
+    assert "execution-plan.json" in report["payload_hashes"]
+    assert "partial.dat" in report["inventory_errors"]
+    assert any("unreadable CPU payload" in failure for failure in report["failures"])
