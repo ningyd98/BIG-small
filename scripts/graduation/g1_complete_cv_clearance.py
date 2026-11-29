@@ -646,7 +646,7 @@ class LocalClearance:
             from scripts.graduation.g1_complete_cv_carried_surface import CarriedSurface
 
             if self.carried_surface is None:
-                self.carried_surface = CarriedSurface(self.asset_path)
+                self.carried_surface = CarriedSurface(self.asset_path, defer_projection=True)
             ii = np.flatnonzero(unknown)
             uv = np.column_stack((xs[ii], ys[ii]))
             verified, carried_evidence = self.carried_surface.explain(

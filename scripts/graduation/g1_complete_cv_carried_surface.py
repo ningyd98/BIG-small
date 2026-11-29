@@ -22,10 +22,19 @@ def compare_face_patch(observed, reference, colors, expected_colors, interior):
 
 
 class CarriedSurface:
-    def __init__(self, asset_path, width=320, height=240, *, additional_physical_fixture=None):
+    def __init__(self, asset_path, width=320, height=240, *, additional_physical_fixture=None, defer_projection=False):
+        self.boxes = Model(asset_path).object
+        self.width, self.height = width, height
+        self.asset_path = asset_path
+        self.additional_physical_fixture = additional_physical_fixture
+        self.renderer = None
+        if not defer_projection:
+            self._open_projection()
+
+    def _open_projection(self):
         import mujoco
 
-        root = ET.parse(asset_path).getroot()
+        root = ET.parse(self.asset_path).getroot()
         obj = root.find("./worldbody/body[@name='object']")
         # The reference has no free object or live state. Only optical rigid transforms
         # may set the single kinematic drawing body. All original prints and edges remain.
@@ -33,15 +42,12 @@ class CarriedSurface:
             if child.tag == "freejoint" or child.tag == "joint" and child.get("type") == "free":
                 obj.remove(child)
         obj.set("mocap", "true")
-        if additional_physical_fixture is not None:
-            root.find("worldbody").append(ET.fromstring(additional_physical_fixture))
-        self.boxes = Model(asset_path).object
+        if self.additional_physical_fixture is not None:
+            root.find("worldbody").append(ET.fromstring(self.additional_physical_fixture))
         self.mj = mujoco
         self.model = mujoco.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
         self.data = mujoco.MjData(self.model)
-        self.renderer = mujoco.Renderer(self.model, width=width, height=height)
-        self.width = width
-        self.height = height
+        self.renderer = mujoco.Renderer(self.model, width=self.width, height=self.height)
         self.arm = np.array([self.model.joint("joint" + str(i)).qposadr[0] for i in range(1, 8)])
         self.finger = np.array(
             [self.model.joint("finger_" + side + "_joint").qposadr[0] for side in ("left", "right")]
@@ -49,6 +55,8 @@ class CarriedSurface:
         self.object = self.model.body("object").mocapid[0]
 
     def project(self, center, rotation, joints, fingers):
+        if self.renderer is None:
+            self._open_projection()
         self.data.qpos[self.arm] = joints
         self.data.qpos[self.finger] = fingers
         self.data.mocap_pos[self.object] = center
@@ -62,9 +70,10 @@ class CarriedSurface:
         return rgb, depth
 
     def close(self):
-        self.renderer.close()
+        if self.renderer is not None:
+            self.renderer.close()
 
-    def _first_interior_face(self, uv, frame, pose, z):
+    def _face_geometry(self, uv, frame, pose):
         tf = np.asarray(frame.camera_to_world).reshape(4, 4)
         fx, fy, cx, cy = frame.intrinsics
         offsets = np.array([(x, y) for y in (-1, 0, 1) for x in (-1, 0, 1)])
@@ -102,10 +111,14 @@ class CarriedSurface:
             faces[hit] = face[hit]
             within[hit] = safe[hit]
         if (names < 0).any() or np.ptp(names) or np.ptp(faces):
-            return np.zeros((3, 3), bool)
+            return np.zeros((3, 3), bool), first.reshape(3, 3)
         axis = int(faces[4])
         # Very grazing rays and crossing first faces are intrinsically ambiguous.
-        return (within & (abs(ray[:, axis]) > 0.45) & (abs(first - z.ravel()) < BAND)).reshape(3, 3)
+        return (within & (abs(ray[:, axis]) > 0.45)).reshape(3, 3), first.reshape(3, 3)
+
+    def _first_interior_face(self, uv, frame, pose, z):
+        eligible, first = self._face_geometry(uv, frame, pose)
+        return eligible & (abs(first - z) < BAND)
 
     def explain(self, frame, pose, camera_joints, camera_fingers, uv):
         """Compare only unresolved rays to the current independent object and hand projection."""
@@ -138,7 +151,6 @@ class CarriedSurface:
             or not np.isfinite(np.r_[joints, fingers]).all()
         ):
             return flags, evidence
-        rgb, z = self.project(pose["center_m"], pose["rotation"], joints, fingers)
         depth = axial(frame)
         actual = cv2.imdecode(
             np.frombuffer(base64.b64decode(frame.rgb_png_base64), np.uint8), cv2.IMREAD_COLOR
@@ -146,11 +158,19 @@ class CarriedSurface:
         if actual is None:
             return flags, evidence
         actual = actual[:, :, ::-1]
+        projection = None
         for i, (u, v) in enumerate(uv):
-            if 1 <= u < self.width - 1 and 1 <= v < self.height - 1:
-                roi = np.s_[v - 1 : v + 2, u - 1 : u + 2]
-                face = self._first_interior_face((u, v), frame, pose, z[roi])
-                flags[i] = compare_face_patch(depth[roi], z[roi], actual[roi], rgb[roi], face)
+            if not (1 <= u < self.width - 1 and 1 <= v < self.height - 1):
+                continue
+            eligible, first = self._face_geometry((u, v), frame, pose)
+            if not np.all(eligible):
+                continue
+            if projection is None:
+                projection = self.project(pose["center_m"], pose["rotation"], joints, fingers)
+            rgb, z = projection
+            roi = np.s_[v - 1 : v + 2, u - 1 : u + 2]
+            face = abs(first - z[roi]) < BAND
+            flags[i] = compare_face_patch(depth[roi], z[roi], actual[roi], rgb[roi], face)
         evidence.update(
             explained=int(flags.sum()), reason="same_visible_interior_face_and_current_rgbd"
         )
