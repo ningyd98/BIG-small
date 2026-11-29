@@ -1,0 +1,71 @@
+{
+  "receipts": {
+    "clock.json": "776607db26abf170bf81f83127cb293c42cb4d03bc8ebd58902ba53f08f4246f",
+    "raw-records.json": "62053ed8f2f2d9600b8c901e2a9077af26ddf1d7449fc86586f1eb55c61b78df",
+    "raw-consistency.json": "3a405f695d67f6f83250ef151206f60990f0e1491dd2da1b4acbd76ba8dfb2a2"
+  },
+  "terminal": "observer callback cannot mutate or step the backend",
+  "verified_call_chain": [
+    {
+      "source": "src/cloud_edge_robot_arm/vision/execution.py",
+      "line": 1682,
+      "function": "monitor_physics_state",
+      "code": "self.supervision.poll(atomic_action_active=True)"
+    },
+    {
+      "source": "src/cloud_edge_robot_arm/research/supervision.py",
+      "line": 60,
+      "function": "poll",
+      "code": "self._pending = self._capture()"
+    },
+    {
+      "source": "src/cloud_edge_robot_arm/vision/execution.py",
+      "line": 1742,
+      "function": "capture_supervision_frame",
+      "code": "observation = recorder.capture() if recorder is not None else self.capture.capture()"
+    },
+    {
+      "source": "src/cloud_edge_robot_arm/vision/raw_recorder_v3.py",
+      "line": 642,
+      "function": "capture",
+      "code": "frame = self.capture_session.capture_with_instances()"
+    },
+    {
+      "source": "src/cloud_edge_robot_arm/vision/capture.py",
+      "line": 99,
+      "function": "capture_with_instances",
+      "code": "frame, ids, labels, pass_hashes = self._backend.capture_sensor_frame_with_instances()"
+    },
+    {
+      "source": "src/cloud_edge_robot_arm/simulation/mujoco/backend.py",
+      "line": 251,
+      "function": "observed",
+      "code": "self._require_not_in_observer_callback()"
+    },
+    {
+      "source": "src/cloud_edge_robot_arm/simulation/mujoco/backend.py",
+      "line": 1584,
+      "function": "_require_not_in_observer_callback",
+      "code": "raise RuntimeError(\"observer callback cannot mutate or step the backend\")"
+    }
+  ],
+  "advance": [
+    158,
+    159
+  ],
+  "camera_steps": [
+    0,
+    120,
+    120,
+    131,
+    158
+  ],
+  "raw_status": "INCOMPLETE",
+  "raw_reasons": [
+    "partial_original_interval"
+  ],
+  "completed_reobservations": 0,
+  "actions": 0,
+  "formal": 0,
+  "remote": 0
+}
