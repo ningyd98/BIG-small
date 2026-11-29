@@ -346,6 +346,21 @@ class _FrozenJSON:
         return hashlib.sha256(self._json.encode()).hexdigest()
 
 
+@dataclass(frozen=True, slots=True)
+class _BootstrapFields:
+    definition_json: str
+    revision: int
+    terminal_reason: str | None
+
+
+@lru_cache(maxsize=4)
+def _bootstrap_fields(record_json: str) -> _BootstrapFields:
+    record = _load(record_json)
+    return _BootstrapFields(
+        canonical(record["definition"]), record["revision"], record["terminal_reason"]
+    )
+
+
 class VisualBootstrapRecord(_FrozenJSON):
     @classmethod
     def _make(cls, body: dict[str, Any]) -> VisualBootstrapRecord:
@@ -434,11 +449,11 @@ class VisualBootstrapRecord(_FrozenJSON):
 
     @property
     def definition(self) -> VisualBootstrapDefinition:
-        return VisualBootstrapDefinition.from_payload(self.to_payload()["definition"])
+        return VisualBootstrapDefinition.from_payload(_load(_bootstrap_fields(self._json).definition_json))
 
     @property
     def revision(self) -> int:
-        return cast(int, self.to_payload()["revision"])
+        return _bootstrap_fields(self._json).revision
 
     @property
     def verification_state(self) -> VerificationBudgetState:
@@ -455,7 +470,7 @@ class VisualBootstrapRecord(_FrozenJSON):
 
     @property
     def terminal_reason(self) -> str | None:
-        return cast(str | None, self.to_payload()["terminal_reason"])
+        return _bootstrap_fields(self._json).terminal_reason
 
     @property
     def observation(self) -> RGBDObservation | None:
