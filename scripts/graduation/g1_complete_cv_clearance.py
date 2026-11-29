@@ -25,6 +25,8 @@ from scripts.graduation.g1_complete_cv_support_domain import (
     state_rows,
 )
 
+from cloud_edge_robot_arm.simulation.config import DepthSource
+from cloud_edge_robot_arm.simulation.mujoco.camera import read_color_depth
 from cloud_edge_robot_arm.simulation.mujoco.skill_robot import _DOWNWARD
 from cloud_edge_robot_arm.vision.observations import RGBDObservation
 
@@ -82,7 +84,7 @@ class RobotDepthReference:
     workpiece pose, and never request or return segmentation labels.
     """
 
-    def __init__(self, asset, width, height):
+    def __init__(self, asset, width, height, *, depth_source=DepthSource.DEDICATED):
         import mujoco
 
         self.mj = mujoco
@@ -90,13 +92,18 @@ class RobotDepthReference:
         self.data = mujoco.MjData(self.model)
         self.data.qpos[self.model.joint("object_free").qposadr[0]] = 4.0
         self.renderer = mujoco.Renderer(self.model, width=width, height=height)
-        self.renderer.enable_depth_rendering()
+        self.depth_source = DepthSource(depth_source)
+        if self.depth_source == DepthSource.DEDICATED:
+            self.renderer.enable_depth_rendering()
 
     def project(self, joints, fingers):
         self.data.qpos[:7] = joints
         self.data.qpos[7:9] = fingers
         self.mj.mj_forward(self.model, self.data)
         self.renderer.update_scene(self.data, camera="rgbd")
+        if self.depth_source == DepthSource.COLOR_BUFFER:
+            self.renderer.render()
+            return read_color_depth(self.mj, self.model, self.renderer)
         return self.renderer.render()
 
     def close(self):

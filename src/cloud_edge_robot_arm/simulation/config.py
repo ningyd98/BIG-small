@@ -14,6 +14,11 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+class DepthSource(StrEnum):
+    DEDICATED = "dedicated"
+    COLOR_BUFFER = "color_buffer"
+
+
 class RandomizationLevel(StrEnum):
     NONE = "NONE"
     MILD = "MILD"
@@ -38,6 +43,9 @@ class SimulatorConfig(BaseModel):
     randomization_level: RandomizationLevel = RandomizationLevel.NONE
     render_rgb: bool = False
     render_depth: bool = False
+    depth_source: DepthSource = Field(
+        default=DepthSource.DEDICATED, exclude_if=lambda value: value == DepthSource.DEDICATED
+    )
     camera_width: int = Field(default=320, ge=1, le=1280)
     camera_height: int = Field(default=240, ge=1, le=720)
     record_video: bool = False

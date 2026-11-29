@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 import numpy as np
 from scripts.graduation.g1_complete_cv_geometry import Model
 
+from cloud_edge_robot_arm.simulation.config import DepthSource
 from cloud_edge_robot_arm.vision.observations import observation_from_sensor_frame
 
 BAND = 0.004
@@ -101,7 +102,8 @@ def fixture(asset, *, panel=False, obstacle=False):
     return ET.tostring(root, encoding="unicode")
 
 
-def collect(asset, out, lock_root):
+def collect(asset, out, lock_root, *, depth_source=DepthSource.DEDICATED):
+    depth_source = DepthSource(depth_source)
     import mujoco
     from OpenGL import GL
     from scripts.graduation.g1_visibility_trials import device
@@ -134,7 +136,7 @@ def collect(asset, out, lock_root):
                 for n in ("finger_left_joint", "finger_right_joint"):
                     data.qpos[model.joint(n).qposadr[0]] = 0.039
             mujoco.mj_forward(model, data)
-            cam = MuJoCoRGBDCamera(mujoco, model, width=320, height=240)
+            cam = MuJoCoRGBDCamera(mujoco, model, width=320, height=240, depth_source=depth_source)
             try:
                 driver = dict(
                     vendor=GL.glGetString(GL.GL_VENDOR).decode(),
@@ -206,6 +208,8 @@ def collect(asset, out, lock_root):
         physics_steps=0,
         motion_commands=0,
     )
+    if depth_source == DepthSource.COLOR_BUFFER:
+        manifest.update(schema="g1.controlled-workspace.color-calibration.v1", depth_source=depth_source.value)
     write(out / "manifest.json", manifest)
     return digest(out / "manifest.json")
 
@@ -219,8 +223,9 @@ def main():
         type=Path,
         default=Path("experiments/results/g1-visibility-pose-repair-20261124"),
     )
+    parser.add_argument("--depth-source", choices=list(DepthSource), default=DepthSource.DEDICATED)
     args = parser.parse_args()
-    print(collect(args.asset, args.output, args.lock_root), flush=True)
+    print(collect(args.asset, args.output, args.lock_root, depth_source=args.depth_source), flush=True)
 
 
 if __name__ == "__main__":

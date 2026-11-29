@@ -13,6 +13,7 @@ from uuid import uuid4
 import numpy as np
 
 from cloud_edge_robot_arm.research.native_action_timing import timed, timed_call
+from cloud_edge_robot_arm.simulation.config import DepthSource
 from cloud_edge_robot_arm.simulation.models import SensorFrame
 
 
@@ -32,8 +33,33 @@ def _instance_tuple(values: Any) -> tuple[int, ...]:
     return tuple(int(value) for value in values.ravel())
 
 
+def read_color_depth(mujoco: Any, model: Any, renderer: Any) -> np.ndarray:
+    """Read the current RGB draw's reverse-Z attachment on the native OpenGL backend."""
+    if renderer._mjr_context.readDepthMap != mujoco.mjtDepthMap.mjDEPTH_ZEROFAR:
+        raise RuntimeError("color-buffer depth requires the registered reverse-Z mapping")
+    rect = renderer._rect
+    raw = np.empty((rect.height, rect.width), dtype=np.float32)
+    mujoco.mjr_readPixels(None, raw, rect, renderer._mjr_context)
+    near = np.float32(model.vis.map.znear * model.stat.extent)
+    far = np.float32(model.vis.map.zfar * model.stat.extent)
+    offset = np.float32(0.5) * ((far + near) / (far - near)) - np.float32(0.5)
+    scale = np.float32(0.5) * ((np.float32(2) * far * near) / (far - near))
+    return (float(scale) / (raw[::-1].astype(np.float64) + float(offset))).astype(np.float32)
+
+
 class MuJoCoRGBDCamera:
-    def __init__(self, mujoco: Any, model: Any, *, width: int, height: int) -> None:
+    _depth_source = DepthSource.DEDICATED
+
+    def __init__(
+        self,
+        mujoco: Any,
+        model: Any,
+        *,
+        width: int,
+        height: int,
+        depth_source: DepthSource = DepthSource.DEDICATED,
+    ) -> None:
+        self._depth_source = DepthSource(depth_source)
         self._mujoco = mujoco
         self._model = model
         self._width = width
@@ -138,9 +164,12 @@ class MuJoCoRGBDCamera:
         if pass_hashes[-1] != initial_hash:
             raise RuntimeError("physics state changed during RGB render")
         check_calibration()
-        self._renderer.enable_depth_rendering()
         with timed("render_depth_return"):
-            depth_buffer = self._renderer.render()
+            if self._depth_source == DepthSource.COLOR_BUFFER:
+                depth_buffer = read_color_depth(self._mujoco, self._model, self._renderer)
+            else:
+                self._renderer.enable_depth_rendering()
+                depth_buffer = self._renderer.render()
         with timed("camera_copy"):
             depth = depth_buffer.copy()
             del depth_buffer
@@ -189,7 +218,10 @@ class MuJoCoRGBDCamera:
         focal = (self._height / 2) / math.tan(math.radians(camera_fovy) / 2)
         intrinsics = (focal, focal, (self._width - 1) / 2, (self._height - 1) / 2)
         calibration_values = np.asarray((*intrinsics, *transform.ravel()), dtype="<f8")
-        calibration = hashlib.sha256(calibration_values.tobytes()).hexdigest()[:16]
+        calibration_bytes = calibration_values.tobytes()
+        if self._depth_source == DepthSource.COLOR_BUFFER:
+            calibration_bytes += b"\x00mujoco-color-buffer-v1"
+        calibration = hashlib.sha256(calibration_bytes).hexdigest()[:16]
         if self._physics_state_hash(data) != initial_hash:
             raise RuntimeError("physics state changed while finalizing camera calibration")
         check_calibration()

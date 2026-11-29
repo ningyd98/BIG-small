@@ -1304,6 +1304,7 @@ class MuJoCoPhysicsBackend:
                 self._mujoco,
                 self._model,
                 width=self._config.camera_width,
+                depth_source=self._config.depth_source,
                 height=self._config.camera_height,
             )
         return self._camera.capture_with_instances(
@@ -1802,6 +1803,7 @@ class MuJoCoPhysicsBackend:
                     self._mujoco,
                     self._model,
                     width=self._config.camera_width,
+                    depth_source=self._config.depth_source,
                     height=self._config.camera_height,
                 )
             self._sensor_frame = self._camera.capture(
@@ -1841,6 +1843,7 @@ class MuJoCoPhysicsBackend:
                 self._mujoco,
                 self._model,
                 width=self._config.camera_width,
+                depth_source=self._config.depth_source,
                 height=self._config.camera_height,
             )
         return self._camera._capture(

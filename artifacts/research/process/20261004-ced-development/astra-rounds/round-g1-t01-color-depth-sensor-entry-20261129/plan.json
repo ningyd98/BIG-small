@@ -1,0 +1,28 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "0f7436a2f68db622a04a85e0cc9f5c9d6a0d5aab",
+  "failure": "候选颜色缓冲已通过181姿态及方柱几何正控，但尚未通过正常传感器入口、加噪、掩码与标定图采集。",
+  "hypothesis": "原RGB绘制完成后在同一上下文读深度，可复现诊断米制值并沿用原噪声、掩码和打包流程。",
+  "scope": "显式MuJoCo深度来源、原相机入口、G1标定和机器人参考；默认专用深度、冻结实现及正式协议保留。候选标定身份与原身份隔离。",
+  "method": "一个无全局钩子的颜色缓冲读函数，冻结姿态1784无柱和窄柱分别从正常capture取得已知种子噪声帧，与封存原始候选独立比较RGB、有效掩码、float32噪声与时钟。再执行原标定采集器的3幅背景图和2个软件场景对照，以原判据建候选清单。",
+  "precondition": "检查父轮封存及输入，校验候选代码导入来源，独占原GPU。禁止将旧标定、旧参考用于候选在线放行。",
+  "acceptance": "保留默认入口回归结果。候选入口与预期逐像素闭合、不同标定身份、原标定程序按原带通过才可用于后续训练。若标定失败则封存首次失败。",
+  "out": "experiments/results/g1-t01-color-depth-sensor-entry-20261129",
+  "previous": "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-controls-20261129",
+  "budget": {
+    "sensor_control_frames": 3,
+    "calibration_frames_max": 17,
+    "physics_steps": 0,
+    "formal": 0
+  },
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-controls-20261129/controls.py": "b4ad13be201aaf9bba6c0f9367532b3c0daf53191d76a7d9d5b9b1fdf4bf8e74",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-controls-20261129/plan.json": "c32b9705af2d4df507c8552c1f07ea946b7a0072aff47ac50a8be31d5e75106d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-controls-20261129/result.public.json": "9d3df2b52bd53cb1aace1082a29b148737a2a561728b4188e48d1c057e9f2e5b",
+    "src/cloud_edge_robot_arm/simulation/mujoco/camera.py": "a55c80e80ee469c6956274675fe48d684b43563c7f9bd4c85d5b45077ae5c107",
+    "src/cloud_edge_robot_arm/simulation/config.py": "ece5dba5a710f63ba46bc99260ae768cec07c2773e7e0687bd2f55a4758f1d7b",
+    "src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "4ba60807ba14d181a0a458c8034cec52906ad19988ebb627a0a20d248f4e47fe",
+    "scripts/graduation/g1_complete_cv_clearance.py": "8bb78fa682f6be3822a88710a1fe4c36d7eba35d1785070f56eba5ac36ee3be0",
+    "scripts/graduation/g1_complete_cv_calibrate.py": "9754e671883854802b9923a45eac199808c30bcc3812f19dac8bfa7d0c05c638"
+  }
+}
