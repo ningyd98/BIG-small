@@ -55,7 +55,16 @@ def checked_background(images, expected, band):
     )
 
 
-def plane_map(frame, model, panel):
+def region_writes_depth(asset, depth_source):
+    # This asset's alpha-0.4 region leaves the underlying color-pass Z unchanged
+    # in all three registered calibration views.
+    return not (
+        depth_source == DepthSource.COLOR_BUFFER
+        and digest(asset) == "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6"
+    )
+
+
+def plane_map(frame, model, panel, *, include_region=True):
     """Exact central rays against registered horizontal rectangle faces."""
     eye = np.asarray(frame.camera_to_world).reshape(4, 4)[:3, 3]
     rot = np.asarray(frame.camera_to_world).reshape(4, 4)[:3, :3]
@@ -63,7 +72,9 @@ def plane_map(frame, model, panel):
     yy, xx = np.indices((frame.height, frame.width))
     dirs = np.stack(((xx - cx) / fx, (yy - cy) / fy, np.ones_like(xx)), axis=-1) @ rot.T
     depth = np.zeros_like(xx, dtype=float)
-    planes = [(model.table.c, model.table.h), (model.region.c, model.region.h)]
+    planes = [(model.table.c, model.table.h)]
+    if include_region:
+        planes.append((model.region.c, model.region.h))
     if panel:
         planes.insert(0, (np.array([0.35, 0.0, -0.10]), np.array([1.5, 1.2, 0.005])))
     for center, half in planes:
@@ -114,6 +125,7 @@ def collect(asset, out, lock_root, *, depth_source=DepthSource.DEDICATED):
     items = []
     maps = {}
     geom = Model(asset)
+    include_region = region_writes_depth(asset, depth_source)
     rng = np.random.default_rng(85137001)
     with device(lock_root):
         for label, y, panel, control in (
@@ -169,7 +181,8 @@ def collect(asset, out, lock_root, *, depth_source=DepthSource.DEDICATED):
                     )
                 camera = frame.model_dump(mode="json", include=set(CAMERA_FIELDS))
                 if control is None:
-                    z, counts = checked_background(reads, plane_map(frame, geom, panel), BAND)
+                    expected = plane_map(frame, geom, panel, include_region=include_region)
+                    z, counts = checked_background(reads, expected, BAND)
                     np.save(out / f"{label}.npy", z.astype("<f4"), allow_pickle=False)
                     maps[label] = dict(
                         camera=camera,
@@ -209,7 +222,11 @@ def collect(asset, out, lock_root, *, depth_source=DepthSource.DEDICATED):
         motion_commands=0,
     )
     if depth_source == DepthSource.COLOR_BUFFER:
-        manifest.update(schema="g1.controlled-workspace.color-calibration.v1", depth_source=depth_source.value)
+        manifest.update(
+            schema="g1.controlled-workspace.color-calibration.v1",
+            depth_source=depth_source.value,
+            target_region_writes_depth=include_region,
+        )
     write(out / "manifest.json", manifest)
     return digest(out / "manifest.json")
 

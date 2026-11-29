@@ -1,0 +1,30 @@
+{
+  "planner": "gpt-6.2-astra",
+  "baseline": "2e1e6b36a4f19a2fc13c3f03e9cc9ea6cd18a9c3",
+  "problem": "184 MOVE_ABOVE 反馈 (146,72) 未归属。五个背景的中位数比目标区顶面预测远4.941 mm，被4 mm标定带排除。",
+  "hypothesis": "该登记材质半透明，RGB绘制未写入其表面深度，但专用的几何标定公式同时计算了该顶面。",
+  "scope": "仅候选背景图对原登记目标区域的光学面解释。保留碰撞及运动体积、所有距离带、原生控制门、旧标定和现有失败。",
+  "method": "三种原标定配置各对同一模型仅改变目标区域透明度（原0.4、隐藏0、不透明1），核对全幅原/隐藏深度及不透明覆盖。仅当原/隐藏深度逐位一致、主视角不透明时目标像素符合1.396 m才派生候选图。利用同一批已封存15张背景图，原几何交点、噪声与4 mm带重建；在同一已登记正常及异物帧和184首拒上按原局部门读回。另在原首拒视线摆放不透明已知障碍，检查修订图下仍能拒绝。",
+  "precondition": "输入SHA、帧校验、候选标定、源XML材料及桌面与区域解析几何一致；独占宿主原GPU，零积分。",
+  "acceptance": "保存三组完整对照深度、原及新图差异，报告正常/异物和新障碍的裁决。184仅为离线判定，失败保留。",
+  "budget": {
+    "empty_color_draws": 9,
+    "obstacle_sensor_frames": 1,
+    "gate_reference_draws_max": 8,
+    "physics_steps": 0,
+    "formal": 0
+  },
+  "calibration": "experiments/results/g1-t01-color-depth-sensor-entry-20261129/calibration",
+  "case": "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-live-02/cvfix-t01",
+  "out": "experiments/results/g1-t01-transparent-region-calibration-20261129",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-t01-color-depth-live-20261129/result.public.json": "aa083e817818809856cdf9ab8e72ab8d3777348d489190e719ebe93409dfd08f",
+    "experiments/results/g1-t01-color-depth-sensor-entry-20261129/calibration/manifest.json": "b7b1c9da4d888f03d6e9312e40c497473d70ea4d91fa99e2e99d54db987b6e8d",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-live-02/cvfix-t01/allocation.json": "5ded2ba18248fb158cd3e97ad2182e99cacf9b51f8c8a9ad0c58c357aeb6a6bb",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-live-02/cvfix-t01/instance/receipt.json": "b706fc994794d19733894e547ae8b9855ff198879b895d2ee0813a02244299af",
+    "experiments/results/g1-complete-cv-repair-20261125/batches/train-t01-color-depth-live-02/cvfix-t01/instance/local-clearance-seal.json": "246d7d6cf5cc13b9c5eff88183d5a81598fae5543d745732821daaf4ac7f81b8",
+    "scripts/graduation/g1_complete_cv_calibrate.py": "6ba2e626643272c7326f7a34ed804f664886b717674750250f8cf01e58c5f0a0",
+    "scripts/graduation/g1_complete_cv_clearance.py": "3b96b2de15246ef1d1c5fb2d1595a80a496ebf9a1c359edb701598c40107d4ee",
+    "assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6"
+  }
+}
