@@ -129,6 +129,11 @@ class RecordedExecutor:
         self.episode, self.executor = episode, executor
 
     def execute_attempt(self, *, contract, step, attempt):
+        return self.record_attempt(contract=contract, step=step, attempt=attempt,
+                                   invoke=self.executor.execute_attempt)
+
+    def record_attempt(self, *, contract, step, attempt, invoke):
+        """Observe one actual dispatch through the admitted action clock and record its return."""
         e = self.episode
         clock = e.action_clock
         frame = e.stage_source()
@@ -152,7 +157,7 @@ class RecordedExecutor:
         e.action["executor_entered"] = True
         before = len(e.backend.command_records)
         try:
-            receipt = self.executor.execute_attempt(contract=contract, step=step, attempt=attempt)
+            receipt = invoke(contract=contract, step=step, attempt=attempt)
         finally:
             writes = command_evidence(
                 e.backend.command_records[before:],

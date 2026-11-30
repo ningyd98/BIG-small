@@ -69,6 +69,67 @@ def _event(row,phase,step,stamp):
     return dict(frame_id=row["frame_id"],checksum_sha256=row["checksum_sha256"],physics_step=step,sim_time_s=stamp)
 
 
+@contextmanager
+def attach_optical_episode(app, prepared, episode):
+    """Borrow an existing original optical owner; lifetime is exactly this worker context."""
+    from scripts.graduation.g1_training_verified_owner import _RegisteredOwner
+    live = _owner(prepared.handoff, app, episode)
+    prepared.verify_job(live.repository.get_job(live.job_id))
+    require(type(episode.owner) is _RegisteredOwner and episode.owner._prepared is prepared
+            and episode.owner._borrowed._app is app and episode.original is live.original
+            and episode.executor.executor is live.executor and prepared.measurement_sha256
+            and getattr(live.recorder, "_optical_episode", None) is None, "foreign or nested optical episode")
+    live.recorder._optical_episode = episode
+    try:
+        yield
+    finally:
+        live.recorder._optical_episode = None
+
+
+def invoke_optical_measurement(recorder, contract, step, attempt, binding):
+    """Called after the native recorder consumes its single PRE token, before the sole executor."""
+    import time
+    episode = getattr(recorder, "_optical_episode", None)
+    require(type(episode) is g1_complete_worker.ClearanceEpisode, "original optical owner not attached")
+    app, prepared = recorder.executor._robot._training_approach_context
+    live = _owner(prepared.handoff, app, episode)
+    execution = live.registered_execution
+    require(live.recorder is recorder and recorder._action_stack and attempt == 1
+            and live.registered_dispatch is None and live.next_index == execution["index"] == 1
+            and episode.original is live.original and episode.executor.executor is recorder.executor
+            and contract.metadata.get("measurement_sha256") == prepared.measurement_sha256
+            and execution["binding_sha256"] == binding.digest()
+            and execution["pre_capture"] == recorder.current_capture()
+            and execution["dispatch_step"] == live.backend.total_physics_steps,
+            "measurement optical dispatch provenance differs")
+    sample = recorder.current_training_exposure()
+    require(episode.stage_source() is sample[0] and episode.action_clock is None
+            and getattr(recorder, "_optical_dispatch_pre", None) is None, "optical PRE handoff differs")
+    action = episode.report["actions"][1]
+    require(action["skill"] == step.skill.value == "APPROACH" and not action.get("dispatched"),
+            "optical action already dispatched")
+    episode.action = action
+    action.update(status="ENTERED", entered_step=execution["dispatch_step"], dispatched=False)
+    recorder._optical_dispatch_pre = (execution, sample)
+    try:
+        with episode.optical_action_session(1, current=sample[0], contract=contract, step=step,
+                                            binding=binding, started=time.monotonic() - (time.perf_counter_ns() - sample[2]) / 1e9):
+            return episode.executor.record_attempt(contract=contract, step=step, attempt=attempt,
+                                                    invoke=recorder.executor.execute_attempt)
+    finally:
+        recorder._optical_dispatch_pre = None
+
+
+def _dispatch_pre(live):
+    retained = getattr(live.recorder, "_optical_dispatch_pre", None)
+    if retained is None:
+        return live.recorder.current_training_exposure()
+    require(retained[0] is live.registered_execution and live.recorder._action_stack
+            and live.backend.total_physics_steps == retained[0]["dispatch_step"],
+            "optical PRE escaped its original dispatch")
+    return retained[1]
+
+
 def retained_worker_pre(episode, retained):
     """Use the already-retained handoff only if the native recorder still owns its pixels."""
     app, prepared = episode.robot._training_approach_context
@@ -79,9 +140,28 @@ def retained_worker_pre(episode, retained):
             and (lease.job_id, lease.lease_id, lease.worker_id, lease.attempt) ==
             (live.job_id, live.repository.get_job(live.job_id).lease_id, live.worker.worker_id, 1),
             "PRE borrowed owner or lease differs")
-    frame, _, _ = live.recorder.current_training_exposure()
+    frame, _, _ = _dispatch_pre(live)
     require(frame is retained, "retained optical PRE is not the native recorder exposure")
     return frame
+
+
+def capture_worker_reference(episode):
+    app, prepared = episode.robot._training_approach_context
+    live = _owner(prepared.handoff, app, episode)
+    pre, _, _ = _dispatch_pre(live)
+    clock = episode.action_clock
+    require(getattr(live.recorder, "_optical_episode", None) is episode
+            and live.recorder._optical_dispatch_pre is not None
+            and clock is not None and not clock.dispatched and episode.phase == "SERVO_REFERENCE"
+            and episode.pending_dispatch is not None and episode.pending_dispatch[0] is pre
+            and live.registered_execution["binding_sha256"] == episode.pending_binding,
+            "servo reference requires admitted PRE in the same recorder span")
+    episode.active()
+    ref = live.recorder.capture()
+    require(ref is live.recorder.current_training_exposure()[0] and ref.frame_id != pre.frame_id
+            and ref.episode_id == pre.episode_id and ref.sim_time_s == pre.sim_time_s,
+            "servo reference must be fresh at the same original PRE step")
+    return ref
 
 
 def capture_worker_feedback(episode):
@@ -124,7 +204,7 @@ def _same_exposure(frame, robot, row):
 
 def _require_recorder_sample(live, episode, row, original_frame=None):
     import time
-    frame, robot, started = live.recorder.current_training_exposure()
+    frame, robot, started = (_dispatch_pre(live) if original_frame is not None else live.recorder.current_training_exposure())
     require(original_frame is None or original_frame is frame, "PRE must borrow original pixel object")
     require(frame.episode_id == episode.backend._episode_id and frame.scene_id == episode.backend._scenario.scenario_id,
             "optical recorder scene or episode differs")
@@ -218,7 +298,7 @@ def _borrow(episode, app, live, refresh):
     require(type(session) is VisualServoSession and not session.started and
             session.vertical_clearance is None,"fresh installed native optical session required")
     original=session.sample
-    codes=[c for c in dynamic_vision.Episode.execute.__code__.co_consts
+    codes=[c for c in dynamic_vision.Episode.optical_action_session.__wrapped__.__code__.co_consts
            if isinstance(c,CodeType) and c.co_name=="sample"]
     require(len(codes)==1 and getattr(original,"__code__",None) is codes[0],
             "original RGB-D feedback closure required")
@@ -309,8 +389,8 @@ def dispatch_worker_approach(robot, app, prepared, *, object_id, resolved_target
                 and live.recorder is not None and live.recorder._action_stack,
                 "original active collection executor span required")
         if getattr(prepared, "measurement_sha256", None):
-            frame, _, _ = live.recorder.current_training_exposure()
-            require(execution["pre_capture"] == live.recorder.current_capture()
+            frame, _, _ = _dispatch_pre(live)
+            require(getattr(live.recorder, "_optical_dispatch_pre", None) is not None
                     and frame.episode_id == backend._episode_id
                     and live.original.contract.metadata.get("measurement_sha256") == prepared.measurement_sha256,
                     "measurement PRE capture or contract differs")
@@ -330,10 +410,12 @@ def dispatch_worker_approach(robot, app, prepared, *, object_id, resolved_target
                 (job.job_id,job.lease_id,live.worker.worker_id,1), "optical lease fence differs")
         require(episode.executor.executor is live.executor, "optical executor differs")
         frame = episode.stage_source()
-        native_frame = live.recorder.last_captured_frame.observation
+        native_frame = (_dispatch_pre(live)[0] if getattr(prepared, "measurement_sha256", None)
+                        else live.recorder.last_captured_frame.observation)
         require(episode.pending_dispatch is not None and episode.pending_dispatch[0] is frame
                 and execution["binding_sha256"] == episode.pending_binding
-                and execution["pre_capture"] == live.recorder.current_capture()
+                and (getattr(live.recorder, "_optical_dispatch_pre", None) is not None
+                     or execution["pre_capture"] == live.recorder.current_capture())
                 and (frame.frame_id,frame.checksum_sha256,frame.episode_id) ==
                     (native_frame.frame_id,native_frame.checksum_sha256,backend._episode_id),
                 "native and optical dispatch sources differ")

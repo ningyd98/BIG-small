@@ -1,0 +1,219 @@
+FFF...................................................................   [100%]
+=================================== FAILURES ===================================
+_______ test_native_recorder_shared_session_and_one_original_clock[None] _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7e0c49b35190>
+failure = None
+
+    @pytest.mark.parametrize('failure',[None,'PRE','controller'])
+    def test_native_recorder_shared_session_and_one_original_clock(monkeypatch,failure):
+        events=[]
+        e=object.__new__(route.g1_complete_worker.ClearanceEpisode)
+        backend=N(total_physics_steps=16,command_records=[])
+        robot=MuJoCoSkillRobot(backend);prepared=N(measurement_sha256="child");robot._training_approach_context=(object(),prepared)
+        frame=N(frame_id="pre",checksum_sha256="sha",captured_at=datetime.now(UTC),episode_id="ep")
+        binding=N(digest=lambda:"binding")
+        contract=N(task_id="job",plan_version=1,command_seq=1,metadata={"measurement_sha256":"child"})
+        step=TaskStep(step_id="two",skill="APPROACH",timeout_ms=8000,expected_duration_ms=8000,retry_limit=0,parameters={"target_pose":dict(x=.4,y=0,z=.045)})
+        sole=N(_robot=robot)
+        recorder=N(executor=sole,_action_stack=['span'],_optical_episode=e,current_capture=lambda:"capture",
+                   current_training_exposure=lambda:(frame,{},time.perf_counter_ns()))
+        e.original=object();e.action_clock=None;e.color=e.evidence=None;e.audit=[];e.report={"actions":[{},{"skill":"APPROACH"}]}
+        e.backend,e.robot=backend,robot;e.executor=clock.RecordedExecutor(e,sole)
+        e.stage_source=lambda:frame;e.active=lambda:None
+        def admission(f,phase,c,s,b,*rest):
+            events.append(phase);assert f is frame
+            if failure=="PRE":raise RuntimeError("original PRE refusal")
+            e.pending_dispatch=(f,datetime.now(UTC)+timedelta(seconds=1));e.pending_binding=b.digest()
+            e.action_clock=clock.ActionClock(clock.action_identity(c,s),f.episode_id,b.digest(),f.frame_id,f.checksum_sha256,16)
+        e.admission=admission
+        e.capture=lambda label:events.append(label) or N()
+        monkeypatch.setattr(vision,"OpenCVServoFeedback",lambda *a,**k:N(records=[]))
+        def execute(**kwargs):
+            events.append("executor")
+            assert e.action_clock.dispatched and robot._visual_servo_session is not None
+            if failure=="controller":raise RuntimeError("original controller refusal")
+            return StepExecutionResult("job","two","APPROACH",1,False,None,None,0,datetime.now(UTC))
+        sole.execute_attempt=execute
+        ex=dict(index=1,binding_sha256="binding",pre_capture="capture",dispatch_step=16)
+        live=N(registered_execution=ex,registered_dispatch=None,backend=backend,recorder=recorder,next_index=1,original=e.original)
+        monkeypatch.setattr(route,"_owner",lambda *args:live)
+        def run():return NativeFullHorizonRecorder._invoke_executor(recorder,contract=contract,step=step,attempt=1,grounding=binding)
+        if failure:
+            with pytest.raises(RuntimeError,match="original"):run()
+        else:
+>           assert not run().success and e.action_clock.returned==16 and e.action["return_evidence"]["elapsed_steps"]==0
+                       ^^^^^
+
+artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py:45: in run
+    def run():return NativeFullHorizonRecorder._invoke_executor(recorder,contract=contract,step=step,attempt=1,grounding=binding)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/cloud_edge_robot_arm/research/native_full_horizon_recorder.py:222: in _invoke_executor
+    return invoke_optical_measurement(self, contract, step, attempt, grounding)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+recorder = namespace(executor=namespace(_robot=<cloud_edge_robot_arm.simulation.mujoco.skill_robot.MuJoCoSkillRobot object at 0x7...ing_exposure=<function test_native_recorder_shared_session_and_one_original_clock.<locals>.<lambda> at 0x7e0c49b3fe20>)
+contract = namespace(task_id='job', plan_version=1, command_seq=1, metadata={'measurement_sha256': 'child'})
+step = TaskStep(step_id='two', skill=<SkillName.APPROACH: 'APPROACH'>, parameters={'target_pose': {'x': 0.4, 'y': 0, 'z': 0.045}}, expected_duration_ms=8000, timeout_ms=8000, retry_limit=0, preconditions=[], success_conditions=[], metadata=None)
+attempt = 1
+binding = namespace(digest=<function test_native_recorder_shared_session_and_one_original_clock.<locals>.<lambda> at 0x7e0b916bb600>)
+
+    def invoke_optical_measurement(recorder, contract, step, attempt, binding):
+        """Called after the native recorder consumes its single PRE token, before the sole executor."""
+        import time
+        episode = getattr(recorder, "_optical_episode", None)
+        require(type(episode) is g1_complete_worker.ClearanceEpisode, "original optical owner not attached")
+        app, prepared = recorder.executor._robot._training_approach_context
+>       live = _owner(prepared.handoff, app, episode)
+                      ^^^^^^^^^^^^^^^^
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'handoff'
+
+scripts/graduation/g1_training_live_session.py:94: AttributeError
+_______ test_native_recorder_shared_session_and_one_original_clock[PRE] ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7e0c49b360c0>
+failure = 'PRE'
+
+    @pytest.mark.parametrize('failure',[None,'PRE','controller'])
+    def test_native_recorder_shared_session_and_one_original_clock(monkeypatch,failure):
+        events=[]
+        e=object.__new__(route.g1_complete_worker.ClearanceEpisode)
+        backend=N(total_physics_steps=16,command_records=[])
+        robot=MuJoCoSkillRobot(backend);prepared=N(measurement_sha256="child");robot._training_approach_context=(object(),prepared)
+        frame=N(frame_id="pre",checksum_sha256="sha",captured_at=datetime.now(UTC),episode_id="ep")
+        binding=N(digest=lambda:"binding")
+        contract=N(task_id="job",plan_version=1,command_seq=1,metadata={"measurement_sha256":"child"})
+        step=TaskStep(step_id="two",skill="APPROACH",timeout_ms=8000,expected_duration_ms=8000,retry_limit=0,parameters={"target_pose":dict(x=.4,y=0,z=.045)})
+        sole=N(_robot=robot)
+        recorder=N(executor=sole,_action_stack=['span'],_optical_episode=e,current_capture=lambda:"capture",
+                   current_training_exposure=lambda:(frame,{},time.perf_counter_ns()))
+        e.original=object();e.action_clock=None;e.color=e.evidence=None;e.audit=[];e.report={"actions":[{},{"skill":"APPROACH"}]}
+        e.backend,e.robot=backend,robot;e.executor=clock.RecordedExecutor(e,sole)
+        e.stage_source=lambda:frame;e.active=lambda:None
+        def admission(f,phase,c,s,b,*rest):
+            events.append(phase);assert f is frame
+            if failure=="PRE":raise RuntimeError("original PRE refusal")
+            e.pending_dispatch=(f,datetime.now(UTC)+timedelta(seconds=1));e.pending_binding=b.digest()
+            e.action_clock=clock.ActionClock(clock.action_identity(c,s),f.episode_id,b.digest(),f.frame_id,f.checksum_sha256,16)
+        e.admission=admission
+        e.capture=lambda label:events.append(label) or N()
+        monkeypatch.setattr(vision,"OpenCVServoFeedback",lambda *a,**k:N(records=[]))
+        def execute(**kwargs):
+            events.append("executor")
+            assert e.action_clock.dispatched and robot._visual_servo_session is not None
+            if failure=="controller":raise RuntimeError("original controller refusal")
+            return StepExecutionResult("job","two","APPROACH",1,False,None,None,0,datetime.now(UTC))
+        sole.execute_attempt=execute
+        ex=dict(index=1,binding_sha256="binding",pre_capture="capture",dispatch_step=16)
+        live=N(registered_execution=ex,registered_dispatch=None,backend=backend,recorder=recorder,next_index=1,original=e.original)
+        monkeypatch.setattr(route,"_owner",lambda *args:live)
+        def run():return NativeFullHorizonRecorder._invoke_executor(recorder,contract=contract,step=step,attempt=1,grounding=binding)
+        if failure:
+>           with pytest.raises(RuntimeError,match="original"):run()
+                                                              ^^^^^
+
+artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py:47: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py:45: in run
+    def run():return NativeFullHorizonRecorder._invoke_executor(recorder,contract=contract,step=step,attempt=1,grounding=binding)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/cloud_edge_robot_arm/research/native_full_horizon_recorder.py:222: in _invoke_executor
+    return invoke_optical_measurement(self, contract, step, attempt, grounding)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+recorder = namespace(executor=namespace(_robot=<cloud_edge_robot_arm.simulation.mujoco.skill_robot.MuJoCoSkillRobot object at 0x7...ing_exposure=<function test_native_recorder_shared_session_and_one_original_clock.<locals>.<lambda> at 0x7e0b91228ea0>)
+contract = namespace(task_id='job', plan_version=1, command_seq=1, metadata={'measurement_sha256': 'child'})
+step = TaskStep(step_id='two', skill=<SkillName.APPROACH: 'APPROACH'>, parameters={'target_pose': {'x': 0.4, 'y': 0, 'z': 0.045}}, expected_duration_ms=8000, timeout_ms=8000, retry_limit=0, preconditions=[], success_conditions=[], metadata=None)
+attempt = 1
+binding = namespace(digest=<function test_native_recorder_shared_session_and_one_original_clock.<locals>.<lambda> at 0x7e0b9161a7a0>)
+
+    def invoke_optical_measurement(recorder, contract, step, attempt, binding):
+        """Called after the native recorder consumes its single PRE token, before the sole executor."""
+        import time
+        episode = getattr(recorder, "_optical_episode", None)
+        require(type(episode) is g1_complete_worker.ClearanceEpisode, "original optical owner not attached")
+        app, prepared = recorder.executor._robot._training_approach_context
+>       live = _owner(prepared.handoff, app, episode)
+                      ^^^^^^^^^^^^^^^^
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'handoff'
+
+scripts/graduation/g1_training_live_session.py:94: AttributeError
+____ test_native_recorder_shared_session_and_one_original_clock[controller] ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7e0c49b35550>
+failure = 'controller'
+
+    @pytest.mark.parametrize('failure',[None,'PRE','controller'])
+    def test_native_recorder_shared_session_and_one_original_clock(monkeypatch,failure):
+        events=[]
+        e=object.__new__(route.g1_complete_worker.ClearanceEpisode)
+        backend=N(total_physics_steps=16,command_records=[])
+        robot=MuJoCoSkillRobot(backend);prepared=N(measurement_sha256="child");robot._training_approach_context=(object(),prepared)
+        frame=N(frame_id="pre",checksum_sha256="sha",captured_at=datetime.now(UTC),episode_id="ep")
+        binding=N(digest=lambda:"binding")
+        contract=N(task_id="job",plan_version=1,command_seq=1,metadata={"measurement_sha256":"child"})
+        step=TaskStep(step_id="two",skill="APPROACH",timeout_ms=8000,expected_duration_ms=8000,retry_limit=0,parameters={"target_pose":dict(x=.4,y=0,z=.045)})
+        sole=N(_robot=robot)
+        recorder=N(executor=sole,_action_stack=['span'],_optical_episode=e,current_capture=lambda:"capture",
+                   current_training_exposure=lambda:(frame,{},time.perf_counter_ns()))
+        e.original=object();e.action_clock=None;e.color=e.evidence=None;e.audit=[];e.report={"actions":[{},{"skill":"APPROACH"}]}
+        e.backend,e.robot=backend,robot;e.executor=clock.RecordedExecutor(e,sole)
+        e.stage_source=lambda:frame;e.active=lambda:None
+        def admission(f,phase,c,s,b,*rest):
+            events.append(phase);assert f is frame
+            if failure=="PRE":raise RuntimeError("original PRE refusal")
+            e.pending_dispatch=(f,datetime.now(UTC)+timedelta(seconds=1));e.pending_binding=b.digest()
+            e.action_clock=clock.ActionClock(clock.action_identity(c,s),f.episode_id,b.digest(),f.frame_id,f.checksum_sha256,16)
+        e.admission=admission
+        e.capture=lambda label:events.append(label) or N()
+        monkeypatch.setattr(vision,"OpenCVServoFeedback",lambda *a,**k:N(records=[]))
+        def execute(**kwargs):
+            events.append("executor")
+            assert e.action_clock.dispatched and robot._visual_servo_session is not None
+            if failure=="controller":raise RuntimeError("original controller refusal")
+            return StepExecutionResult("job","two","APPROACH",1,False,None,None,0,datetime.now(UTC))
+        sole.execute_attempt=execute
+        ex=dict(index=1,binding_sha256="binding",pre_capture="capture",dispatch_step=16)
+        live=N(registered_execution=ex,registered_dispatch=None,backend=backend,recorder=recorder,next_index=1,original=e.original)
+        monkeypatch.setattr(route,"_owner",lambda *args:live)
+        def run():return NativeFullHorizonRecorder._invoke_executor(recorder,contract=contract,step=step,attempt=1,grounding=binding)
+        if failure:
+>           with pytest.raises(RuntimeError,match="original"):run()
+                                                              ^^^^^
+
+artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py:47: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py:45: in run
+    def run():return NativeFullHorizonRecorder._invoke_executor(recorder,contract=contract,step=step,attempt=1,grounding=binding)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/cloud_edge_robot_arm/research/native_full_horizon_recorder.py:222: in _invoke_executor
+    return invoke_optical_measurement(self, contract, step, attempt, grounding)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+recorder = namespace(executor=namespace(_robot=<cloud_edge_robot_arm.simulation.mujoco.skill_robot.MuJoCoSkillRobot object at 0x7...ing_exposure=<function test_native_recorder_shared_session_and_one_original_clock.<locals>.<lambda> at 0x7e0b9161a840>)
+contract = namespace(task_id='job', plan_version=1, command_seq=1, metadata={'measurement_sha256': 'child'})
+step = TaskStep(step_id='two', skill=<SkillName.APPROACH: 'APPROACH'>, parameters={'target_pose': {'x': 0.4, 'y': 0, 'z': 0.045}}, expected_duration_ms=8000, timeout_ms=8000, retry_limit=0, preconditions=[], success_conditions=[], metadata=None)
+attempt = 1
+binding = namespace(digest=<function test_native_recorder_shared_session_and_one_original_clock.<locals>.<lambda> at 0x7e0b916bb600>)
+
+    def invoke_optical_measurement(recorder, contract, step, attempt, binding):
+        """Called after the native recorder consumes its single PRE token, before the sole executor."""
+        import time
+        episode = getattr(recorder, "_optical_episode", None)
+        require(type(episode) is g1_complete_worker.ClearanceEpisode, "original optical owner not attached")
+        app, prepared = recorder.executor._robot._training_approach_context
+>       live = _owner(prepared.handoff, app, episode)
+                      ^^^^^^^^^^^^^^^^
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'handoff'
+
+scripts/graduation/g1_training_live_session.py:94: AttributeError
+=========================== short test summary info ============================
+FAILED artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py::test_native_recorder_shared_session_and_one_original_clock[None]
+FAILED artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py::test_native_recorder_shared_session_and_one_original_clock[PRE]
+FAILED artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-action-session-20261130/test_session.py::test_native_recorder_shared_session_and_one_original_clock[controller]
+3 failed, 67 passed in 3.80s

@@ -13,7 +13,7 @@ import time
 import traceback
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -409,10 +409,10 @@ class Episode:
 
     def capture(self, label):
         context = getattr(self.robot, "_training_approach_context", None)
-        if label == "APPROACH/feedback" and context and getattr(context[1], "measurement_sha256", None):
-            from scripts.graduation.g1_training_live_session import capture_worker_feedback
+        if label in {"APPROACH/servo_reference", "APPROACH/feedback"} and context and getattr(context[1], "measurement_sha256", None):
+            from scripts.graduation.g1_training_live_session import capture_worker_feedback, capture_worker_reference
 
-            obs = capture_worker_feedback(self)
+            obs = capture_worker_reference(self) if label.endswith("/servo_reference") else capture_worker_feedback(self)
         else:
             sensor = self.backend.capture_sensor_frame()
             obs = observation_from_sensor_frame(sensor, source="mujoco_camera", png_compress_level=1)
@@ -584,25 +584,13 @@ class Episode:
         if reasons:
             raise ComponentStopped(phase + " " + ",".join(reasons))
 
-    def execute(self, index):
+    @contextmanager
+    def optical_action_session(self, index, *, current, contract, step, binding, started):
+        """Run original PRE, reference and feedback lifecycle around one caller-owned dispatch."""
         action = self.report["actions"][index]
-        self.action = action
         name = action["skill"]
-        started = time.monotonic()
-        action.update(
-            status="ENTERED", entered_step=self.backend.total_physics_steps, dispatched=False
-        )
-        self.phase = "GROUNDING"
-        current = self.capture(name + "/PRE")
-        contract, step, binding, _, _ = registered_collection_step_v2(
-            self.original,
-            index=index,
-            observation=current,
-            state=self.robot.get_state(),
-            tracker=self.registered,
-            lease_source=self.active(),
-            evidence_sink=self.audit.append,
-        )
+        if self.action is not action or name != step.skill.value:
+            raise ValueError("optical action source differs")
         target = step.parameters.get("target_pose")
         if index == 0:
             self.report["candidate"] = {
@@ -672,7 +660,7 @@ class Episode:
         action["dispatch_step"] = self.backend.total_physics_steps
         try:
             with self.robot.visual_servo(session) if session else nullcontext():
-                outcome = self.executor.execute_attempt(contract=contract, step=step, attempt=1)
+                yield clearance
         finally:
             if session is not None:
                 action["feedback_accepted"] = len(provider.records)
@@ -685,6 +673,29 @@ class Episode:
                         "visual_samples": plain(provider.records),
                     }
                 )
+
+    def execute(self, index):
+        action = self.report["actions"][index]
+        self.action = action
+        name = action["skill"]
+        started = time.monotonic()
+        action.update(
+            status="ENTERED", entered_step=self.backend.total_physics_steps, dispatched=False
+        )
+        self.phase = "GROUNDING"
+        current = self.capture(name + "/PRE")
+        contract, step, binding, _, _ = registered_collection_step_v2(
+            self.original,
+            index=index,
+            observation=current,
+            state=self.robot.get_state(),
+            tracker=self.registered,
+            lease_source=self.active(),
+            evidence_sink=self.audit.append,
+        )
+        with self.optical_action_session(index, current=current, contract=contract, step=step,
+                                         binding=binding, started=started) as clearance:
+            outcome = self.executor.execute_attempt(contract=contract, step=step, attempt=1)
         action["controller_return_step"] = self.backend.total_physics_steps
         action["controller_result"] = {
             "success": outcome.success,

@@ -770,6 +770,9 @@ class VisualRawRecorderV3:
     ) -> None:
         """保留现有执行语义；专用采集器可在最后入口核验自己的单次上下文。"""
 
+    def _invoke_executor(self, *, contract, step, attempt, grounding):
+        return self.executor.execute_attempt(contract=contract, step=step, attempt=attempt)
+
     def execute_attempt(
         self,
         *,
@@ -812,8 +815,8 @@ class VisualRawRecorderV3:
                 contract=contract, step=step, attempt=attempt, grounding=grounding
             )
             with timed("controller"):
-                result = self.executor.execute_attempt(
-                    contract=contract, step=step, attempt=attempt
+                result = self._invoke_executor(
+                    contract=contract, step=step, attempt=attempt, grounding=grounding
                 )
             mark_timing("executor_return", physics_step=self.backend.total_physics_steps)
             return result

@@ -214,6 +214,18 @@ def _v2_receipt(value, action, *, task_id, step):
 
 
 class NativeFullHorizonRecorder(VisualRawRecorderV3):
+    def _invoke_executor(self, *, contract, step, attempt, grounding):
+        context = getattr(self.executor._robot, "_training_approach_context", None)
+        if step.skill.value == "APPROACH" and context and getattr(context[1], "measurement_sha256", None):
+            from scripts.graduation.g1_training_live_session import invoke_optical_measurement
+
+            try:
+                return invoke_optical_measurement(self, contract, step, attempt, grounding)
+            except BaseException as exc:
+                self.backend._training_slot_meter.stop(str(exc))
+                raise
+        return super()._invoke_executor(contract=contract, step=step, attempt=attempt, grounding=grounding)
+
     def _before_executor_attempt(
         self, *, contract: Any, step: Any, attempt: int, grounding: Any
     ) -> None:
