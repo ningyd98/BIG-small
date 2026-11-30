@@ -1,0 +1,1 @@
+交接原件发现先后两套同一步数据：步后采样的旧command_q在MOVE_ABOVE返回前，随后同一步执行hold_current_joints。三轨q/dq完全一致，旧命令与后交接记录相差0.021597/0.033503/0.025120 rad。以入APPROACH的同一步handoffs.json原命令和指令速度初始化，核对hold原始记录、位置与时钟。不改变实际q/dq、预登记判据或动力学。

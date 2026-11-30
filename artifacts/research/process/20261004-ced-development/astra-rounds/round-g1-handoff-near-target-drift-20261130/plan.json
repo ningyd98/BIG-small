@@ -1,0 +1,31 @@
+{
+  "baseline": "abf6a678",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-static-dynamics-20261130/dynamics.py": "57bd83b24824bb7e9a87dabdc93f3598c7f8e73341948a7948c9a96713acc61b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-static-dynamics-20261130/plan.json": "4c29cb685d4d208846f3d5f04ac6952017ca000fa4f0e87ad5bf8f6d4c07e0ec",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-static-dynamics-20261130/primary.json": "0dcf5123c0a5b92d5e98c96bed7298c870904c6a455f15daede09f658cb4d3b6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-skill-handoff-20261125/handoff-physics-preregistration.json": "eb1f01cb7591ddcf31ae10a1b1de78a17f44a5688d97204b91b29d98bf1619bc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-skill-handoff-20261125/handoff-physics-native.py": "ed914843bd0c2c73a3d3f6fb10b17611684753988ec5e6181bcccd093433fe2c",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/normal.npz": "1e7930fea8b49443b1c9259e780a48c1613e3f08c3f91216aefb9094ec1d2540",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/summary.json": "93e9caee6621b8185710525a13e86c920da8c01ef159ce973df1b3471ca81586",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/commands.json": "1b349f17ccfa4c0da6f819b25104b7d10aa0d48925af403a6ae16604c3845da3",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/actions.json": "f92b24cff0a049fd423a6ba20957406579fabb78e8b07a06da5ffebd294bd36b",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/handoffs.json": "0b12a725fe83a8ed08fc5c2f970ac1cb7077fc895c291cbca65889924a53d64d",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/normal.npz": "1af2da9c8b94e3c88e1688cebd1ebcb6cfdb7802ef00b1ae908441dd9ae0d45f",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/summary.json": "b1bcd4c2437eb1f41f6edc98b11c076afa79e5f01c43dc43cfe0be2d4c1e214a",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/commands.json": "25a02b203ad3722c1d4c38b16b954b49f2ec3913f893e0941683fd8f5e3af332",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/actions.json": "08791012faf30cf3a800b67b8ba096c98fe838f1bb5f91f87513d7492755cf55",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/handoffs.json": "089fc2aad251dc292d7ec94c221cf374e2c163d98e15afcdd106a38cb8b987fc",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-c/normal.npz": "82b2a43a4bee62389eebbc143c6dc9610b042c80afb339a3893964127167b6d3",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-c/summary.json": "c4f4b2eef8a499b90850143aacd9a19209904443f7424e829ff7fab0a042752d",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-c/commands.json": "322f2f16a83ca4a9486e536ed76c75a42da0852f41b7b0dda929b58a81dd79f5",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-c/actions.json": "5433508c572ace67770ce23634d263e5d71dc879d2cc3d011625f01605b9ea9f",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-c/handoffs.json": "e615243522210f91df1eee65408a3c337f612ab77716c09a26bf0c1795294811"
+  },
+  "protocol": [
+    "从冻结登记的三个独立物理摆放各取唯一原训练APPROACH，a/b为参考层，c为历史复核层，均曾用于开发。以往八步模型需要真起点，现检验从真实交接直到首个15mm反馈会累积多少漂移。",
+    "每轨只使用交接原生q/dq、已有目标/末条指令、工件及指位；每8步在预测态重新计算相同静态惯量、首态偏置、原IK和固定监督目标；每5步跨段保留命令与速度，用原速度/加速度限幅生成命令。不得用未来实测更新状态。条件对照从同一初态出发，给定归档实际后续命令。",
+    "分别取实际/因果/给定指令的第一次原8步反馈距目标≤15mm，后8步九端点，不改选。真实结束时刻仅裁定档案分母。因果独立按原3次姿态稳定结束或10s上限；条件组至实际命令档结束。记录全部可比时刻轨迹误差、首窗时钟、速度带/向下/相对首方向≤18度及联合、同刻24分量与原跨摆放参考。a/b仅全合格才入池，c仅首窗合格才比较。预测开度/禁碰未来不可获，报告运动条件与实际安全分开。",
+    "只在本轮目录生成冷读双份和总结；无训练调参、B03、原生积分/复位/采图或补测预算。"
+  ]
+}
