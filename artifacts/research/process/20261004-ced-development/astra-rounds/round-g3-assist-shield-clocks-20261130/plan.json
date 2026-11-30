@@ -1,0 +1,16 @@
+{
+  "model": "gpt-6.2-astra",
+  "inputs_sha256": {
+    "cache/research/raw/20261130-g3-one-cloud-assist-01/attempt-1/initial-shield.json": "e47ab6ce2bc6fea3423fc0b449ec728155488d69bdd7b96af9d967621e83d5a8",
+    "cache/research/raw/20261130-g3-one-cloud-assist-01/attempt-1/manifest.json": "fb3f1ecd316ef40dda2e0055f1aa942c963cb61dea3188e19e157550d09eabd0",
+    "cache/research/raw/20261130-g3-one-cloud-assist-01/readback.json": "1e9f5f8793f088d6d17e802242dee419e02e01206e56b6e2e18df51f348d5bba",
+    "scripts/graduation/g3_one_cloud_assist.py": "fca0653278458ad6093fba97d5c4ad524477f99829b1c4cb7d453c67f02f10b3",
+    "src/cloud_edge_robot_arm/vision/execution.py": "76f0a386caf62b89ca6e7df30f57416eca864c939ccafde5c408e0d26fe88b02",
+    "src/cloud_edge_robot_arm/edge/safety/rules.py": "0582a5345328f4a49ef18dcaa51474ff99f8da7759ffe7cfce0cbdd53a5a0115",
+    "src/cloud_edge_robot_arm/cloud/replanning/apply_service.py": "b81ba3e947af390fbf86003187bdbaac328cebfc06998bbd279ebd8b7facf81d",
+    "src/cloud_edge_robot_arm/cloud/replanning/service.py": "07e361f00bfbf33dd0faeb11af333f5307c36f7a9ee1fea757a0e3b7d6878aa4"
+  },
+  "plan": "# 单次求助的 SafetyContext 时钟修复\n\nAstra 实核首作业在 STEP_START_MISSING 首拒，原件 603 状态、0 GRASP、0 请求、稳定窗区外。诊断入口未传单调步骤起点和作业起点。保留原作业，登记全新 02 命名空间、一次复位、至多一次原事件后的远程请求。两处审核复用同一作业真实起点，候选每次审核单独取步骤起点、同钟当前值，壁钟与帧/遥测时刻分开；传实际反馈速度，原 SafetyShield 和默认边界保持。CPU 复现缺钟拒绝，再使用首拒原关节姿态的静态几何与实际 SafetyShield 全规则检查同型输入、超时、过期及安全优先。正常本地服务解析/范围与版本判定后，MORE_OBSERVATION_REQUIRED 按回复本地新观察、NO_REPLAN_SAFETY_STOP 保持停止、其他失败登记，REPLANNED 只用原 apply service 合并候选及原传感证据/安全/激活门裁决。不得因云端措辞而虚构活动工件五秒界。零付费控制涵盖原 outbox 到本地分支、畸形及版本错误，冷读独立末态窗（与历史 hold 分开）。本轮实施只软件，实际新作业由根线程在 02 单独执行；禁止在 01 中覆盖任何字节。",
+  "next_attempt_root": "cache/research/raw/20261130-g3-one-cloud-assist-02",
+  "max_new_remote_posts": 1
+}
