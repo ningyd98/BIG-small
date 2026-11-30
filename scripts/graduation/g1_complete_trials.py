@@ -268,7 +268,8 @@ def issue(repo, generation, label, calibration_path, calibration, training_label
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["register", "issue", "register-training-owner", "read-training-owner",
-                                         "issue-training-owner", "prepare-training-worker"])
+                                         "issue-training-owner", "prepare-training-worker",
+                                         "issue-training-startup", "prepare-training-startup"])
     parser.add_argument("--repo", type=Path, default=ROOT)
     parser.add_argument("--generation")
     parser.add_argument("--label")
@@ -279,7 +280,28 @@ def main():
     parser.add_argument("--case")
     parser.add_argument("--batch-sha")
     parser.add_argument("--case-sha")
+    parser.add_argument("--startup-index-sha")
+    parser.add_argument("--protocol-sha")
     args = parser.parse_args()
+    if args.mode in {"issue-training-startup","prepare-training-startup"}:
+        import json
+        from scripts.graduation import g1_training_startup_protocol as startup
+
+        if args.mode == "issue-training-startup":
+            require(args.case is None, "startup protocols cover both training slots")
+            print(startup.issue_protocols(args.repo.resolve(),args.generation,args.registration_sha,
+                                         args.batch_sha,args.label))
+        else:
+            from scripts.graduation.g1_training_task_factory import from_training_startup
+
+            prepared=from_training_startup(args.repo.resolve(),generation=args.generation,
+                registration=args.registration_sha,batch_sha=args.batch_sha,label=args.label,case=args.case,
+                index_sha=args.startup_index_sha,protocol_sha=args.protocol_sha)
+            protocol=json.loads(prepared.protocol_bytes)
+            print(json.dumps(dict(case=protocol["case"],fixed=protocol["fixed"],backend=protocol["backend"],
+                                  role_sha256=protocol["role_sha256"],protocol_sha256=args.protocol_sha,
+                                  live_application_created=False),sort_keys=True))
+        return
     if args.mode in {"issue-training-owner", "prepare-training-worker"}:
         import json
         from scripts.graduation import g1_training_owner_issue as training
