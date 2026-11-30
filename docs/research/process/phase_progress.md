@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 G3 四次固定动作开发读回。** 当前根树重算了四个独立复位机会及完整判据，与冻结结果一致，有效和无效各两次。两种方法的可比分母仍为零。见 [开发证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-source-readback-20261201/step-report.md)。
+
 **2026-12-01 G1 MuJoCo 制动对照。** 两处登记摆放各做一条有、无制动的原生开发积分，共 6,808 个干预步。两条制动轨迹和跨摆放比较都通过，两个对照均未满足严格减速，无禁碰。正式训练与硬件仍为零次。见 [四条对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/step-report.md)。
 
 **2026-12-01 G1 原生复算首步误差定位。** 直接恢复在两代 MuJoCo 后端的相同首步重现误差，重力前馈差量逐轴解释控制偏差。从原场景连续执行原命令时，两代与两处摆放均复现至交接后八步。当前为原轨迹诊断，候选对照与正式 G1 计数仍为零。见 [步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/step-report.md)。
