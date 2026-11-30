@@ -1138,6 +1138,59 @@ class SQLiteSimulationJobRepository:
             )
 
     @_job_writer
+    def open_software_attempt(self, job_id: str, *, worker_id: str, lease_id: str,
+                              run_id: str, protocol_digest: str) -> SimulationJobAttempt:
+        """Start exactly one isolated software check in the current SQLite transaction."""
+        job = self.get_job(job_id)
+        if (job.batch_id != "g1-software-only" or not run_id.startswith("software-test:")
+                or job.run_id != run_id or job.reproducibility_hash != protocol_digest
+                or job.control_mode != "TEST_APPROACH_LEASE" or job.attempt != 0
+                or job.max_attempts != 1 or job.cancel_requested or job.status != RuntimeJobStatus.LEASED
+                or (job.worker_id, job.lease_id) != (worker_id, lease_id)):
+            raise ValueError("software attempt role, scope, identity or state invalid")
+        with self._connect() as conn:
+            live = conn.execute(
+                """SELECT 1 FROM simulation_job_leases WHERE job_id=? AND worker_id=? AND lease_id=?
+                   AND released_at='' AND expires_at>?""", (job_id,worker_id,lease_id,_dt(_now()))
+            ).fetchone()
+            if not live or not job.lease_expires_at or job.lease_expires_at <= _now():
+                raise ValueError("software attempt lease expired")
+        record = self.start_attempt(job_id, worker_id=worker_id)
+        for previous, following in ((RuntimeJobStatus.LEASED, RuntimeJobStatus.STARTING),
+                                    (RuntimeJobStatus.STARTING, RuntimeJobStatus.RUNNING)):
+            updated = self.update_status_cas(job_id, expected=previous, next_status=following,
+                reason_code="software_attempt_open", worker_id=worker_id, lease_id=lease_id,
+                expected_worker_id=worker_id, expected_lease_id=lease_id)
+            if updated is None:
+                raise ValueError("software attempt transition lost")
+        return record
+
+    @_job_writer
+    def close_software_attempt(self, job_id: str, *, worker_id: str, lease_id: str) -> None:
+        """Interrupt a software check, closing its attempt and lease atomically."""
+        job = self.get_job(job_id)
+        if (job.batch_id != "g1-software-only" or not job.run_id.startswith("software-test:")
+                or job.control_mode != "TEST_APPROACH_LEASE" or job.attempt != 1
+                or (job.worker_id, job.lease_id) != (worker_id, lease_id)
+                or job.status not in (RuntimeJobStatus.RUNNING, RuntimeJobStatus.INTERRUPTED)):
+            raise ValueError("software cleanup ownership lost")
+        attempts = self.list_attempts(job.run_id)
+        if len(attempts) != 1 or attempts[0].worker_id != worker_id:
+            raise ValueError("software cleanup attempt differs")
+        if attempts[0].ended_at is not None:
+            if job.status == RuntimeJobStatus.INTERRUPTED:
+                return
+            raise ValueError("closed attempt on running job")
+        if job.status == RuntimeJobStatus.RUNNING:
+            if self.update_status_cas(job_id, expected=job.status, next_status=RuntimeJobStatus.INTERRUPTED,
+                    reason_code="software_attempt_closed", worker_id=worker_id, lease_id=lease_id,
+                    expected_worker_id=worker_id, expected_lease_id=lease_id) is None:
+                raise ValueError("software cleanup transition lost")
+        self.finish_attempt(job_id, attempt=1, result="INTERRUPTED", error="software check closed",
+                            artifact_paths={})
+        self.release_lease(lease_id)
+
+    @_job_writer
     def close_pre_attempt_lease(self, job_id: str, *, worker_id: str, lease_id: str) -> None:
         """Fence both records in the same transaction, including native expiry cleanup."""
         with self._connect() as conn:
@@ -2231,6 +2284,15 @@ class SQLiteSimulationJobRepository:
                     }
                 )
                 allowed = name == "append_event" and caller in event_callers and same_job
+                software_subordinates = {
+                    "open_software_attempt": {"start_attempt", "update_status_cas"},
+                    "close_software_attempt": {"finish_attempt", "update_status_cas", "release_lease"},
+                }
+                if owner.operation in software_subordinates and name in software_subordinates[owner.operation]:
+                    exact_target = same_job
+                    if name == "release_lease":
+                        exact_target = self.get_job(owner.job_id).lease_id == job_id
+                    allowed = caller is _WRITER_FUNCTIONS[owner.operation].__code__ and exact_target
                 if owner.operation == "expire_leases" and name == "update_status_cas":
                     allowed = (
                         caller is _WRITER_FUNCTIONS["expire_leases"].__code__
@@ -2270,6 +2332,7 @@ class SQLiteSimulationJobRepository:
                         "nested public mutation is not a registered same-job subordinate"
                     )
                 if name != "append_event" and owner.operation not in {
+                    "open_software_attempt", "close_software_attempt",
                     "expire_leases",
                     "request_cancel",
                     "finalize_operational_publication",
@@ -2337,6 +2400,8 @@ class SQLiteSimulationJobRepository:
                                     connection, operational, "legacy UTC expiry veto"
                                 )
                     return value
+            if name in {"open_software_attempt", "close_software_attempt"}:
+                raise ValueError("software checks cannot use operational jobs")
             if name == "retry_job":
                 raise ValueError("operational_job_not_retryable")
             if name == "update_status_cas" and kwargs["next_status"] == RuntimeJobStatus.QUEUED:
