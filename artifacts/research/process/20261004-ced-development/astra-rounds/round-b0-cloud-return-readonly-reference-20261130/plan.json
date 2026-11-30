@@ -1,0 +1,15 @@
+{
+  "model": "gpt-6.2-astra",
+  "baseline": "4c448026074d709a3e6af974e53ce65872dc1e02",
+  "inputs_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-b0-worker-native-pre-sources-20261130/readback-final.json": "f55c843bb303eb9502ac7ca9702b3a217ff4ddb3f01d03031e65fa4c810aa9ca",
+    "src/cloud_edge_robot_arm/vision/execution.py": "3200406ed37d3b45ec094ed65cb9ea2f871de682dd7e5d889f057d2a41878d31",
+    "src/cloud_edge_robot_arm/vision/owner_registration.py": "c0a1816b15de6f2be01b5f342bfbae3ec256cb3ce456ee8de6b312260946f8f7",
+    "src/cloud_edge_robot_arm/vision/tracking.py": "760da7138c4ea6c6b7dffbf585fb62dc9923d35b2b94c27a482b3c08cf5b0356",
+    "src/cloud_edge_robot_arm/vision/action_evidence.py": "a122df9e5e4edba513a96abeed46b3b1d9f3dff13a51df5d56cfd63388591edc",
+    "cache/research/raw/20261129-b0-static-bound-cloud-return-01/B/runtime-boundary.json": "40a65094a05d12ebb7e94ca14dac40b31ed687a8d3bcc055cbf043397f91dae2",
+    "cache/research/raw/20261126-b0-role-probe/current-source-01/private-probe/role-probe-report.json": "d6b423ed7c3d55da0d7046d2b533d028c31699954282d6c398f60bf7b752d791"
+  },
+  "plan": "# 首个 CLOUD_RETURN 的只读当前参考\n\nAstra 基线 4c448026。原 MOVE_ABOVE 首拒，几何和运动界缺失；旧首步 owner 没有 grounding。先验证真实原帧、SQLite 中的原计划、owner、source route 与两个不同 context 域。以原 tracker 的冻结投影和原参数解析函数重建当时输入；核对原帧、角色、合同、时钟、域和未推进 owner 的前后状态，换帧、错 owner、错步、过期分别拒绝。比对原正常 prepare 的发证位置与增代次数。对原生 gate 当次和后续 route 的观测/时钟/状态分别清点。若缺其中一项，禁止把后续快照代替首次 gate。本轮只允许独立 CPU 读回实现及在不改变已绑定角色或首次请求/周期条件下可证等价的只读接入。若需改变角色指纹、owner 或另采首个原生快照，停在归档验证，列精确采集点和代价。仅当前参考，不产生任何原生证书、作业、曝光、积分、远程请求或正式结论。验收保留原 UNKNOWN 和正常发证单次，验证读回局限、负控与真实可证明输入。",
+  "live_budget": 0
+}
