@@ -577,7 +577,8 @@ def verify_timing_build(repo, private, lock):
     return parent, pinned(parent.parent / "preflight.json", TIMING_PARENT_PREFLIGHT)
 
 
-def install_build(private, parent, updated, lock):
+def assemble_build(private, parent, updated, lock):
+    """Atomically publish a content-addressed tree; each caller validates its own release schema."""
     effective = lock["runtime_files_sha256"]
     builds = private / "builds"
     builds.mkdir(parents=True, exist_ok=True)
@@ -603,6 +604,13 @@ def install_build(private, parent, updated, lock):
             except OSError:
                 if not final.exists():
                     raise
+    parent_build.check_tree(final / "runtime-source", effective)
+    pinned(final / "runtime-source" / "runtime-build.json", generation)
+    return generation
+
+
+def install_build(private, parent, updated, lock):
+    generation = assemble_build(private, parent, updated, lock)
     verify_build(private, generation)
     return generation
 

@@ -64,11 +64,15 @@ class CandidateTrainingHandoff(PreparedTrainingHandoff):
                 "dispatch_ready": False}
 
 
-def prepare_candidate(tree, receipt_sha, slot):
+def prepare_candidate(tree, receipt_sha, slot, *, optical_batch_sha256=None):
     from scripts.graduation.g1_training_task_factory import PreparedTrainingTask
     _, source, protocol, allocation = candidate_sources(tree,receipt_sha,slot)
     index = pinned(source/"startup-protocols/train-supervised-fit/index.json", INDEX)
     handoff = CandidateTrainingHandoff(Path(tree).resolve(), allocation, allocation.read_bytes(),
                                       index["batch_sha256"], index["registration_sha256"],
                                       Path(tree).resolve().parent.name, receipt_sha)
-    return PreparedTrainingTask(protocol.read_bytes(), protocol, handoff)
+    prepared = PreparedTrainingTask(protocol.read_bytes(), protocol, handoff)
+    if optical_batch_sha256 is not None:
+        from scripts.graduation.g1_training_external_prepare import read_external
+        return read_external(prepared, optical_batch_sha256)
+    return prepared
