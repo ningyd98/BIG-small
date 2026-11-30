@@ -91,6 +91,13 @@ def select_native_resources(job, recipe, *, application_id, output):
             tree, candidate_receipt, settings["registered_training_optical_batch"], slot)
         if settings["registered_training_execution_request"] != commitments.protocol_sha256:
             raise ValueError("training execution request digest differs")
+        from .native_calibration_collection import TRAINING_MEASUREMENT_SCHEMA, action_horizons, canonical
+        if recipe.get("schema_version") == TRAINING_MEASUREMENT_SCHEMA:
+            if (canonical(recipe.get("actions")) != canonical(action_horizons(use_v2=True)[:2])
+                    or type(settings.get("task_timeout_s")) is not int
+                    or settings["task_timeout_s"] != p["training_wall_seconds"]
+                    or settings.get("training_measurement_sha256") != prepared.measurement_sha256):
+                raise ValueError("training measurement actions, deadline or identity differ")
         commitments.check_recipe(recipe)
         allocation = decode_parent(prepared.handoff.allocation_bytes, commitments.allocation_sha256)
         expected_protocol_sha = commitments.protocol_sha256

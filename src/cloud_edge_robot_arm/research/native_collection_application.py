@@ -41,6 +41,8 @@ from cloud_edge_robot_arm.research.native_calibration_collection import (
     REGISTERED_STEP_SCHEMAS,
     REGISTERED_TEACHER_SCHEMA,
     REGISTERED_TEACHER_V10_SCHEMA,
+    PHYSICS_WINDOW_SCHEMAS,
+    TRAINING_MEASUREMENT_SCHEMA,
     REGISTERED_V2_STEP_SCHEMAS,
     ROOT,
     canonical,
@@ -1276,7 +1278,8 @@ class NativeCollectionApplication:
             source_commit="CURRENT_REGISTERED_SOURCE_BYTES",
             source_tree_hash=protocol["source_generation"],
             provenance=dict(
-                scope="TEACHER_COLLECTION" if diagnostic is None else diagnostic.scope,
+                scope=("DEVELOPMENT_TRAINING_MEASUREMENT" if training_job else "TEACHER_COLLECTION")
+                if diagnostic is None else diagnostic.scope,
                 protocol_sha256=digest(protocol),
             ),
         )
@@ -2638,7 +2641,7 @@ class NativeCollectionApplication:
             raise RuntimeError("fixed original step/payload mismatch")
         horizon_builder = (
             completion_horizon_rational_v2
-            if protocol["schema_version"] == REGISTERED_TEACHER_V10_SCHEMA
+            if protocol["schema_version"] in PHYSICS_WINDOW_SCHEMAS
             else completion_horizon_rational_v1
         )
         if expected_type in {RegisteredCollectionStepBinding, RegisteredCollectionStepBindingV2}:
@@ -2665,7 +2668,10 @@ class NativeCollectionApplication:
                 pre_capture=live.recorder.current_capture(),
             )
         try:
-            if getattr(live.robot, "_training_approach_context", None) is not None:
+            measurement = getattr(live.robot, "_training_approach_context", None)
+            if protocol["schema_version"] == TRAINING_MEASUREMENT_SCHEMA and measurement is None:
+                raise RuntimeError("training schema requires the original measurement owner")
+            if measurement is not None:
                 from cloud_edge_robot_arm.research.training_measurement_contract import execute_measurement_step
                 receipt = execute_measurement_step(live=live, contract=contract, step=step,
                                                    binding=binding, check_active=self.check_active)
@@ -2755,17 +2761,17 @@ class NativeCollectionApplication:
             live.startup_resources = resources
             config = resources.config
             live.config_json = canonical(config.model_dump(mode="json"))
-            live.backend = resources.backend
             resources.require_execution_release(self.protocol)
             if resources.training_protocol is not None:
                 from cloud_edge_robot_arm.simulation.mujoco.training_slot_meter import TrainingSlotMeter
 
                 # Only an issued execution protocol can supply these limits. Existing
                 # registrations always fail require_execution_release above.
-                live.backend._training_slot_meter = TrainingSlotMeter.for_job(
+                resources.backend._training_slot_meter = TrainingSlotMeter.for_job(
                     resources.training_protocol, resources.commitments, self.policy, job, worker, live.fencing,
                     resources.config.model_path, self.check_active, enforce_stages=True,
                 )
+            live.backend = resources.backend
             live.robot = MuJoCoSkillRobot(live.backend)
             if resources.training_protocol is not None:
                 from scripts.graduation.g1_training_candidate import prepare_candidate
@@ -2964,7 +2970,7 @@ class NativeCollectionApplication:
                     recorder.record_shield_config(shield)
 
                     physics_timeout = (
-                        self.protocol["schema_version"] == REGISTERED_TEACHER_V10_SCHEMA
+                        self.protocol["schema_version"] in PHYSICS_WINDOW_SCHEMAS
                     )
                     for index in range(len(live.original.contract.steps) if diagnostic is None else 1):
                         meter = getattr(live.backend, "_training_slot_meter", None)

@@ -5,9 +5,9 @@ import os
 import time
 from pathlib import Path
 
-from .native_calibration_collection import canonical, digest, load_json, regular, save_exclusive
+from .native_calibration_collection import TRAINING_MEASUREMENT_SCHEMA, canonical, digest, load_json, regular, save_exclusive
 
-SCHEMA = "g1.training.fixed-measurement-release.v1"
+SCHEMA = TRAINING_MEASUREMENT_SCHEMA
 # Freeze the operator verification key in the runtime, just as the original
 # teacher freezes its release configuration. A decision can then bind a built
 # generation without requiring that generation to include its own hash.
