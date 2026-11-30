@@ -2728,10 +2728,9 @@ class NativeCollectionApplication:
 
                 # Only an issued execution protocol can supply these limits. Existing
                 # registrations always fail require_execution_release above.
-                live.backend._training_slot_meter = TrainingSlotMeter(
-                    self.policy["registered_training_slot"],
-                    resources.training_protocol["training_resource_limits"],
-                    self.check_active,
+                live.backend._training_slot_meter = TrainingSlotMeter.for_job(
+                    resources.training_protocol, resources.commitments, self.policy, job, worker, live.fencing,
+                    resources.config.model_path, self.check_active,
                 )
             live.robot = MuJoCoSkillRobot(live.backend)
             live.executor = SkillExecutor(robot=live.robot, registry=SkillRegistry.default())

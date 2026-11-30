@@ -1,6 +1,7 @@
 """Owner-thread, single-use development resource accounting. Confers no release."""
 from functools import wraps
 import math
+import os
 from threading import get_ident
 
 
@@ -15,19 +16,62 @@ class TrainingSlotMeter:
         self._counts = dict.fromkeys(limits, 0)
         self._owner = check_owner
         self._thread = get_ident()
+        self._pid = os.getpid()
+        self._journal = None
+        self._journal_error = None
         self.stop_reason = None
         self._window_end = None
         self._prefix_started = False
         self._approach_start = None
         self._last_feedback = None
 
+    @classmethod
+    def for_job(cls, protocol, commitments, settings, job, worker, fencing, model_path, check_owner):
+        from pathlib import Path
+        from .training_slot_journal import TrainingSlotJournal
+
+        check_owner()
+        slot = settings["registered_training_slot"]
+        if (protocol["case"] != slot or job.reproducibility_hash != protocol["allocation_sha256"]
+                or (job.manifest_id, job.reproducibility_hash) != (commitments.protocol_sha256, commitments.allocation_sha256)
+                or job.run_id != protocol["fixed"]["run_id"] or job.max_attempts != 1
+                or fencing is None or tuple(fencing[:5]) != (
+                    job.job_id, job.run_id, worker.worker_id, job.lease_id, 1)):
+            raise ValueError("registered allocation or live fencing differs")
+        tree = next((p for p in Path(model_path).resolve().parents if p.name == "runtime-source"), None)
+        if tree is None:
+            raise ValueError("registered runtime root missing")
+        identity = dict(slot=slot, allocation_sha256=job.reproducibility_hash,
+                        protocol_sha256=job.manifest_id, runtime_generation=tree.parent.name,
+                        parent_generation=protocol["runtime_build_sha256"],
+                        derivation=settings.get("registered_training_derivation"),
+                        job=job.job_id, run=job.run_id, worker=worker.worker_id,
+                        lease=job.lease_id, attempt=1, acquired_at=str(fencing[5]))
+        meter = cls(slot, protocol["training_resource_limits"], check_owner)
+        meter._journal = TrainingSlotJournal.begin(protocol["training_resource_ledger_directory"],
+                                                   identity, meter._limits)
+        return meter
+
     def receipt(self):
         return dict(slot=self.slot, limits=self._limits.copy(), used=self._counts.copy(),
-                    stop=self.stop_reason, window_end=self._window_end)
+                    stop=self.stop_reason, window_end=self._window_end, journal_error=self._journal_error)
 
     def stop(self, reason):
         if self.stop_reason is None:
             self.stop_reason = reason
+        if self._journal is None or self._pid != os.getpid() or self._thread != get_ident():
+            return
+        journal, self._journal = self._journal, None
+        try:
+            if self._journal_error is None:
+                journal.append("stop", reason=self.stop_reason, used=self._counts.copy())
+        except (OSError, RuntimeError) as exc:
+            self._journal_error = str(exc)
+        finally:
+            try:
+                journal.close()
+            except OSError as exc:
+                self._journal_error = str(exc)
 
     def reject(self, reason):
         self.stop(reason)
@@ -36,6 +80,8 @@ class TrainingSlotMeter:
     def check(self):
         if self.stop_reason is not None:
             raise RuntimeError(self.stop_reason)
+        if self._pid != os.getpid():
+            raise RuntimeError("training owner process changed")
         if self._thread != get_ident():
             self.reject("training owner thread changed")
         try:
@@ -50,6 +96,14 @@ class TrainingSlotMeter:
             self.check_motion()
         if self._counts[kind] >= self._limits[kind]:
             self.reject("training resource exhausted: " + kind)
+        if self._journal is not None:
+            try:
+                self._journal.append("debit", kind=kind, used=self._counts[kind] + 1,
+                                     phase="prefix" if self._approach_start is None else "approach")
+            except BaseException as exc:
+                self._journal_error = str(exc)
+                self.stop("training debit not confirmed")
+                raise
         self._counts[kind] += 1
 
     def before_command(self):
