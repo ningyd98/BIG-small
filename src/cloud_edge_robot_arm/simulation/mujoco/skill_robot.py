@@ -395,6 +395,9 @@ class MuJoCoSkillRobot:
     def resolve_target_pose(self, skill: str, parameters: dict[str, object]) -> Pose | None:
         return None
 
+    def _servo_controller(self, action_type: str) -> MuJoCoVisualServoController:
+        return MuJoCoVisualServoController(self._backend)
+
     def _move(
         self,
         action_type: str,
@@ -427,7 +430,7 @@ class MuJoCoSkillRobot:
             ):
                 guard = self._motion_guard(action_type, target)
             if self._visual_servo_session is not None:
-                outcome = MuJoCoVisualServoController(self._backend).move_tcp(
+                outcome = self._servo_controller(action_type).move_tcp(
                     MotionTarget(position=target, orientation_wxyz=orientation),
                     timeout_s=(timeout_ms if timeout_ms is not None else 8000) / 1000.0,
                     max_joint_velocity_rad_s=velocity,

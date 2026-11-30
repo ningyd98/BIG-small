@@ -63,6 +63,9 @@ class MuJoCoVisualServoController:
         self.backend = backend
         self.kinematics = MuJoCoMotionController(backend)
 
+    def _approach_reference(self):
+        return None
+
     @staticmethod
     def _validate_target(target: MotionTarget) -> np.ndarray:
         values = np.array([target.position.x, target.position.y, target.position.z])
@@ -224,7 +227,7 @@ class MuJoCoVisualServoController:
                 timeout_s=timeout_s, max_velocity=max_joint_velocity_rad_s,
                 max_acceleration=max_joint_acceleration_rad_s2,
                 initialize_load_from_feedback=path is None,
-            ) if path is not None or keep_cartesian_attitude else None
+            ) if path is not None or keep_cartesian_attitude else self._approach_reference()
             while backend.total_physics_steps - start < max_steps:
                 guard()
                 elapsed = backend.total_physics_steps - start
