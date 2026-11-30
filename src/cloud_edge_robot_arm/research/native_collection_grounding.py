@@ -1510,6 +1510,18 @@ def build_collection_contract_v2(
         valid_until=current_owner["deadline_at"],
         **collection_task_parameters_v2(horizons, use_physics_timeout=use_physics_timeout),
     )
+    measurement = (protocol_settings or {}).get("measurement_task")
+    if measurement is not None:
+        from scripts.graduation.g1_training_task_factory import PreparedTrainingTask
+        if (type(measurement) is not PreparedTrainingTask or not measurement.measurement_sha256
+                or not use_physics_timeout or measurement.handoff.allocation_path.read_bytes() != measurement.handoff.allocation_bytes
+                or hashlib.sha256(measurement.handoff.allocation_bytes).hexdigest()
+                != json.loads(measurement.protocol_bytes)["allocation_sha256"]):
+            raise ValueError("registered measurement contract source required")
+        contract = measurement.compile_task(issued,current_owner["deadline_at"])
+        if contract.task_id != current_owner["task_id"]:
+            raise ValueError("measurement source task differs")
+        horizons = horizons[:2]
     lease = current_owner["lease"]
     identity = lease.identity(
         episode_id=observation.episode_id,

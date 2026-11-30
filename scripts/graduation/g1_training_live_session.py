@@ -267,10 +267,17 @@ def dispatch_worker_approach(robot, app, prepared, *, object_id, resolved_target
                 hashlib.sha256(path.read_bytes()).hexdigest() == doc["sources_sha256"][key],
                 "foreign V2 training source")
         seed, endpoint = entry_v2.REGISTRATIONS[meter.slot]
+        measurement = getattr(prepared, "measurement_sha256", None)
+        outer_ms = 10000
+        if measurement is not None:
+            require(backend._training_slot_meter._measurement_timeout is not None
+                    and live.original.contract.metadata.get("measurement_sha256") == measurement,
+                    "training outer deadline or signed measurement source missing")
+            outer_ms = 8000
         require(object_id == "object" and resolved_target is not None and
                 max(abs(a-b) for a,b in zip((resolved_target.x,resolved_target.y,resolved_target.z),
                                             endpoint,strict=True)) <= 1e-12 and
-                (timeout_ms,tcp_velocity,acceleration) == (10000,.15,.5) and
+                (timeout_ms,tcp_velocity,acceleration) == (outer_ms,.15,.5) and
                 backend._scenario.seed == seed, "grounded APPROACH differs from registered V2 command")
         trace = entry_v2.TrainingTrace()
         outcome = run_bound_training_approach(prepared.handoff,app,episode,trace)

@@ -81,6 +81,11 @@ def verify_native_source(prepared, app):
     native = TaskContract(task_id=live.startup_resources.task_id, timestamp=live.issued_at, issued_at=live.issued_at,
         valid_until=expires, **collection_task_parameters_v2(action_horizons(use_v2=True),
             use_physics_timeout=app.protocol.get("timeout_basis") == "physics_steps"))
+    if prepared.measurement_sha256 is not None:
+        from cloud_edge_robot_arm.research.training_measurement_contract import compile_measurement
+        if app.policy.get("training_measurement_sha256") != prepared.measurement_sha256:
+            raise ValueError("foreign training measurement signing source")
+        native = compile_measurement(native, prepared.protocol_bytes, prepared.measurement_sha256)
     if native != prepared.compile_task(live.issued_at, expires):
         raise ValueError("fixed task contract differs")
     return dict(acquisition=acquisition, camera_state_sha256=encoder_digest, job_id=job.job_id,

@@ -23,6 +23,9 @@ class TrainingSlotMeter:
         self._pid = os.getpid()
         self._stages = None
         self._deadline = None
+        self._measurement_skill = None
+        self._measurement_timeout = None
+        self._measurement_physics_end = None
         self._journal = None
         self._journal_error = None
         self.stop_reason = None
@@ -114,6 +117,8 @@ class TrainingSlotMeter:
         raise RuntimeError(reason)
 
     def check_time(self):
+        if self._measurement_timeout is not None and monotonic() >= self._measurement_timeout:
+            self.reject("training measurement action deadline expired")
         if self._deadline is not None and monotonic() >= self._deadline:
             self.reject("training wall deadline expired")
 
@@ -180,12 +185,24 @@ class TrainingSlotMeter:
 
     def check_motion(self):
         self.before_command()
+        if self._measurement_physics_end is not None and self._counts["physics"] >= self._measurement_physics_end:
+            self.reject("training measurement action physics ceiling reached")
         if self._stages is not None and not self._stages.available("physics"):
             self.reject("training stage exhausted: " + self._stages.phase + "/physics")
         if self._approach_start is not None and (
             self._last_feedback is None or self._counts["physics"] >= self._last_feedback + 8
         ):
             self.reject("missing current accepted training feedback")
+
+    def bind_measurement_action(self, rule):
+        self.check()
+        name = rule["skill"]
+        if (self._stages is None or self._stages.phase != name.lower() or self._measurement_skill == name
+                or rule["outer_ms"] != 8000 or rule["physics_limit"] != {"MOVE_ABOVE":960,"APPROACH":1920}.get(name)):
+            self.reject("training measurement stage or original limit differs")
+        self._measurement_skill = name
+        self._measurement_timeout = monotonic() + rule["outer_ms"] / 1000
+        self._measurement_physics_end = self._counts["physics"] + rule["physics_limit"]
 
     def enter_skill(self, name):
         self.before_command()

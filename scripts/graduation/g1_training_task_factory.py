@@ -1,6 +1,6 @@
 """Consumer-side reconstruction of native V2 task types from an issued JSON recipe."""
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic_core import to_jsonable_python
 
@@ -22,6 +22,13 @@ class PreparedTrainingTask:
     protocol_bytes: bytes
     protocol_path: object
     handoff: object
+    measurement_sha256: str | None = None
+
+    def for_measurement(self, expected_sha):
+        from cloud_edge_robot_arm.research.training_measurement_contract import descriptor, measurement_digest
+        if expected_sha != measurement_digest(descriptor(self.protocol_bytes)):
+            raise ValueError("training measurement contract digest differs")
+        return replace(self, measurement_sha256=expected_sha)
 
     def prepare_scene(self, job):
         """Resolve the registered scene without constructing or resetting a backend."""
@@ -49,7 +56,11 @@ class PreparedTrainingTask:
         return verify_native_source(self, app)
 
     def compile_task(self,issued_at,deadline_at):
-        return compile_registered_task(json.loads(self.protocol_bytes),issued_at,deadline_at)
+        parent = compile_registered_task(json.loads(self.protocol_bytes),issued_at,deadline_at)
+        if self.measurement_sha256 is None:
+            return parent
+        from cloud_edge_robot_arm.research.training_measurement_contract import compile_measurement
+        return compile_measurement(parent,self.protocol_bytes,self.measurement_sha256)
 
 
 def from_training_startup(repo,**identity):

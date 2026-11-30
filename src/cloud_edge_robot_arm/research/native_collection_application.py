@@ -2066,7 +2066,8 @@ class NativeCollectionApplication:
             and shield.limited_parameters != step.parameters
         ):
             reasons.append("common_proprioception_or_shield_gate")
-        if phase != "PRE" and not full:
+        from cloud_edge_robot_arm.research.training_measurement_contract import MeasurementReturn
+        if phase != "PRE" and not full and type(receipt) is not MeasurementReturn:
             reasons.append("complete_ordered_horizon_required")
         if phase == "TERMINAL" and (
             status["gripper_released"] != "PASS" or status["robot_in_safe_pose"] != "PASS"
@@ -2289,15 +2290,26 @@ class NativeCollectionApplication:
                 raise ValueError("registered PRE must not carry a receipt")
             return False
         owned = live.registered_execution
-        if type(receipt) is not FullHorizonExecutionReceipt or owned is None:
+        from cloud_edge_robot_arm.research.training_measurement_contract import MeasurementReturn
+        measured = type(receipt) is MeasurementReturn
+        if (type(receipt) is not FullHorizonExecutionReceipt and not measured) or owned is None:
             raise RuntimeError("registered current execution receipt required")
         value = _plain(receipt)
-        _v2_receipt(
-            value,
-            self.protocol["actions"][owned["index"]],
-            task_id=live.original.contract.task_id,
-            step=step,
-        )
+        if measured:
+            if (phase != "POST" or receipt.skill != "MOVE_ABOVE"
+                    or getattr(live.robot, "_training_approach_context", None) is None
+                    or live.robot._training_approach_context[1].measurement_sha256 != receipt.measurement_sha256
+                    or receipt.measurement_sha256 != (live.original.contract.metadata or {}).get("measurement_sha256")
+                    or receipt.controller_return_step != receipt.terminal_step
+                    or not 0 <= receipt.terminal_step - receipt.dispatch_step <= 960):
+                raise RuntimeError("invalid measurement return source or interval")
+        else:
+            _v2_receipt(
+                value,
+                self.protocol["actions"][owned["index"]],
+                task_id=live.original.contract.task_id,
+                step=step,
+            )
         if (
             owned["receipt"] is not receipt
             or canonical(value) != owned["receipt_json"]
@@ -2313,7 +2325,7 @@ class NativeCollectionApplication:
             or receipt.terminal_acquisition_id != live.recorder.current_capture()[0]
             or receipt.terminal_step != live.backend.total_physics_steps
             or receipt.terminal_step != live.recorder.captured_feedback()["physics_step"]
-            or sum(canonical(_plain(r)) == canonical(value) for r in live.recorder.horizons) != 1
+            or (not measured and sum(canonical(_plain(r)) == canonical(value) for r in live.recorder.horizons) != 1)
         ):
             raise RuntimeError("registered receipt differs from owned execution")
         if phase == "POST" and owned["index"] != live.next_index:
@@ -2325,7 +2337,7 @@ class NativeCollectionApplication:
             or live.completed[-1] is not receipt
         ):
             raise RuntimeError("registered TERMINAL requires final accepted POST receipt")
-        return True
+        return not measured
 
     def _complete_collection_step(self, *, index, step, receipt):
         """成功 POST 后推进唯一顺序；线上与软件边界测试使用同一实现。"""
@@ -2636,17 +2648,22 @@ class NativeCollectionApplication:
                 pre_capture=live.recorder.current_capture(),
             )
         try:
-            receipt = _run_registered_horizon(
-                backend=live.backend,
-                robot=live.robot,
-                executor=live.executor,
-                recorder=live.recorder,
-                contract=contract,
-                step=step,
-                grounding=binding,
-                horizon=horizon_builder(row["skill"], **row["recipe"]),
-                check_active=self.check_active,
-            )
+            if getattr(live.robot, "_training_approach_context", None) is not None:
+                from cloud_edge_robot_arm.research.training_measurement_contract import execute_measurement_step
+                receipt = execute_measurement_step(live=live, contract=contract, step=step,
+                                                   binding=binding, check_active=self.check_active)
+            else:
+                receipt = _run_registered_horizon(
+                    backend=live.backend,
+                    robot=live.robot,
+                    executor=live.executor,
+                    recorder=live.recorder,
+                    contract=contract,
+                    step=step,
+                    grounding=binding,
+                    horizon=horizon_builder(row["skill"], **row["recipe"]),
+                    check_active=self.check_active,
+                )
         finally:
             live.registered_dispatch = None
         if not receipt.complete:
@@ -2741,6 +2758,7 @@ class NativeCollectionApplication:
                 prepared = prepare_candidate(tree, self.policy["registered_training_derivation"],
                                              self.policy["registered_training_slot"])
                 prepared.verify_job(job)
+                prepared = prepared.for_measurement(self.policy["training_measurement_sha256"])
                 live.robot._training_approach_context = (self, prepared)
             live.executor = SkillExecutor(robot=live.robot, registry=SkillRegistry.default())
             png_level = self.policy.get("png_compress_level", 6)
@@ -2817,6 +2835,10 @@ class NativeCollectionApplication:
                         "timeout_basis": self.protocol.get("timeout_basis"),
                         "schema_version": self.protocol.get("schema_version"),
                     }
+                    if resources.training_protocol is not None:
+                        if self.protocol["schema_version"] not in REGISTERED_V2_STEP_SCHEMAS:
+                            raise RuntimeError("training measurement requires original V2 builder")
+                        protocol_settings["measurement_task"] = prepared
                     live.original = builder(
                         assignment=self.protocol["assignments"][0],
                         current_owner=dict(
@@ -2903,13 +2925,15 @@ class NativeCollectionApplication:
                     physics_timeout = (
                         self.protocol["schema_version"] == REGISTERED_TEACHER_V10_SCHEMA
                     )
-                    for index in range(8 if diagnostic is None else 1):
+                    for index in range(len(live.original.contract.steps) if diagnostic is None else 1):
                         meter = getattr(live.backend, "_training_slot_meter", None)
                         if meter is not None:
                             if index >= 2:
                                 meter.reject("training prefix ended before next skill grounding")
                             expected_training_skill = ("MOVE_ABOVE", "APPROACH")[index]
                             meter.enter_skill(expected_training_skill)
+                            from cloud_edge_robot_arm.research.training_measurement_contract import descriptor
+                            meter.bind_measurement_action(descriptor(prepared.protocol_bytes)["stages"][index])
                         _check_protocol_sources(self.protocol)
                         contract, step, binding, _, _ = _collect_grounded_step(
                             live,

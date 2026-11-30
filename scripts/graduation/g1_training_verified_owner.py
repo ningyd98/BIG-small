@@ -56,7 +56,7 @@ def borrow_registered_owner(prepared, app, *, issuer_template, placement_registr
     commitments.check_original(live.original)
     original.require(live.original.identity.task_id == ctx["task_id"]
                      and live.original.identity.plan_id == ctx["plan_id"]
-                     and [step.skill.value for step in live.original.contract.steps] == ctx["visual_stages_in_order"]
+                     and [step.skill.value for step in live.original.contract.steps] == (ctx["visual_stages_in_order"][:2] if prepared.measurement_sha256 else ctx["visual_stages_in_order"])
                      and live.original.contract == prepared.compile_task(live.issued_at, live.original.task_deadline_at),
                      "native signed role or task contract differs")
     borrowed = object.__new__(original.BorrowedVisionOwner)
