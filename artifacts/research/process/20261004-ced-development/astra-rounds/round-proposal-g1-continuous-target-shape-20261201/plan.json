@@ -1,0 +1,67 @@
+{
+  "planner_model": "gpt-6.2-astra",
+  "round": "round-proposal-g1-continuous-target-shape-20261201",
+  "status": "PLANNED",
+  "inputs_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/g1-continuous-attempt-01.txt": "d63741265d3cb3c55e5f413abece587e3e51e03bf2f9872a538ccdfeb7d13edc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/run_continuous.py": "40dc0212dd513770f3081a621b0c40be987ca7267291310159aab666d4fbbad6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/test_continuous.py": "c64eaaf2ba4d67b1656015bbc6e4716ea2b5aa8c9892e2c29f705b0decdee009",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/plan.json": "4c9403ea4d823daa7efea58a07cdbc01fc1be4e4ec7b151249a8a69207b2eb4e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-import-20261201/plan.json": "b1c3ce7def00f7012f0a626a18b6c1502fd015021940eb8182f6f7043431e423",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/plan.json": "4282db5c4cea87e394c2cfdcafddb093fac4dbff7fa8c3d937004a88a15dab70"
+  },
+  "git_inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-decelerating-reference-time-law-20261130/record-complete.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "93883f1b2e1e186ccf8add699840390087175b24",
+      "sha256": "0000ed210367b9b4795d6c077918d07996ba1d0b9417a6eba2e10a0902666da0"
+    }
+  },
+  "local_readonly_inputs_sha256": {
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-visual-reference-update-20261130/entry_v2.py": "eaef1cac147e14aa841346ec036e535376c1ce5ce80f9e58a137db329907ffbd",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/handoffs.json": "0b12a725fe83a8ed08fc5c2f970ac1cb7077fc895c291cbca65889924a53d64d",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/summary.json": "93e9caee6621b8185710525a13e86c920da8c01ef159ce973df1b3471ca81586",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/handoffs.json": "089fc2aad251dc292d7ec94c221cf374e2c163d98e15afcdd106a38cb8b987fc",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/summary.json": "b1bcd4c2437eb1f41f6edc98b11c076afa79e5f01c43dc43cfe0be2d4c1e214a"
+  },
+  "archive_cases": {
+    "fit-a": {
+      "seed": 90101,
+      "target": {
+        "x": 0.447,
+        "y": 0.0,
+        "z": 0.045000000000000005
+      },
+      "commands": 410,
+      "last": 2045
+    },
+    "fit-b": {
+      "seed": 90102,
+      "target": {
+        "x": 0.4435,
+        "y": 0.005,
+        "z": 0.047
+      },
+      "commands": 406,
+      "last": 2025
+    }
+  },
+  "sections": {
+    "失败与分母": "初次执行两槽历史连续基准通过，fit-a/control 经原前缀到 856，接受同刻历史 HOLD，在 tick0 第一条观测计算 tcp−goal 时遇 float 与 dict 相减 TypeError。日记与堆栈作为原件保留；执行进度按堆栈和固定控制流重建。旧私有目录为空。因此首次尝试 1、历史 HOLD 接受 1、候选新 joint_target 为 0、分支积分 0、完成 0/4。不得把前缀和基准积分计作干预积分。此前承诺的四条首次干预均可执行。",
+    "根因与原件": "冻结 record-complete.json 共五条登记（fit-a zero/update/two，fit-b zero/update），其中两个 zero 供四个开发分支共用；原六个数指先前测试项。zero result.target 是以 x/y/z 为键的 JSON object。np.asarray(mapping) 产生零维 object。物理入口缺少类型和身份校验，直到 HOLD 后才失败。两槽 zero 注册真值和归档实值逐字比对，fit-a/90101 为 [0.447,0.0,0.045000000000000005]，fit-b/90102 为 [0.4435,0.005,0.047]。",
+    "唯一修改与安全边界": "只在新 run_continuous.py 加入纯 CPU 输入解码，新增或补充对应测试。读取原 bytes 后先检验整份登记键及唯一性，再取两个 zero。目标必须为精确 x/y/z 三键的 mapping，每轴是数值且不是 bool 或数值字符串，按固定 x,y,z 顺序构造 float 向量，shape=(3,) 并全部 finite，按槽/seed 与同一锁定 runtime entry_v2.py 的 REGISTRATIONS 和历史 summary.aim_m 逐轴精确一致。静态读取固定注册或其等价已验哈希表示，避免导入会启动物理的模块；禁止使用 dict.values 顺序，禁止填默认值、强制接受畸形输入或重算目标。原命令序列顺序、tick 类型、五步网格、无重复、(7,) 数值有限逐条核验，fit-a 应有410 条 0..2045，fit-b 406 条 0..2025，二者覆盖 0..1915 并以原交接 HOLD 为起点。校验完成后将同一已验证 goal 向量传给 exercise；禁止修复时重新读取另一套目标。对所有两条 zero 完成预检后才可初始化首个新 backend、执行基准/前缀/HOLD 或创建分支记录。保持既有控制、时限、开爪、接触、光学标记、拒绝计数和 24 列门。",
+    "验证和继续执行": "先保存失效源或可逆 diff 并复核 plan.json 输入摘要。新增测试必须直接解码锁定 Git blob 的两个真实 zero 对象、打乱对象字段顺序、对缺轴/多轴/非数值/NaN/Inf/错误坐标或互换槽及坏网格/形状拒绝。用会抛错的 backend 初始化哨兵证明一槽异常在任何物理工作之前拒绝。原六个用例仍全绿、fresh 进程导入真实来源、ruff 导入检查无误。保存每槽目标/seed/发令数量的纯预检回执。原始尝试保持不变，在新私有目录启动受控四分支，各 1 次，用原连续前缀及历史 HOLD 重新建立真实缓存。不计已执行完毕的分支重试，因为原完成数为零。逐原门保存终止条件、首次窗口实测、两种速度判读及计数，冷读同一四分支原始资料。计划外新失败封存再规划；本轮只提出修复且尚无积分。限定路径提交推送并核验三方 SHA。"
+  },
+  "diagnostic_commands": [
+    "ROOT=\"/home/ningyd/文档/ChatGPT/BIGsmall\"",
+    "S=\"$ROOT/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201\"",
+    "R=\"$ROOT/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-target-shape-20261201\"",
+    "env -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" -m pytest -q -p no:cacheprovider \"$S/test_continuous.py\" \"$R/test_target_inputs.py\"",
+    "\"$ROOT/.venv/bin/ruff\" check --no-cache --select I \"$S/run_continuous.py\"",
+    "\"$ROOT/.venv/bin/python\" \"$S/run_continuous.py\" --candidate \"$ROOT/cache/worktrees/harness-candidate-v10-phase2-20261121\" --plan \"$S/plan.json\" --raw-output \"$FRESH_PRIVATE_DIR\" --output \"$R/result.json\""
+  ],
+  "completed_counterfactual_branches": 0,
+  "branch_physics_steps_before_plan": 0,
+  "observed_prior_holds_in_first_intervention_attempt": 1,
+  "remaining_first_counterfactual_branches": 4
+}

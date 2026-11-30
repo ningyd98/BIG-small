@@ -1,0 +1,32 @@
+{
+  "planner_model": "gpt-6.2-astra",
+  "round": "round-proposal-g1-continuous-import-20261201",
+  "status": "PLANNED",
+  "input_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/g1-continuous-import-red.txt": "34f4dd8f0822a4ead6b16811c4997e3805b56795625da7622db9257deb7f027c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/continuous-red.txt": "614d9e2e45d14b4388ad8ef6235a30d22856b8fcb6b67602e3afa447cb9d0576",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/run_continuous.py": "db74d5a1bb2a3727f467e9402d830312fbc9380dc426d45bc6a199b5c74d3019",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/test_continuous.py": "c64eaaf2ba4d67b1656015bbc6e4716ea2b5aa8c9892e2c29f705b0decdee009",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/plan.json": "4c9403ea4d823daa7efea58a07cdbc01fc1be4e4ec7b151249a8a69207b2eb4e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/diagnose.py": "5889f5dc8aedcc3ea532cc3b0ddbacc146cb2f43c6d7eae9817e69476b0265cc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/primary.json": "2afd3cbd48162683e1a599aa932a38b9988d851c005005bc5b93b0ed9dfb663e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/cold.json": "2afd3cbd48162683e1a599aa932a38b9988d851c005005bc5b93b0ed9dfb663e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/brake.py": "8f5dd654a24450dcbfd4b21687e5723578133e72fca2f01f8bac93b4e61243ae",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/cpu_checkpoint.py": "1d3cd450a846723b4971e5d15e666b61637a8d28a3289fe6802277435fd5fe2d"
+  },
+  "sections": {
+    "失败与根因": "pytest 收集 test_continuous.py 时，从 run_continuous.py 第 18 行导入 brake 失败，exit 为收集错误；物理积分和四个分支均为零。新入口只显式加入 DIAG_DIR。原依赖 diagnose 导入副作用才会加入冻结的 CPU 目录，导入排序后 brake 先解析，因而不可见。原始 trace 和失败源 SHA256 已固定。",
+    "唯一修复": "仅修改既有新入口 run_continuous.py 的本地依赖解析。用 Path(__file__).resolve().parent 的同级登记路径构造原 CPU 与诊断目录，在任何本地 import 之前显式置于 sys.path 前部。保留排序后的导入和原语义；禁止搬运模块、修改旧 brake/diagnose/cpu_checkpoint、用 pytest 环境变量临时补路径。保留修复前原始代码字节（在本轮另存源码或可逆 diff，登记摘要），不要修改旧计划及未通过日志。所有运动、数据字段、判断顺序、签发和四分支数沿用冻结计划。",
+    "验证": "先独立复核输入哈希。修复后在无 PYTHONPATH 的 fresh 解释器中仅加载 run_continuous，通过 sys.modules 的 __file__ 真实路径和 hash 逐个对齐原 brake、diagnose、cpu_checkpoint。限制导入只暴露本轮入口本身，不能预置上游目录。额外用空临时工作目录、独立 Python 运行相同检查。原有 pytest 六个参数展开项全部通过，ruff check --select I 无需 --fix，CLI --help 单独返回零。保留 stdout/stderr/退出码、前后 SHA、步骤报告和清单。后继真正的四条 CPU 支路按上一轮 plan.json 的独立前缀门和验收执行；本轮验证中使用的物理分支为零。任何后继新根因封存再由 Astra 规划，提交仅按明确路径并三方核 SHA。"
+  },
+  "commands": [
+    "ROOT=\"/home/ningyd/文档/ChatGPT/BIGsmall\"",
+    "S=\"$ROOT/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201\"",
+    "R=\"$ROOT/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-import-20261201\"",
+    "env -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" -I -B -c 'import hashlib, importlib, json, pathlib, sys; s=pathlib.Path(sys.argv[1]).resolve(); plan=json.loads(pathlib.Path(sys.argv[2]).read_bytes()); root=next(p for p in s.parents if (p/\".git\").exists()); sys.path.insert(0,str(s)); importlib.import_module(\"run_continuous\"); expected={n:next(root/p for p in plan[\"input_sha256\"] if p.endswith(\"/\"+n+\".py\")) for n in (\"brake\",\"diagnose\",\"cpu_checkpoint\")}; assert all(pathlib.Path(sys.modules[n].__file__).resolve()==p and hashlib.sha256(p.read_bytes()).hexdigest()==plan[\"input_sha256\"][str(p.relative_to(root))] for n,p in expected.items()); print({n:str(p) for n,p in expected.items()})' \"$S\" \"$R/plan.json\"",
+    "env -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" -m pytest -q -p no:cacheprovider \"$S/test_continuous.py\"",
+    "\"$ROOT/.venv/bin/ruff\" check --no-cache --select I \"$S/run_continuous.py\"",
+    "env -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" \"$S/run_continuous.py\" --help"
+  ],
+  "phase_physics_branches": 0
+}

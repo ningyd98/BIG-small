@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 G1 MuJoCo 制动对照。** 两处登记摆放各做一条有、无制动的原生开发积分，共 6,808 个干预步。两条制动轨迹和跨摆放比较都通过，两个对照均未满足严格减速，无禁碰。正式训练与硬件仍为零次。见 [四条对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/step-report.md)。
+
 **2026-12-01 G1 原生复算首步误差定位。** 直接恢复在两代 MuJoCo 后端的相同首步重现误差，重力前馈差量逐轴解释控制偏差。从原场景连续执行原命令时，两代与两处摆放均复现至交接后八步。当前为原轨迹诊断，候选对照与正式 G1 计数仍为零。见 [步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/step-report.md)。
 
 **2026-12-01 Dashboard 浏览器分组复验。** 43 个唯一用例身份均与原清单一致。常规 E2E 通过 42 项，单独开启的 MuJoCo E2E‑06 也通过。20 个研究输入字节校验一致；静态检查、54 项前端单测和 6 项入口契约通过。证据见 [分组报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-browser-routing-20261201/step-report.md) 与 [最终复验](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-browser-routing-lint-20261201/step-report.md)。

@@ -1,0 +1,147 @@
+{
+  "planner_model": "gpt-6.2-astra",
+  "round": "round-proposal-g1-continuous-cpu-branches-20261201",
+  "status": "PLANNED",
+  "sections": {
+    "依据与原始失败": "上一轮两份结果 SHA256 均为 2afd3cbd48162683e1a599aa932a38b9988d851c005005bc5b93b0ed9dfb663e。9ed09852 与 59772a83 各自从原初始状态连续执行，两个摆放直至交接+8 步均通过。直接在交接恢复时两代都出现相同首步误差。fit-a/b 的恢复与连续组交接前 q、dq、target、gain、前馈前控制、warmstart 逐轴差为零，首步七轴实写控制差与 bias/gain 差仅余 3.33e−17 / 9.02e−17 rad，含裁剪完整公式残差逐轴为零。结论限定为该首个控制差，之后的各步仍需正常物理积分。",
+    "范围与输入": "仅在本轮新目录实施继任 CPU 驱动、测试和精简报告；pin 并只读复用 diagnose.py 的真实新鲜场景及原命令前缀、brake.py 和原判读。保留旧脚本、旧计划、原归档及首失败。锁定 MuJoCo 3.3.7 引擎二进制、59772a83 后端、两槽相同端翼 XML/SI 参数和零修正条件，100% 原保护。历史 9ed 用于前置对照。测试权威、训练签发/正式现场与硬件均不在本轮。申请四个 CPU 开发分支，主实验各做一次。允许对同一原始结果两个独立进程冷读，不再跑四个物理分支。",
+    "先过双槽原轨迹门": "读取两个独立诊断原件并核验同 SHA，确认两代两槽的 0..交接+8 连续无 first_divergence，q/dq/ctrl/target/time/TCP/物体位置与姿态按原 <=1e−9 SI，接触身份、开爪与步号精确。进入新驱动后可单独做原命令基准（单独计数，与干预分支分开）；两槽前八步对照必须先通过方可执行四个分支。分支各自重新创建 59772a83 场景，按原注册 seed、pose、参数、live observer 时序真实走 [0,S) 历史命令并观察 0..S 每一步，通过完全相同的原门。S 为 fit-a/90101 的 856 或 fit-b/90102 的 864。保留该进程、该 backend 和同一 MjData，禁止 restore、拷贝派生缓存、把历史 ctrl/未来 q 补入活状态或在 live 上额外 forward。读取后续历史真值只用来验证独立对照，分支驱动器只接收前缀命令和当下五步名义目标。",
+    "交接的确切命令": "原同刻 ORDER 为 fit-a HOLD#149 后 joint_target#150，fit-b HOLD#150 后 joint_target#151。归档 HOLD 会把上一有效目标改为当时实测 q，最大变化 0.02159712510752062 / 0.03350299367201094 rad；随后旧 joint_target 每槽均与 HOLD 相差 0.0007233796296296502 rad。分支在 S 步仅执行已归属前动作的同刻 HOLD 一次，核验其 accepted、步/时间、实测 q、命令目标及顺序，且不积分。此时不得再执行旧轨迹的同刻 joint_target。新命令流 tick0 与刚接受的 HOLD 完全相同，由原 backend 实际发出并回读一次；这条零增量 joint_target 保留为 tick0 的接受记录，绝不额外再 HOLD。下一条真实物理步从 S 到 S+1，以此时真实缓存、当前命令和原后端计算控制。记录同刻和首步完整 q/dq/ctrl/目标，原历史对照与新分支从此允许不同。首拒若早于发令则按实际次数记录。",
+    "四条分支与物理门": "固定命名 fit-a/zero/control、fit-a/zero/brake、fit-b/zero/control、fit-b/zero/brake。对照与制动共用同一重定时 zero 名义发令，区别仅为固定的 16 mm 离散刹车。两槽登记目标分别 (0.447,0,0.045000000000000005) m 和 (0.4435,0.005,0.047) m，核对原记录。每步用独立 scratch 得到实际积分态的 TCP 到该槽当时登记目标的世界系距离；当前反馈仅是条件目标，这轮未采集实时视觉。每八步查首次 ≤16 mm 触发（对照也报告经过时刻、制动标记 false），获得首个 ≤15 mm 的反馈起点 S+r 后收齐九个逐物理步端点 r..r+8。逐项存实际距离、前一反馈距离、全程最小距离、绝对/相对步，关节/夹爪量和速度、原始接触对、世界系 TCP/物体、跟踪误差及命令。运动范围、开爪、两指各≥35mm、禁碰、原 clip/速度 0.5 rad/s、加速度 0.5/0.3 rad/s²、关节 0.001 rad 裕量、真实请求接受一致、1920 步/8s 物理时限，均沿用上轮定义；注明 CPU 墙钟与物理时长。每步先判拒绝，发生首拒即停，最迟首窗+8 或时限，绝不另找邻窗。拒绝是预期科研结果，只终止对应分支；前缀或数值实现新故障须保全并按流程重新规划。",
+    "24 量与资格": "固定列序为 7 个臂 q、7 个臂 dq、2 指 q、2 指 dq、世界 TCP−当步物体几何中心 3、世界 TCP 线速度 3，共24。旧 cpu_checkpoint.branch 把两指位置夹在臂 q 与 dq 之间，旧支路只作实现参考。用 scratch 中当步 MjData 读真实 MuJoCo 世界系 site 线速度；另从同一实际 q/dq 采用原模板的 FK(q+dq/240)−FK(q) 乘 240 导出兼容速度，记录两者差值及同一门的两套判定，禁止混作同源速度或挑较好结果。按 9 步真实速度 2.5<v≤20 mm/s、vz<0、对首向≤18°、八个差分严格降低；每对同条件跨放置独立验同一时序 24 分量原容差及每点≤18°，每个门分项报告。对未收齐窗口报告拒绝步和实际分母，禁止把拒绝前观测补成成功窗。只报告 CPU 开发反事实和未知光学/签发，不更新正式指标。",
+    "验证和交付": "测试须覆盖前缀排除 S 时刻新动作、HOLD exactly once、零增量仍经真实发令、旧 joint_target 排除、首步物理时钟、24 单位/列顺序、对照/制动配对命名、在首次物理/命令拒绝停止、末窗/1920 步边界。主实验前冻结新程序和测试摘要。每槽每分支记录 prefix 步、交接命令、申请/开始/完整窗/合格/按原因拒绝/中断数量；区分基准复算、四分支实际积分、正式/硬件/付费 0。完整逐步原始数据留新私有目录，本轮放清单摘要、逐点首窗和首次拒绝、冷读/校验、步骤报告和阶段总结。核对父输入传递 SHA、按明确路径提交推送，验证本地、上游与远端 SHA。"
+  },
+  "root_inputs_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/primary.json": "2afd3cbd48162683e1a599aa932a38b9988d851c005005bc5b93b0ed9dfb663e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/cold.json": "2afd3cbd48162683e1a599aa932a38b9988d851c005005bc5b93b0ed9dfb663e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/diagnose.py": "5889f5dc8aedcc3ea532cc3b0ddbacc146cb2f43c6d7eae9817e69476b0265cc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201/plan.json": "7f8cf6bc0631fdc6c08567ea3246c5707bcdccf31cc9900cfa970636044c1a6c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/cpu_checkpoint.py": "1d3cd450a846723b4971e5d15e666b61637a8d28a3289fe6802277435fd5fe2d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/brake.py": "8f5dd654a24450dcbfd4b21687e5723578133e72fca2f01f8bac93b4e61243ae",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/plan.json": "4282db5c4cea87e394c2cfdcafddb093fac4dbff7fa8c3d937004a88a15dab70",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/analyze.py": "7f2b53ac1756c18090d31de58de3b292182bffe76e94d32aa6b9254baa299e57",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/plan.json": "a585a094ec884ebc3e66e9f34c600a864930ede4c98f9dc1bdaf6ad62968a1c0",
+    "cache/research/proposal-all-tests-sol62-20261130/g1-cpu-native-01.txt": "81241f9aee4b820859e7c7ba0ae27e60287ae1f08a5779e7234676cb178de3d8"
+  },
+  "git_inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-fixed-event-force-balance-20261130/plan.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "05d5649eb0508ed724ea520e2ea9807b7ca08024",
+      "sha256": "ccf2801af5f1d660250c44302199f58fb7b54210c3f105900af0fdbe538af99c"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-skill-handoff-20261125/handoff-physics-native.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "17a33d9ac8fcfafa55b4231592c46da8f84b6cf4",
+      "sha256": "ed914843bd0c2c73a3d3f6fb10b17611684753988ec5e6181bcccd093433fe2c"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-braking-envelope-20261125/brake-physics-replay.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "05356c3ef0085f7788c0b7bec838bdb1f5ec2604",
+      "sha256": "f13b5ea7469b706b6cd4dffe786235a4bdefdd504e99d9756e8250214197a6f7"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-decelerating-reference-time-law-20261130/reference.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "eb106cf4ef66b249cd3694763841999b1c33098b",
+      "sha256": "e7fea2dd08a25bb59c516b17160083b4676a9c17bb69e92f008e6c92c04ec3c1"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-decelerating-reference-time-law-20261130/record-complete.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "93883f1b2e1e186ccf8add699840390087175b24",
+      "sha256": "0000ed210367b9b4795d6c077918d07996ba1d0b9417a6eba2e10a0902666da0"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-decelerating-reference-time-law-20261130/record.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "ba843acbe887626738421b5679bfb3fabd82fdda",
+      "sha256": "5af347f2afc7528d49104fc58912d92d53e865ebae9106269733d6409bb9e7aa"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-endwing-execution-recipes-20261130/build.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "a2cc8786d610cf2bf11c0abc729c60dcdcc1382e",
+      "sha256": "a56b5ea113fc0dd9534d7914af2d198a866a5c2d943e0bbeb4ebc6b791b98594"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-endwing-execution-recipes-20261130/fit-a.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "0fce799e09c0c89e68b672dd3035144ec01fa844",
+      "sha256": "d2288d1c632036945ba4cd3a37c8a7579b4279827c9b443b8b84cb915ded2ed9"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-endwing-execution-recipes-20261130/fit-b.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "050fba0d524bb9f43915008905b0dcf27764737f",
+      "sha256": "f14d9f02872715879953b4e071575e32b50c799729753f77ba8894282a5864c1"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-endwing-execution-recipes-20261130/step-report.md": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "34dbf950afc1722b58ff7132b0c377d1accbc77d",
+      "sha256": "fa1e06d4badad0102de72099f5cb292322ce392710053cb7e32d8a3d37d12a6e"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-braking-envelope-20261125/brake-physics-step-report.md": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "a031540ff57569f71afceb0fe9b20950c0933664",
+      "sha256": "40225541603c982c4b82ddc3f2263d6d59547f69e9b29446254a44b326516d30"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-execution-release-consumption-20261130/step-report.md": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "68c2240a21b4470e48618c06179510845d8b1e2c",
+      "sha256": "e507233e7fbad52ad8b299744983cb7a875d723f294fbbede71124cbd6d87960"
+    },
+    "scripts/graduation/g1_training_live_session.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "2ba835cab1d7225d5a7805be4738ae7a972218c4",
+      "sha256": "8360567230f9ef32a98bcc6b6122a04afb7ba7b2e2ae3dfad1d4797db62d6587"
+    },
+    "scripts/graduation/g1_training_endwing_recipe.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "31227f346882ee6d091267c75c2fede4ff941935",
+      "sha256": "fc41160d3a9321077dce668fd6b50dc6db5689438b19bf75ddbe8eb32f1751db"
+    },
+    "src/cloud_edge_robot_arm/research/training_execution_release.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "3772b9f20f392cb3ce7436a404ec255e89b4b6e9",
+      "sha256": "b4141d3ae116fc65eb47692430ab66492e78dca7d9d640fdd8e113e7fc32b802"
+    },
+    "scripts/collect_native_calibration.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "9f47d381ed3217be2a87a8d462888be850109bff",
+      "sha256": "90bc5da383b9c928e4f6bac1d2504fa13a4249264992d2945acf0b7fda4f29e0"
+    }
+  },
+  "local_readonly_inputs_sha256": {
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/runtime-build.json": "59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "74f405dd26a96bee86d3f4cf7bb9bdb847877667ff40d57bb2f55a1f49eca2c7",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/restart.npz": "42fcde31fc25af4aae9d0a0e1fd86b0bd394e0d889545120c2cb9296fce292e1",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/normal.npz": "1e7930fea8b49443b1c9259e780a48c1613e3f08c3f91216aefb9094ec1d2540",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/commands.json": "1b349f17ccfa4c0da6f819b25104b7d10aa0d48925af403a6ae16604c3845da3",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/handoffs.json": "0b12a725fe83a8ed08fc5c2f970ac1cb7077fc895c291cbca65889924a53d64d",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/actions.json": "f92b24cff0a049fd423a6ba20957406579fabb78e8b07a06da5ffebd294bd36b",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/summary.json": "93e9caee6621b8185710525a13e86c920da8c01ef159ce973df1b3471ca81586",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/restart.npz": "ea3c289dddc9e8c692f0ac561aca6090dffde895386b1da07442084da5ab9ecf",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/normal.npz": "1af2da9c8b94e3c88e1688cebd1ebcb6cfdb7802ef00b1ae908441dd9ae0d45f",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/commands.json": "25a02b203ad3722c1d4c38b16b954b49f2ec3913f893e0941683fd8f5e3af332",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/handoffs.json": "089fc2aad251dc292d7ec94c221cf374e2c163d98e15afcdd106a38cb8b987fc",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/actions.json": "08791012faf30cf3a800b67b8ba096c98fe838f1bb5f91f87513d7492755cf55",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/summary.json": "b1bcd4c2437eb1f41f6edc98b11c076afa79e5f01c43dc43cfe0be2d4c1e214a",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "4d6dd9e0b92efab1b3895aa66473cb739e46558b3b47260caeec114a638f7bf4",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/contact-manifolds.json.gz": "05353749ed6dcc03a081c459d6e4d297df18fe0a33862c09edafb46a167ecd29",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/contact-manifolds.json.gz": "21500ff86add624b71c14686718aad9da5e8e1b3c974ac12d8763190967f56b5",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/runtime-build.json": "9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-visual-reference-update-20261130/entry_v2.py": "eaef1cac147e14aa841346ec036e535376c1ce5ce80f9e58a137db329907ffbd",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-visual-reference-update-20261130/causal_reference.py": "4046442551651be3cdf76675de3b07fe78b5b511b82318fef6ba7ca765dd597d",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/visual_servo.py": "2813991031555101b9a174f1fcad0b4722eb6882d66da568192e54956d204052",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/scripts/graduation/g1_training_live_session.py": "8360567230f9ef32a98bcc6b6122a04afb7ba7b2e2ae3dfad1d4797db62d6587",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/src/cloud_edge_robot_arm/research/training_execution_release.py": "b4141d3ae116fc65eb47692430ab66492e78dca7d9d640fdd8e113e7fc32b802",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/src/cloud_edge_robot_arm/research/training_measurement_contract.py": "4908f7d2ce1021b2d9b5443d88f9cc28d8863f87921a8940122e03c69de8ac57"
+  },
+  "implementation_commands": [
+    "ROOT=\"/home/ningyd/文档/ChatGPT/BIGsmall\"",
+    "R=\"$ROOT/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201\"",
+    "CAND=\"$ROOT/cache/worktrees/harness-candidate-v10-phase2-20261121\"",
+    "PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" -m pytest -q -p no:cacheprovider \"$R/test_continuous.py\"",
+    "PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" \"$R/run_continuous.py\" --candidate \"$CAND\" --plan \"$R/plan.json\" --raw-output \"$FRESH_PRIVATE_DIR\" --output \"$R/result.json\"",
+    "PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" \"$R/readback.py\" --raw \"$FRESH_PRIVATE_DIR\" --result \"$R/result.json\" --output \"$R/independent.json\""
+  ],
+  "authorized_cpu_branches": 4,
+  "new_native_training_trials": 0,
+  "formal_trials": 0
+}
