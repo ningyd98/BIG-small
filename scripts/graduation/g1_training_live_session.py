@@ -193,8 +193,100 @@ def run_bound_training_approach(handoff, app, episode, trace):
             hashlib.sha256(path.read_bytes()).hexdigest()==doc["sources_sha256"][key],
             "foreign training entry")
     with bind_approach(handoff,app,episode) as (session,read_exposure):
+        from datetime import UTC, datetime
+        require(episode.pending_dispatch is not None and datetime.now(UTC) < episode.pending_dispatch[1],
+                "optical dispatch expired before V2 entry")
+        episode.owner.current()
         return entry_v2.run_registered_approach(
             episode.backend,role="train",case=doc["case"]["id"],
             episode_id=episode.backend._episode_id,session=session,trace=trace,
             read_exposure=read_exposure,
         )
+
+
+def window_observation(meter, trace, episode_id):
+    """Count the first window's clocked rows, separately from safety and success."""
+    end = meter.receipt()["window_end"]
+    if end is None:
+        return {"status": "NO_FIRST_WINDOW", "rows": 0}
+    rows = [row for row in trace.states if end-8 <= row["physics_step"] <= end]
+    complete = (not trace.evidence_errors
+                and [row["physics_step"] for row in rows] == list(range(end-8,end+1))
+                and all(row["episode_id"] == episode_id for row in rows)
+                and all(abs(row["sim_time_s"]-rows[0]["sim_time_s"]-i/240) <= 1e-9
+                        for i,row in enumerate(rows)))
+    return {"status": "NINE_ROWS_RECORDED" if complete else "INCOMPLETE",
+            "start": end-8, "end": end, "rows": len(rows)}
+
+
+def dispatch_worker_approach(robot, app, prepared, *, object_id, resolved_target,
+                             timeout_ms, tcp_velocity, acceleration):
+    """Leaf reached through the normal SkillExecutor. A measurement ends the prefix."""
+    live = collection._live(app)
+    backend = robot._backend
+    meter = getattr(backend, "_training_slot_meter", None)
+    require(meter is not None and live.robot is robot and live.backend is backend,
+            "training meter or live worker robot differs")
+    trace = None
+    evidence = {"skill": "APPROACH", "slot": meter.slot, "execution_admitted": False}
+    try:
+        meter.check()
+        job = live.repository.get_job(live.job_id)
+        prepared.verify_job(job)
+        execution = live.registered_execution
+        require(live.registered_dispatch is None and isinstance(execution, dict)
+                and execution["index"] == 1 and execution["dispatch_step"] == backend.total_physics_steps
+                and live.recorder is not None and live.recorder._action_stack,
+                "original active collection executor span required")
+        original = getattr(robot._visual_servo_session, "sample", None)
+        require(inspect.isfunction(original), "same-action optical PRE and servo session required")
+        episode = inspect.getclosurevars(original).nonlocals.get("self")
+        require(type(episode) is g1_complete_worker.ClearanceEpisode, "original clearance episode required")
+        from scripts.graduation.g1_training_verified_owner import _RegisteredOwner
+        require(type(episode.owner) is _RegisteredOwner and episode.owner._prepared is prepared
+                and episode.owner._borrowed._app is app, "optical owner belongs to another worker")
+        lease = episode.owner.current()
+        require((lease.job_id,lease.lease_id,lease.worker_id,lease.attempt) ==
+                (job.job_id,job.lease_id,live.worker.worker_id,1), "optical lease fence differs")
+        require(episode.executor.executor is live.executor, "optical executor differs")
+        frame = episode.stage_source()
+        native_frame = live.recorder.last_captured_frame.observation
+        require(episode.pending_dispatch is not None and episode.pending_dispatch[0] is frame
+                and execution["binding_sha256"] == episode.pending_binding
+                and execution["pre_capture"] == live.recorder.current_capture()
+                and (frame.frame_id,frame.checksum_sha256,frame.episode_id) ==
+                    (native_frame.frame_id,native_frame.checksum_sha256,backend._episode_id),
+                "native and optical dispatch sources differ")
+        from datetime import UTC, datetime
+        require(datetime.now(UTC) < episode.pending_dispatch[1], "optical dispatch expired")
+        import entry_v2
+        doc = json.loads(prepared.handoff.allocation_bytes)
+        key = doc["runtime_source_roles"]["training_entry"]
+        path = Path(entry_v2.__file__).resolve()
+        require(path == prepared.handoff.runtime_root/key and
+                hashlib.sha256(path.read_bytes()).hexdigest() == doc["sources_sha256"][key],
+                "foreign V2 training source")
+        seed, endpoint = entry_v2.REGISTRATIONS[meter.slot]
+        require(object_id == "object" and resolved_target is not None and
+                max(abs(a-b) for a,b in zip((resolved_target.x,resolved_target.y,resolved_target.z),
+                                            endpoint,strict=True)) <= 1e-12 and
+                (timeout_ms,tcp_velocity,acceleration) == (10000,.15,.5) and
+                backend._scenario.seed == seed, "grounded APPROACH differs from registered V2 command")
+        trace = entry_v2.TrainingTrace()
+        outcome = run_bound_training_approach(prepared.handoff,app,episode,trace)
+        evidence["v2_success"] = outcome.success
+        evidence["v2_error"] = outcome.error_code
+        # This bounded measurement cannot be an eight-skill completion or enter
+        # the full-horizon servo padding, even if V2 returned normally.
+        meter.reject("bounded training APPROACH returned")
+    except BaseException as exc:
+        meter.stop(str(exc))
+        evidence["first_stop"] = meter.stop_reason
+        evidence["exception"] = f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        if trace is not None:
+            evidence["window"] = window_observation(meter,trace,backend._episode_id)
+            evidence["trace"] = dict(identity=trace.identity,states=trace.states,commands=trace.commands,
+                                     feedback=trace.feedback,terminal=trace.terminal,errors=trace.evidence_errors)
+        live.progress["training_approach_result"] = evidence

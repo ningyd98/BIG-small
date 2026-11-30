@@ -118,6 +118,13 @@ class MuJoCoSkillRobot:
         tcp_velocity: float | None = None,
         acceleration: float | None = None,
     ) -> ActionResult:
+        context = getattr(self, "_training_approach_context", None)
+        if context is not None:
+            from scripts.graduation.g1_training_live_session import dispatch_worker_approach
+            return dispatch_worker_approach(
+                self, *context, object_id=object_id, resolved_target=resolved_target,
+                timeout_ms=timeout_ms, tcp_velocity=tcp_velocity, acceleration=acceleration,
+            )
         return self._move(
             "APPROACH", resolved_target, timeout_ms=timeout_ms,
             tcp_velocity=tcp_velocity, acceleration=acceleration,

@@ -2733,6 +2733,15 @@ class NativeCollectionApplication:
                     resources.config.model_path, self.check_active, enforce_stages=True,
                 )
             live.robot = MuJoCoSkillRobot(live.backend)
+            if resources.training_protocol is not None:
+                from scripts.graduation.g1_training_candidate import prepare_candidate
+
+                tree = next(parent for parent in Path(config.model_path).resolve().parents
+                            if parent.name == "runtime-source")
+                prepared = prepare_candidate(tree, self.policy["registered_training_derivation"],
+                                             self.policy["registered_training_slot"])
+                prepared.verify_job(job)
+                live.robot._training_approach_context = (self, prepared)
             live.executor = SkillExecutor(robot=live.robot, registry=SkillRegistry.default())
             png_level = self.policy.get("png_compress_level", 6)
             live.capture = MuJoCoCaptureSession(
