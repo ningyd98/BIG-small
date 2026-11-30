@@ -23,6 +23,27 @@ class PreparedTrainingTask:
     protocol_path: object
     handoff: object
 
+    def prepare_scene(self, job):
+        """Resolve the registered scene without constructing or resetting a backend."""
+        from cloud_edge_robot_arm.contracts import Pose
+        from cloud_edge_robot_arm.simulation.models import PhysicalScenarioConfig
+
+        self.verify_job(job)
+        fixed = json.loads(self.protocol_bytes)["fixed"]
+        x, y, z = fixed["reset_fixture_center_m"]
+        return PhysicalScenarioConfig(scenario_id=fixed["scene_id"], seed=fixed["seed"],
+            object_pose=Pose(x=x, y=y, z=z), object_yaw_rad=fixed["yaw_rad"],
+            object_mass_kg=fixed["physical_object_mass_kg"])
+
+    def verify_job(self, job):
+        from scripts.graduation.g1_training_startup_transaction import target_from_prepared
+        return target_from_prepared(self).worker_target(job)
+
+    def borrow_owner(self, app, *, issuer_template, placement_registration):
+        from scripts.graduation.g1_training_verified_owner import borrow_registered_owner
+        return borrow_registered_owner(self, app, issuer_template=issuer_template,
+                                      placement_registration=placement_registration)
+
     def verify_current_signing_source(self, app):
         from scripts.graduation.g1_training_signing_source import verify_native_source
         return verify_native_source(self, app)

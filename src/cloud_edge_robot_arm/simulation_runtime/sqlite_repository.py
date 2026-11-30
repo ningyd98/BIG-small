@@ -969,9 +969,12 @@ class SQLiteSimulationJobRepository:
     def acquire_lease(
         self, *, worker_id: str, backend: str, lease_ttl_seconds: int,
         target: tuple[str, str, str] | None = None,
+        target_manifest_id: str | None = None,
     ) -> SimulationJobLease | None:
         with self.publication_guard():
             session = _current_session(self)
+            if target is None and target_manifest_id is not None:
+                raise ValueError("manifest requires a specific job")
             if target is not None and (session is not None or type(lease_ttl_seconds) is not int or lease_ttl_seconds <= 0):
                 raise ValueError("targeted lease requires positive UTC lease")
             if session is not None:
@@ -986,12 +989,13 @@ class SQLiteSimulationJobRepository:
                     worker_id=worker_id,
                     backend=backend,
                     lease_ttl_seconds=lease_ttl_seconds,
-                    target=target,
+                    target=target, target_manifest_id=target_manifest_id,
                 )
 
     def _acquire_lease_unlocked(
         self, *, worker_id: str, backend: str, lease_ttl_seconds: int,
         target: tuple[str, str, str] | None = None,
+        target_manifest_id: str | None = None,
     ) -> SimulationJobLease | None:
         self._require_active_writer()
         self._initialize()
@@ -1006,6 +1010,9 @@ class SQLiteSimulationJobRepository:
             if target is not None:
                 restriction = " AND job_id=? AND run_id=? AND reproducibility_hash=? AND attempt=0 AND cancel_requested=0"
                 params.extend(target)
+                if target_manifest_id is not None:
+                    restriction += " AND manifest_id=?"
+                    params.append(target_manifest_id)
             row = conn.execute(
                 f"""
                 SELECT * FROM simulation_jobs

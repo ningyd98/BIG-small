@@ -148,7 +148,8 @@ class SimulationWorker:
         self._native_clock_prefix_application: object | None = None
         self._native_collection_application: object | None = None
 
-    def acquire_pre_attempt_lease(self, *, job_id: str, run_id: str, reproducibility_hash: str):
+    def acquire_pre_attempt_lease(self, *, job_id: str, run_id: str, reproducibility_hash: str,
+                                  manifest_id: str | None = None):
         """Select a specific queued SQLite job without starting an attempt or a backend."""
         from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import SQLiteSimulationJobRepository
 
@@ -158,7 +159,7 @@ class SimulationWorker:
             raise ValueError("targeted preparation requires SQLite UTC worker")
         return self.repository.acquire_lease(
             worker_id=self.worker_id, backend=self.backend, lease_ttl_seconds=self.lease_ttl_seconds,
-            target=(job_id, run_id, reproducibility_hash),
+            target=(job_id, run_id, reproducibility_hash), target_manifest_id=manifest_id,
         )
 
     def poll_once(self) -> bool:

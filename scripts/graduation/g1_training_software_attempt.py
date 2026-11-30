@@ -2,9 +2,24 @@
 import hashlib
 import json
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass
 
 from scripts.graduation.g1_training_startup_transaction import prepare_training_target
+
+
+@dataclass(frozen=True)
+class SoftwareTarget:
+    run_id: str
+    scene_id: str
+    seed: int
+    protocol_sha256: str
+
+    def worker_target(self, job):
+        if (job.batch_id != "g1-software-only" or job.control_mode != "TEST_APPROACH_LEASE"
+                or (job.run_id, job.scenario_id, job.seed, job.backend, job.reproducibility_hash)
+                != (self.run_id, self.scene_id, self.seed, "MUJOCO", self.protocol_sha256)):
+            raise ValueError("software test identity differs")
+        return dict(job_id=job.job_id, run_id=self.run_id, reproducibility_hash=self.protocol_sha256)
 
 
 def prepare_software_target(repo, **identity):
@@ -17,8 +32,8 @@ def prepare_software_target(repo, **identity):
             or protocol["action_scope"] != "APPROACH"):
         raise ValueError("training protocol role or action scope invalid")
     digest = hashlib.sha256(("software-test:" + target.protocol_sha256).encode()).hexdigest()
-    return replace(target, run_id="software-test:" + target.run_id,
-                   scene_id="software-test:" + target.scene_id, protocol_sha256=digest)
+    return SoftwareTarget("software-test:" + target.run_id, "software-test:" + target.scene_id,
+                          target.seed, digest)
 
 
 @contextmanager

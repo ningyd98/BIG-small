@@ -1,4 +1,5 @@
 """Bind an issued training slot to a worker target, before any job or lease mutation."""
+import hashlib
 import json
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -15,12 +16,14 @@ class TrainingStartupTarget:
     task_id: str
     plan_id: str
 
+    allocation_sha256: str
+
     def worker_target(self, job):
-        if (job.run_id, job.scenario_id, job.seed, job.backend, job.reproducibility_hash) != (
-            self.run_id, self.scene_id, self.seed, "MUJOCO", self.protocol_sha256
+        if (job.run_id, job.scenario_id, job.seed, job.backend, job.reproducibility_hash, job.manifest_id) != (
+            self.run_id, self.scene_id, self.seed, "MUJOCO", self.allocation_sha256, self.protocol_sha256
         ):
             raise ValueError("registered startup job identity differs")
-        return dict(job_id=job.job_id, run_id=self.run_id, reproducibility_hash=self.protocol_sha256)
+        return dict(job_id=job.job_id, run_id=self.run_id, reproducibility_hash=self.allocation_sha256, manifest_id=self.protocol_sha256)
 
     @contextmanager
     def lease_existing_job(self, worker, job_id):
@@ -37,8 +40,20 @@ class TrainingStartupTarget:
             repository.close_pre_attempt_lease(job_id, worker_id=worker.worker_id, lease_id=lease.lease_id)
 
 
-def prepare_training_target(repo, **identity):
-    prepared = from_training_startup(repo, **identity)
-    fixed = json.loads(prepared.protocol_bytes)["fixed"]
+def target_from_prepared(prepared):
+    protocol = json.loads(prepared.protocol_bytes)
+    checksum = hashlib.sha256(prepared.protocol_bytes).hexdigest()
+    allocation_sha = hashlib.sha256(prepared.handoff.allocation_bytes).hexdigest()
+    fixed = protocol["fixed"]
+    if (prepared.protocol_path.read_bytes() != prepared.protocol_bytes
+            or prepared.handoff.allocation_path.read_bytes() != prepared.handoff.allocation_bytes
+            or protocol["allocation_sha256"] != allocation_sha
+            or protocol["batch_sha256"] != prepared.handoff.batch_sha256
+            or protocol["registration_sha256"] != prepared.handoff.registration_sha256):
+        raise ValueError("startup parent allocation differs")
     return TrainingStartupTarget(fixed["run_id"], fixed["scene_id"], fixed["seed"],
-                                 identity["protocol_sha"], fixed["task_id"], fixed["plan_id"])
+                                 checksum, fixed["task_id"], fixed["plan_id"], allocation_sha)
+
+
+def prepare_training_target(repo, **identity):
+    return target_from_prepared(from_training_startup(repo, **identity))

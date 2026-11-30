@@ -34,6 +34,7 @@ def verify_native_source(prepared, app):
     allocation = json.loads(prepared.handoff.allocation_bytes)
     fixed = protocol["fixed"]
     job = live.repository.get_job(live.job_id)
+    prepared.verify_job(job)
     lease = check_component_lease(live.worker, job, live.worker_origin[1], expected_attempt=1)
     _verify_resources(live, allocation["case"], protocol["allocation_sha256"], lease, job,
                       allocation["geometry"])
