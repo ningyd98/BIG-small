@@ -1,22 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
-
-const evidenceRoot = path.resolve(
-  process.cwd(),
-  "../artifacts/research/process/20261004-ced-development/t17b-ui-module/browser",
-);
 
 test("a registered missing source stays NOT_RUN with unavailable denominators", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto("/simulation/research?run_id=missing-source");
   await expect(page.getByText("N/A 组配对 / N/A 条全部分配")).toBeVisible();
   await expect(page.getByText(/缺失来源.*protocol/)).toBeVisible();
   await expect(page.getByText(/正式验收.*false/)).toBeVisible();
   await expect(page.getByText("研究验收通过", { exact: true })).toHaveCount(0);
   await page.screenshot({
-    path: path.join(evidenceRoot, "missing-source.png"),
+    path: testInfo.outputPath("missing-source.png"),
   });
 });
 
@@ -35,7 +29,7 @@ test("unknown run identity is rejected without a result or experiment submission
 
 test("software fixture preserves every blocked original in the page and real export", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto("/simulation/research?run_id=software-smoke-600");
   await expect(page.getByText("600 组配对 / 4200 条全部分配")).toBeVisible({
     timeout: 30000,
@@ -54,11 +48,11 @@ test("software fixture preserves every blocked original in the page and real exp
     page.waitForEvent("download"),
     page.getByRole("link", { name: "导出同分母 JSON" }).click(),
   ]);
-  const destination = path.join(evidenceRoot, "software-smoke-600.export.json");
+  const destination = testInfo.outputPath("software-smoke-600.export.json");
   await download.saveAs(destination);
   expect(JSON.parse(readFileSync(destination, "utf-8"))).toEqual(view);
   writeFileSync(
-    path.join(evidenceRoot, "observed-summary.json"),
+    testInfo.outputPath("observed-summary.json"),
     JSON.stringify(
       {
         scope: view.scope,
@@ -75,5 +69,5 @@ test("software fixture preserves every blocked original in the page and real exp
       2,
     ) + "\n",
   );
-  await page.screenshot({ path: path.join(evidenceRoot, "software-only.png") });
+  await page.screenshot({ path: testInfo.outputPath("software-only.png") });
 });

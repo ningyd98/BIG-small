@@ -11,7 +11,7 @@ export default defineConfig({
   testMatch: "**/research-evidence.spec.ts",
   timeout: 60000,
   workers: 1,
-  outputDir: path.join(evidenceRoot, "test-results"),
+  outputDir: "test-results/research",
   use: {
     baseURL: "http://127.0.0.1:5199",
     trace: "retain-on-failure",

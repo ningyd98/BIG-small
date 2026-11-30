@@ -44,6 +44,8 @@ if (!existsSync(summaryPath)) {
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  testIgnore: ["**/research-evidence.spec.ts", "**/rgbd-datasets.spec.ts"],
+  outputDir: "test-results/console",
   timeout: 45_000,
   use: {
     baseURL: "http://127.0.0.1:5173",
