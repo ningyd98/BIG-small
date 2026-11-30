@@ -2722,12 +2722,7 @@ class NativeCollectionApplication:
             config = resources.config
             live.config_json = canonical(config.model_dump(mode="json"))
             live.backend = resources.backend
-            if resources.training_protocol is not None:
-                p = resources.training_protocol
-                if (digest(self.protocol["role"]) != p["role_sha256"]
-                        or digest(self.protocol["assignments"][0]) != p["proposal_sha256"]):
-                    raise ValueError("native compiler digest convention differs from issued training contract")
-                raise ValueError("issued training build is prepare-only; execution release required")
+            resources.require_execution_release(self.protocol)
             live.robot = MuJoCoSkillRobot(live.backend)
             live.executor = SkillExecutor(robot=live.robot, registry=SkillRegistry.default())
             png_level = self.policy.get("png_compress_level", 6)
@@ -2808,7 +2803,7 @@ class NativeCollectionApplication:
                             task_id=resources.task_id,
                             plan_id=resources.plan_id,
                             lease=lease,
-                            role_sha256=digest(self.protocol["role"]),
+                            role_sha256=resources.compiler_role(self.protocol),
                         ),
                         geometry=self.protocol["geometry"],
                         source_hashes=self.protocol["source_hashes"],

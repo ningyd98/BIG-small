@@ -1,11 +1,18 @@
 """Construct native worker resources without initializing a model or issuing a contract."""
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from pathlib import Path
 
 from cloud_edge_robot_arm.contracts import Pose
 from cloud_edge_robot_arm.simulation.config import SimulatorConfig
 from cloud_edge_robot_arm.simulation.models import PhysicalScenarioConfig
 from cloud_edge_robot_arm.simulation.mujoco.backend import MuJoCoPhysicsBackend
+
+
+if TYPE_CHECKING:
+    from cloud_edge_robot_arm.research.training_contract_digests import TrainingCommitments
 
 
 @dataclass(frozen=True)
@@ -16,6 +23,20 @@ class NativeResources:
     task_id: str
     plan_id: str
     training_protocol: dict | None = None
+    commitments: TrainingCommitments | None = None
+
+    def compiler_role(self, recipe):
+        from cloud_edge_robot_arm.research.native_calibration_collection import digest
+        if self.training_protocol is None:
+            return digest(recipe["role"])
+        if self.commitments is None:
+            raise ValueError("missing training commitments")
+        return self.commitments.check_recipe(recipe)
+
+    def require_execution_release(self, recipe):
+        if self.training_protocol is not None:
+            self.compiler_role(recipe)
+            raise ValueError("issued training build is prepare-only; execution release required")
 
 
 def select_native_resources(job, recipe, *, application_id, output):
@@ -43,8 +64,12 @@ def select_native_resources(job, recipe, *, application_id, output):
     directory = private / "startup-protocols/train-supervised-fit"
     idx = pinned(directory/"index.json","f073ff2124d0c0f0b116540d6c099a31b581720e468348f82caeff1555481125")
     entry, = (row for row in idx["cases"] if row["case"] == slot)
-    p = pinned(directory/entry["protocol_file"], entry["sha256"])
-    allocation = pinned(private/"batches/train-supervised-fit"/slot/"allocation.json",p["allocation_sha256"])
+    from cloud_edge_robot_arm.research.training_contract_digests import bind_commitments, decode_parent
+    protocol_bytes = (directory/entry["protocol_file"]).read_bytes()
+    p = decode_parent(protocol_bytes, entry["sha256"])
+    allocation_bytes = (private/"batches/train-supervised-fit"/slot/"allocation.json").read_bytes()
+    allocation = decode_parent(allocation_bytes, p["allocation_sha256"])
+    commitments = bind_commitments(protocol_bytes, entry["sha256"], allocation_bytes, recipe)
     generation = p["runtime_build_sha256"]
     expected_tree = private / "builds" / generation / "runtime-source"
     lock = pinned(expected_tree/"runtime-build.json", generation)
@@ -72,4 +97,4 @@ def select_native_resources(job, recipe, *, application_id, output):
     camera = geo["camera"]
     config = SimulatorConfig(**config, model_path=str(asset), camera_width=camera["width"],camera_height=camera["height"])
     backend = g1_dual_trials.RegisteredAssemblyBackend(output, allocation["case"])
-    return NativeResources(backend, config, scenario, fixed["task_id"], fixed["plan_id"], p)
+    return NativeResources(backend, config, scenario, fixed["task_id"], fixed["plan_id"], p, commitments)
