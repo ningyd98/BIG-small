@@ -813,6 +813,19 @@ def run_ced_pilot(
         )
     if nominal_role is not None:
         summary["nominal_role_probe"] = nominal_role
+    if probe_check is not None and probe_check["available"]:
+        from cloud_edge_robot_arm.vision.native_calibration import APPLICATION_INDEX_PATH
+        from cloud_edge_robot_arm.vision.native_references import _REFERENCE_SOURCES
+
+        root = Path(__file__).resolve().parents[1]
+        inventory = probe_check["report"]["device_source_hashes"]
+        summary["native_pre_sources"] = {
+            "scope": "OFFLINE_SOURCE_INVENTORY_ONLY",
+            "role_bundle_hash": probe_check["report"]["bundle_hash"],
+            "application_index_present": (root / APPLICATION_INDEX_PATH).is_file(),
+            "application_index_pinned": APPLICATION_INDEX_PATH in inventory,
+            "reference_sources_missing": sorted(set(_REFERENCE_SOURCES) - inventory.keys()),
+        }
     summary["reasons"] = reasons
     write_json(output / "summary.json", summary)
     (output / "config.yaml").write_bytes(config_path.read_bytes())
