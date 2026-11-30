@@ -1,0 +1,51 @@
+{
+  "planner": "gpt-6.2-astra",
+  "base": "d45b371c",
+  "design": [
+    "fit-a",
+    "fit-b"
+  ],
+  "historical_training_holdout": "fit-c",
+  "rules": {
+    "speed_band_mm_s": "(2.5,20]",
+    "reference_angle_deg": 18,
+    "state_dimensions": 24,
+    "feedback_ticks": 8,
+    "outer_capture_radius_m": 0.015,
+    "terminal_pose_tolerance_m": 0.005,
+    "history_intervals": 2,
+    "remaining_distance": "Euclidean distance from measured TCP to registered bench APPROACH target",
+    "past_trend": "remaining distances at three consecutive feedback epochs strictly decrease; speeds strictly decrease; last two epochs moving in band and downward with angle <=18 degrees",
+    "trigger": "first causal eligible same-stage native feedback, including open and no forbidden contacts throughout history; prior same-stage feedback >20 mm/s; current distance <=15mm; future never used for trigger",
+    "audit": "reveal next 8 ticks once, require complete contiguous APPROACH with each speed in band and downward within 18deg of trigger, open and no forbidden contacts. No fallback.",
+    "cross": "original locate on fit-c query against qualified first fit-a/b anchors; at least one match, independently verified truncation invariance and all controls required"
+  },
+  "inputs": {
+    "scripts/graduation/g1_complete_cv_support_domain.py": "5b13d17fad6873abc380f1fe6885c229feda0f121b4b681eeb3b0e49f15b6fc8",
+    "scripts/graduation/g1_complete_cv_motion.py": "3b32e37e134ea37182abcad08c513f8239e97b4ecfddf81ca063ad32712892f6",
+    "scripts/graduation/g1_complete_cv_geometry.py": "1e368d38f46b36553e9f12b0f8933a5d5fb95dbba57ed1fa934df7d76eb675a2",
+    "scripts/graduation/g1_complete_cv_tracking_profile.json": "28f20eef64221c27df8661f1429a2c0f34a719de80815db1610901706a3407aa",
+    "assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-skill-handoff-20261125/handoff-physics-native.py": "ed914843bd0c2c73a3d3f6fb10b17611684753988ec5e6181bcccd093433fe2c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-skill-handoff-20261125/handoff-physics-preregistration.json": "eb1f01cb7591ddcf31ae10a1b1de78a17f44a5688d97204b91b29d98bf1619bc",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/normal.npz": "1e7930fea8b49443b1c9259e780a48c1613e3f08c3f91216aefb9094ec1d2540",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/summary.json": "93e9caee6621b8185710525a13e86c920da8c01ef159ce973df1b3471ca81586",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/actions.json": "f92b24cff0a049fd423a6ba20957406579fabb78e8b07a06da5ffebd294bd36b",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/normal.npz": "1af2da9c8b94e3c88e1688cebd1ebcb6cfdb7802ef00b1ae908441dd9ae0d45f",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/summary.json": "b1bcd4c2437eb1f41f6edc98b11c076afa79e5f01c43dc43cfe0be2d4c1e214a",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/actions.json": "08791012faf30cf3a800b67b8ba096c98fe838f1bb5f91f87513d7492755cf55",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-c/normal.npz": "82b2a43a4bee62389eebbc143c6dc9610b042c80afb339a3893964127167b6d3",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-c/summary.json": "c4f4b2eef8a499b90850143aacd9a19209904443f7424e829ff7fab0a042752d",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-c/actions.json": "5433508c572ace67770ce23634d263e5d71dc879d2cc3d011625f01605b9ea9f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-low-speed-approach-sampling-20261130/read.py": "4a517ce8f387a705ef206ab4ac4cb5a7e122f1eb00e93b9c97bf5a01038aa792",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-low-speed-approach-sampling-20261130/step-report.md": "073425377fa4cb633befeef608470e7896d7a10786c26d37c019bf8308ae8be5",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-low-speed-approach-sampling-20261130/window-receipt.json": "f1ade1a64ac5cc3383cb3f812ad83f50b89e61851e6573088c60ba95bd0a837b",
+    "src/cloud_edge_robot_arm/simulation/mujoco/visual_servo.py": "71218ee666b8b90772cc9e3a03bab93c45c57d3ae6017c8ec734e9dd3fb13ff8"
+  },
+  "budget_now": {
+    "physical_steps": 0,
+    "reset": 0,
+    "exposure": 0,
+    "grasp": 0
+  }
+}
