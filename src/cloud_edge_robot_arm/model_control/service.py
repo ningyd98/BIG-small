@@ -481,6 +481,7 @@ class ModelControlService:
 
         from cloud_edge_robot_arm.simulation.config import SimulatorConfig
         from cloud_edge_robot_arm.vision.model_resolver import (
+            SOL_MODELS,
             ModelConfigSnapshot,
             resolve_visual_planner,
             sol_generation_parameters,
@@ -524,11 +525,11 @@ class ModelControlService:
             model=profile.model_name,
             endpoint=profile.base_url,
             # Interactive profiles require an explicit probe before research freezing.
-            weight_digest=None if profile.model_name == "gpt-6.1-sol" else "",
-            quantization=None if profile.model_name == "gpt-6.1-sol" else "UNKNOWN",
+            weight_digest=None if profile.model_name in SOL_MODELS else "",
+            quantization=None if profile.model_name in SOL_MODELS else "UNKNOWN",
             image_size=(320, 240),
             generation_parameters=sol_generation_parameters(profile.max_tokens)
-            if profile.model_name == "gpt-6.1-sol"
+            if profile.model_name in SOL_MODELS
             else {
                 "temperature": profile.temperature,
                 "num_ctx": 8192,

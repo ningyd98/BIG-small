@@ -39,7 +39,8 @@ from cloud_edge_robot_arm.vision.messages import (
     model_to_observation_pixel,
 )
 from cloud_edge_robot_arm.vision.model_resolver import (
-    SOL_MODEL,
+    CURRENT_SOL_MODEL,
+    SOL_MODELS,
     compatible_chat_generation,
     validate_sol_route,
 )
@@ -203,7 +204,7 @@ class RGBDPlannerAdapter:
         snapshot = self.model_snapshot
         if (
             snapshot is not None
-            and snapshot.model == SOL_MODEL
+            and (snapshot.model in SOL_MODELS or self.model_name in SOL_MODELS)
             and (self.model_name != snapshot.model or self.provider != snapshot.provider)
         ):
             raise ValueError("Sol adapter identity differs from its frozen snapshot")
@@ -242,7 +243,7 @@ class RGBDPlannerAdapter:
         from cloud_edge_robot_arm.research.cost_ledger import RequestCost
 
         self._validate_sol_identity()
-        if self.model_name == SOL_MODEL:
+        if self.model_name in SOL_MODELS:
             validate_sol_route(self.provider, self.model_name, self.base_url, path)
             if body.get("model") != self.model_name:
                 raise ValueError("Sol request identity differs from its adapter")
@@ -303,7 +304,7 @@ class RGBDPlannerAdapter:
                 finally:
                     network_s += time.monotonic() - before
             handlers: list[urllib.request.BaseHandler] = [urllib.request.ProxyHandler({})]
-            if self.model_name == SOL_MODEL:
+            if self.model_name in SOL_MODELS:
                 handlers.append(_NoSolRedirect())
             with urllib.request.build_opener(*handlers).open(
                 request, timeout=self.timeout_s
@@ -486,6 +487,7 @@ class RGBDPlannerAdapter:
             observation.episode_id,
         ):
             raise ValueError("supervision context does not bind its RGB-D observation")
+        schema = SupervisionDecision.model_json_schema()
         messages = build_visual_messages(
             "Inspect the current task and robot state. " + context.model_dump_json(),
             observation,
@@ -493,16 +495,19 @@ class RGBDPlannerAdapter:
             coordinate_system=self.model_snapshot.coordinate_system
             if self.model_snapshot
             else "pixel",
-            decision_schema=SupervisionDecision.model_json_schema(),
+            decision_schema=schema,
         )
-        messages[0]["content"] = (
+        prompt = (
             "You supervise a running robot using only the paired current RGB and depth images "
             "and provided observable context. Return the supplied JSON schema, copying all "
             "identity/version fields exactly. CONTINUE means the current step remains appropriate; "
             "REOBSERVE means evidence is insufficient; REPLAN means the task/target/action must "
             "change; STOP means unsafe. Never declare task completion or emit a replacement plan."
         )
-        response = self._request_visual(messages, SupervisionDecision.model_json_schema())
+        if self.model_name == CURRENT_SOL_MODEL:
+            prompt += " Schema: " + json.dumps(schema)
+        messages[0]["content"] = prompt
+        response = self._request_visual(messages, schema)
         raw = (
             response["message"]["content"]
             if self.provider == "ollama"

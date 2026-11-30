@@ -1,0 +1,31 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________ test_sol62_current_wire_summary_and_offline_checks ______________
+
+    def test_sol62_current_wire_summary_and_offline_checks():
+        snapshot = _snapshot(model="gpt-6.2-sol")
+        settings = cloud_request_settings(_planner(snapshot))
+>       fields = reader._recorded_chat_fields(settings)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_sol_evidence_reader.py:542: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+settings = {'allow_paid': True, 'chat_path': '/v1/chat/completions', 'config_version': 1, 'coordinate_system': 'normalized_1000', ...}
+
+    def _recorded_chat_fields(settings: Mapping[str, Any]) -> dict[str, Any]:
+        """Reconstruct complete effective wire fields without filling missing evidence."""
+        generation = settings["generation_parameters"]
+        if not isinstance(generation, Mapping):
+            raise ValueError("recorded generation parameters must be an object")
+        if settings["model"] == SOL_MODEL:
+            if set(generation) != {"reasoning_effort", "max_completion_tokens"}:
+                raise ValueError("recorded Sol generation requires both effective fields only")
+        elif not {"temperature", "num_predict"} <= set(generation):
+>           raise ValueError("recorded legacy generation requires temperature and num_predict")
+E           ValueError: recorded legacy generation requires temperature and num_predict
+
+src/cloud_edge_robot_arm/research/freeze_evidence.py:128: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_sol_evidence_reader.py::test_sol62_current_wire_summary_and_offline_checks
+1 failed in 0.46s

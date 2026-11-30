@@ -536,6 +536,24 @@ def _ced_case(directory, body, probe_report, observation):
     return assignment, result
 
 
+def test_sol62_current_wire_summary_and_offline_checks():
+    snapshot = _snapshot(model="gpt-6.2-sol")
+    settings = cloud_request_settings(_planner(snapshot))
+    fields = reader._recorded_chat_fields(settings)
+    assert fields["model"] == "gpt-6.2-sol"
+    assert probe.summarize_role_request({"messages": [], **fields})["generation_parameters"] == {
+        "reasoning_effort": "low",
+        "max_completion_tokens": 4096,
+    }
+    assert reader._offline_reader_adapter_kwargs(settings)["base_url"] == "https://api.openai.com"
+    with pytest.raises(ValueError, match="effective fields"):
+        reader._recorded_chat_fields(
+            settings | {"generation_parameters": {"reasoning_effort": "low"}}
+        )
+    with pytest.raises(ValueError, match="official route"):
+        reader._offline_reader_adapter_kwargs(settings | {"endpoint_hash": "0" * 64})
+
+
 def test_sol_nominal_reader_reconstructs_original_wire(tmp_path, monkeypatch):
     # Catches obsolete generation reconstruction or a placeholder Sol identity.
     source = tmp_path / "nominal"

@@ -26,6 +26,7 @@ if __package__ in {None, ""}:
 
 from cloud_edge_robot_arm.model_control.models import SecretStoreKind
 from cloud_edge_robot_arm.model_control.service import ModelControlService
+from cloud_edge_robot_arm.vision.model_resolver import SOL_MODELS
 from cloud_edge_robot_arm.vision.role_models import (
     RoleModelBundle,
     RoleProviderSnapshot,
@@ -145,7 +146,7 @@ def summarize_role_request(body: Mapping[str, Any]) -> dict[str, Any]:
         key: body[key]
         for key in (
             ("reasoning_effort", "max_completion_tokens")
-            if body.get("model") == "gpt-6.1-sol"
+            if body.get("model") in SOL_MODELS
             else ("temperature", "max_tokens")
         )
         if key in body
@@ -199,7 +200,7 @@ def read_role_config(path: Path) -> dict[str, Any]:
         "grasp_profile",
     }:
         raise ValueError("cloud config must reference a profile, never credentials")
-    if config["cloud"]["model_family"] not in {"gpt-6.1-sol", "qwen3.8-max"} or config["cloud"][
+    if config["cloud"]["model_family"] not in SOL_MODELS | {"qwen3.8-max"} or config["cloud"][
         "image_size"
     ] != [
         320,

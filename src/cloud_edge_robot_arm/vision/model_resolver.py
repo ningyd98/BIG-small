@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 
 SOL_MODEL = "gpt-6.1-sol"
+CURRENT_SOL_MODEL = "gpt-6.2-sol"
+SOL_MODELS = frozenset({SOL_MODEL, CURRENT_SOL_MODEL})
 
 
 def sol_generation_parameters(
@@ -40,7 +42,7 @@ def sol_generation_parameters(
 
 def validate_sol_route(provider: str, model: str, base_url: str, chat_path: str) -> None:
     """Only the exact requested model is restricted to the official OpenAI route."""
-    if model == SOL_MODEL and (
+    if model in SOL_MODELS and (
         provider != "openai_compatible"
         or (base_url, chat_path)
         not in {
@@ -55,7 +57,7 @@ def compatible_chat_generation(
     model: str, generation: Mapping[str, int | float | bool | str]
 ) -> dict[str, object]:
     """Return the effective wire fields; preserve legacy compatible-provider behavior."""
-    if model == SOL_MODEL:
+    if model in SOL_MODELS:
         if generation and set(generation) != {"reasoning_effort", "max_completion_tokens"}:
             raise ValueError("Sol requires only reasoning_effort and max_completion_tokens")
         return dict(
@@ -110,7 +112,7 @@ class ModelConfigSnapshot:
             raise ValueError("invalid visual model provider or name")
         canonical = EndpointSecurityPolicy().validate(kind, self.endpoint)
         object.__setattr__(self, "endpoint", canonical)
-        if self.model == SOL_MODEL:
+        if self.model in SOL_MODELS:
             validate_sol_route(
                 self.provider,
                 self.model,
@@ -142,7 +144,7 @@ class ModelConfigSnapshot:
             raise ValueError("invalid model timeout")
         allowed = {"temperature", "num_ctx", "num_predict", "top_k", "top_p", "seed", "think"}
         params = dict(self.generation_parameters)
-        if self.model == SOL_MODEL:
+        if self.model in SOL_MODELS:
             if set(params) != {"reasoning_effort", "max_completion_tokens"}:
                 raise ValueError("Sol snapshot requires exact effective generation parameters")
             compatible_chat_generation(self.model, params)

@@ -1,0 +1,72 @@
+.......F................................................................ [ 60%]
+................................................                         [100%]
+=================================== FAILURES ===================================
+___ test_supervision_http_carries_two_images_bound_context_and_actual_costs ____
+
+    def test_supervision_http_carries_two_images_bound_context_and_actual_costs():
+        import json
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+    
+        from cloud_edge_robot_arm.research.cost_ledger import CostLedger
+        from cloud_edge_robot_arm.vision.observations import RGBDObservation
+        from cloud_edge_robot_arm.vision.planner import RGBDPlannerAdapter
+        from tests.test_rgbd_observations import observation_payload
+    
+        observation = RGBDObservation.model_validate({**observation_payload(), "episode_id": "ep"})
+        captured = context().model_copy(update={"episode_id": observation.episode_id,
+            "observation_id": observation.observation_id, "captured_at": observation.captured_at})
+        received = []
+    
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if self.path == "/api/show":
+                    response = {"capabilities": ["vision"]}
+                else:
+                    received.append(body)
+                    reply = {k: getattr(captured, k) for k in ("episode_id", "plan_version",
+                        "state_version", "observation_id", "next_step_id")}
+                    reply.update(recommendation="STOP", reason="software transport fixture")
+                    response = {"message": {"content": json.dumps(reply)}}
+                raw = json.dumps(response).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+    
+            def log_message(self, *args):
+                pass
+    
+>       server = HTTPServer(("127.0.0.1", 0), Handler)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_visual_supervision.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.12/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.12/socket.py:233: PermissionError
+=========================== short test summary info ============================
+FAILED tests/test_visual_supervision.py::test_supervision_http_carries_two_images_bound_context_and_actual_costs
+1 failed, 119 passed in 15.14s

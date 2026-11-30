@@ -34,7 +34,7 @@
 | 组成 | 拟承担的职责 | 现有基础与约束 |
 | --- | --- | --- |
 | 任务与配置入口 | 解析任务、场景、策略、模型及预算，生成完整运行身份 | 延续现有任务契约、研究配置和冻结规则 |
-| 云端 Agent / provider | 接收允许的当前观测与结构化反馈，输出规划或修复候选 | 当前 `gpt-6.1-sol`；不进入实时伺服环，每 provider 在途请求上限1 |
+| 云端 Agent / provider | 接收允许的当前观测与结构化反馈，输出规划或修复候选 | 当前 `gpt-6.2-sol`，不进入实时伺服环，每 provider 在途请求上限 1 |
 | 边缘证据与决策 | 复核身份、时效、能力及风险成本，决定继续、重观测、请求云端或停止 | 规则/成本 provider，边缘模型选型后置；尚未验收的联合决策/恢复不得提前开放 |
 | 端侧感知与技能 | OpenCV、RGB-D、可见姿态标记和顶视相机构造证据，经原控制器执行 | 保留 SkillExecutor、仓储 CAS 和 SafetyShield；提交前复核、幂等与硬停止保持 |
 | 环境和机器人适配 | 统一观测、复位、受控技能执行与反馈，声明能力与时间语义 | 首先适配既有 MuJoCo 场景；软件替身仅验证接口，真实设备另行准入 |
@@ -57,7 +57,7 @@
 
 ### 4. 当前基础、缺口与验收口径
 
-本次读取的角色配置声明 `gpt-6.1-sol` 与 `deterministic_rules_cost_v1`，同时保留 `dispatch=false`、`local_recover_enabled=false`、`status=NOT_ACCEPTED`。这些是配置事实，不是当前正常物理任务成功证据。[现行角色配置](../configs/research/ced_roles.yaml)
+2026-11-17 的角色配置快照采用 `gpt-6.1-sol`。2026-11-30 已切换为 `gpt-6.2-sol`。现行配置中的 `deterministic_rules_cost_v1` 仍采用 `dispatch=false`、`local_recover_enabled=false`、`status=NOT_ACCEPTED`。[现行角色配置](../configs/research/ced_roles.yaml) · [单次开发实跑](../artifacts/research/process/20261004-ced-development/astra-rounds/round-one-live-cloud-recovery-sol62-reply-20261130/step-report.md)
 
 11月8日路线图记录了已形成的软件框架、历史真实API回放和限定采集证据，也记录了动作资格、正常正链与合格基线仍待补齐。本次不将该历史快照称为11月17日最新运行终态；后续实施必须查阅对应范围的最新验收记录。新增统一接口、安装包、CLI、版本比较及发布验收均为待实现项，不能因已有同类底层模块而标为完成。
 

@@ -26,7 +26,7 @@ from cloud_edge_robot_arm.research.protocol import (
     file_hash,
 )
 from cloud_edge_robot_arm.vision.model_resolver import (
-    SOL_MODEL,
+    SOL_MODELS,
     ModelConfigSnapshot,
     compatible_chat_generation,
 )
@@ -121,7 +121,7 @@ def _recorded_chat_fields(settings: Mapping[str, Any]) -> dict[str, Any]:
     generation = settings["generation_parameters"]
     if not isinstance(generation, Mapping):
         raise ValueError("recorded generation parameters must be an object")
-    if settings["model"] == SOL_MODEL:
+    if settings["model"] in SOL_MODELS:
         if set(generation) != {"reasoning_effort", "max_completion_tokens"}:
             raise ValueError("recorded Sol generation requires both effective fields only")
     elif not {"temperature", "num_predict"} <= set(generation):
@@ -142,7 +142,7 @@ def _offline_reader_adapter_kwargs(settings: Mapping[str, Any]) -> dict[str, Any
         raise ValueError("unsupported recorded reader provider")
     base_url = "http://127.0.0.1:11434"
     chat_path = settings.get("chat_path", "/chat/completions")
-    if settings["model"] == SOL_MODEL:
+    if settings["model"] in SOL_MODELS:
         if provider != "openai_compatible":
             raise ValueError("recorded Sol requires the compatible provider")
         for candidate, path in (
@@ -624,7 +624,7 @@ def _b0_expected_request_body(
             coordinate_system=settings["coordinate_system"],
             grasp_profile=settings["grasp_profile"],
         )
-        if settings["model"] == SOL_MODEL and snapshot.evidence() != _model_evidence(settings):
+        if settings["model"] in SOL_MODELS and snapshot.evidence() != _model_evidence(settings):
             raise ValueError("offline Sol snapshot differs from the recorded model evidence")
         compiler = _MessageCompiler(**adapter_kwargs, model_snapshot=snapshot)
         try:

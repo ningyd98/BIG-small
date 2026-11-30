@@ -21,6 +21,7 @@ from cloud_edge_robot_arm.vision import model_resolver as resolver
 from cloud_edge_robot_arm.vision import role_models as roles
 from cloud_edge_robot_arm.vision.capture import CapturedFrame
 from cloud_edge_robot_arm.vision.planner import RGBDModelUnavailable, RGBDPlannerAdapter
+from cloud_edge_robot_arm.vision.supervision import SupervisionContext, SupervisionDecision
 from tests.test_rgbd_normalized_protocol import REQUIRED_SKILLS, _request
 
 MODEL = "gpt-6.1-sol"
@@ -129,6 +130,99 @@ def _frame():
     return CapturedFrame(observation, (0,) * count, {0: "table"}, "software", ("software",) * 3)
 
 
+def test_sol62_saved_profile_uses_current_model_and_native_wire(tmp_path, monkeypatch):
+    model = "gpt-6.2-sol"
+    rows = _wire(monkeypatch)
+    monkeypatch.setenv("BIGSMALL_VLM_ALLOW_PAID_CALL", "true")
+    service, previous = _service(tmp_path)
+    service.repository.set_active_profile_id(previous.profile_id)
+    updated = service.update_profile(previous.profile_id, model_name=model)
+    assert updated.active and updated.secret_present
+
+    planner = service.visual_planner()
+    assert planner.model_name == model
+    assert planner.model_snapshot.weight_digest is None
+    assert dict(planner.model_snapshot.generation_parameters) == {
+        "reasoning_effort": "low",
+        "max_completion_tokens": 4096,
+    }
+    role_planner, role = roles.resolve_cloud_role(
+        service,
+        updated.profile_id,
+        source_hashes={"test": "a" * 64},
+        expected_model_family=model,
+    )
+    assert role.model_id == role_planner.model_name == model
+    planner._request_visual([], {})
+    wire = rows[0]
+    assert wire["body"] == {
+        "model": model,
+        "messages": [],
+        "reasoning_effort": "low",
+        "max_completion_tokens": 4096,
+        "response_format": {"type": "json_object"},
+    }
+    redirect = next(
+        h for h in wire["handlers"] if isinstance(h, urllib.request.HTTPRedirectHandler)
+    )
+    assert (
+        redirect.redirect_request(
+            urllib.request.Request(wire["url"]),
+            None,
+            302,
+            "redirect",
+            {},
+            "https://example.invalid",
+        )
+        is None
+    )
+    planner.model_name = MODEL
+    with pytest.raises(ValueError, match="identity"):
+        planner._request_visual([], {})
+    with pytest.raises(ValueError, match="official"):
+        _snapshot(model=model, endpoint="https://example.invalid")
+    assert len(rows) == 1
+
+
+@pytest.mark.parametrize("model", [MODEL, "gpt-6.2-sol"])
+def test_supervision_prompt_passes_schema_only_for_sol62(model, monkeypatch):
+    observation = _frame().observation
+    context = SupervisionContext(
+        episode_id=observation.episode_id,
+        plan_version=1,
+        state_version=2,
+        next_step_id="move_above",
+        next_skill="MOVE_ABOVE",
+        task_instruction="Pick the cube",
+        observation_id=observation.observation_id,
+        captured_at=observation.captured_at,
+        proprioception={},
+    )
+    decision = SupervisionDecision(
+        **context.model_dump(
+            include={
+                "episode_id",
+                "plan_version",
+                "state_version",
+                "observation_id",
+                "next_step_id",
+            }
+        ),
+        recommendation="CONTINUE",
+        reason="Fixture visible",
+    )
+    rows = _wire(monkeypatch, _reply(decision.model_dump_json()))
+    planner = resolver.resolve_visual_planner(_snapshot(model=model), allow_paid=True)
+    assert planner.supervise(observation, context) == decision
+    prompt = rows[0]["body"]["messages"][0]["content"]
+    if model == "gpt-6.2-sol":
+        assert (
+            json.loads(prompt.split(" Schema: ", 1)[1]) == SupervisionDecision.model_json_schema()
+        )
+    else:
+        assert " Schema: " not in prompt
+
+
 def test_sol_snapshot_strict_generation_and_hash():
     _policy()
     snapshot = _snapshot()
@@ -233,7 +327,7 @@ def test_sol_official_route_and_paid_guard_before_transport(monkeypatch):
 def test_sol_role_family_profile_and_entry_binding(tmp_path, monkeypatch):
     _policy()
     config = probe.read_role_config(CONFIG)
-    assert config["cloud"]["model_family"] == MODEL
+    assert config["cloud"]["model_family"] == resolver.CURRENT_SOL_MODEL
     assert config["cloud"]["profile_id"] is None
     assert roles.select_cloud_model_id(MODEL, [MODEL + "-2026-11-08", "qwen3.8-max"]) == MODEL
     assert (
@@ -334,7 +428,7 @@ def test_sol_role_family_profile_and_entry_binding(tmp_path, monkeypatch):
         allow_paid=True,
     )
     assert result["actual_research_status"] == "NOT_RUN" and rows == []
-    assert calls == [MODEL, MODEL]
+    assert calls == [resolver.CURRENT_SOL_MODEL, resolver.CURRENT_SOL_MODEL]
 
 
 def test_sol_two_image_json_wire_and_grounding(monkeypatch):

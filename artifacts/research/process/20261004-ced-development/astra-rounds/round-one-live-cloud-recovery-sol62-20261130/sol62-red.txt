@@ -1,0 +1,27 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_sol62_saved_profile_uses_current_model_and_native_wire __________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-522/test_sol62_saved_profile_uses_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x73d9f51fde80>
+
+    def test_sol62_saved_profile_uses_current_model_and_native_wire(tmp_path, monkeypatch):
+        model = "gpt-6.2-sol"
+        rows = _wire(monkeypatch)
+        monkeypatch.setenv("BIGSMALL_VLM_ALLOW_PAID_CALL", "true")
+        service, previous = _service(tmp_path)
+        service.repository.set_active_profile_id(previous.profile_id)
+        updated = service.update_profile(previous.profile_id, model_name=model)
+        assert updated.active and updated.secret_present
+    
+        planner = service.visual_planner()
+        assert planner.model_name == model
+>       assert planner.model_snapshot.weight_digest is None
+E       AssertionError: assert '' is None
+E        +  where '' = ModelConfigSnapshot(provider='openai_compatible', model='gpt-6.2-sol', endpoint='https://api.openai.com', weight_diges...um_predict': 512, 'think': False}), timeout_s=180.0, coordinate_system='normalized_1000', grasp_profile='unconfigured').weight_digest
+E        +    where ModelConfigSnapshot(provider='openai_compatible', model='gpt-6.2-sol', endpoint='https://api.openai.com', weight_diges...um_predict': 512, 'think': False}), timeout_s=180.0, coordinate_system='normalized_1000', grasp_profile='unconfigured') = <cloud_edge_robot_arm.vision.planner.RGBDPlannerAdapter object at 0x73d9ccf21160>.model_snapshot
+
+tests/test_openai_sol_visual_migration.py:143: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_openai_sol_visual_migration.py::test_sol62_saved_profile_uses_current_model_and_native_wire
+1 failed in 0.39s

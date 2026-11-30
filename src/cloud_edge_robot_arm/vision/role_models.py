@@ -16,6 +16,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlparse
 
+from cloud_edge_robot_arm.vision.model_resolver import SOL_MODELS
+
 if TYPE_CHECKING:
     from cloud_edge_robot_arm.model_control.service import ModelControlService
     from cloud_edge_robot_arm.vision.planner import RGBDPlannerAdapter
@@ -138,10 +140,12 @@ def select_cloud_model_id(model_id: str, available_model_ids: Iterable[str] = ()
     An explicitly dated profile remains pinned. Registry availability must come
     from the caller's provider evidence; an alias stays an alias when unknown.
     """
-    if model_id == "gpt-6.1-sol":
+    if model_id in SOL_MODELS:
         return model_id
     if not re.fullmatch(r"qwen3\.8-max(?:-\d{4}-\d{2}-\d{2})?", model_id):
-        raise ValueError("cloud profile must select gpt-6.1-sol or the qwen3.8-max family")
+        raise ValueError(
+            "cloud profile must select gpt-6.1-sol, gpt-6.2-sol, or the qwen3.8-max family"
+        )
     if model_id != "qwen3.8-max":
         date.fromisoformat(model_id[-10:])
         return model_id
@@ -186,7 +190,7 @@ def resolve_cloud_role(
     if not profile.enabled or profile.provider_kind != PlannerProviderKind.OPENAI_COMPATIBLE:
         raise RGBDModelUnavailable("cloud role requires an enabled compatible API profile")
     model_id = select_cloud_model_id(profile.model_name, available_model_ids)
-    family = "gpt-6.1-sol" if model_id == "gpt-6.1-sol" else "qwen3.8-max"
+    family = model_id if model_id in SOL_MODELS else "qwen3.8-max"
     if expected_model_family is not None and expected_model_family != family:
         raise ValueError("cloud profile differs from configured model family")
     model_snapshot = ModelConfigSnapshot(
@@ -197,7 +201,7 @@ def resolve_cloud_role(
         quantization=None,
         image_size=image_size,
         generation_parameters=sol_generation_parameters(profile.max_tokens)
-        if model_id == "gpt-6.1-sol"
+        if model_id in SOL_MODELS
         else {
             "temperature": profile.temperature,
             "num_predict": profile.max_tokens,
