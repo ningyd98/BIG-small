@@ -1,0 +1,188 @@
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+______________ test_dispatch_owns_only_observed_commands[False-0] ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-461/test_dispatch_owns_only_observ0')
+command_count = 0, interrupted = False
+
+    @pytest.mark.parametrize("command_count", [0, 3])
+    @pytest.mark.parametrize("interrupted", [False, True])
+    def test_dispatch_owns_only_observed_commands(tmp_path, command_count, interrupted):
+        backend = SimpleNamespace(_episode_id="episode", total_physics_steps=3, command_records=[{}])
+        plan = {"protocol_hash": "a" * 64, "attempt": 1, "row": {"assignment_id": "recovery-0002"}}
+        interrupt = KeyboardInterrupt("Rcap")
+        result = SimpleNamespace(action_id="real-id")
+        begin_path = tmp_path / "teacher-dispatch-01-begin.json"
+    
+        def invoke():
+            assert json.loads(begin_path.read_bytes())["command_seq_start"] == 2
+            backend.command_records.extend({} for _ in range(command_count))
+            backend.total_physics_steps += command_count
+            if interrupted:
+                raise interrupt
+            return result
+    
+        def dispatch():
+            return generation._dispatch_teacher_action(plan, tmp_path, backend, 1, invoke)
+    
+        if interrupted:
+            with pytest.raises(KeyboardInterrupt) as error:
+                dispatch()
+            assert error.value is interrupt
+        else:
+>           assert dispatch() is result
+                   ^^^^^^^^^^
+
+tests/test_recovery_dispatch_journal.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def dispatch():
+>       return generation._dispatch_teacher_action(plan, tmp_path, backend, 1, invoke)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'cloud_edge_robot_arm.research.protocol_generation' has no attribute '_dispatch_teacher_action'
+
+tests/test_recovery_dispatch_journal.py:27: AttributeError
+______________ test_dispatch_owns_only_observed_commands[False-3] ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-461/test_dispatch_owns_only_observ1')
+command_count = 3, interrupted = False
+
+    @pytest.mark.parametrize("command_count", [0, 3])
+    @pytest.mark.parametrize("interrupted", [False, True])
+    def test_dispatch_owns_only_observed_commands(tmp_path, command_count, interrupted):
+        backend = SimpleNamespace(_episode_id="episode", total_physics_steps=3, command_records=[{}])
+        plan = {"protocol_hash": "a" * 64, "attempt": 1, "row": {"assignment_id": "recovery-0002"}}
+        interrupt = KeyboardInterrupt("Rcap")
+        result = SimpleNamespace(action_id="real-id")
+        begin_path = tmp_path / "teacher-dispatch-01-begin.json"
+    
+        def invoke():
+            assert json.loads(begin_path.read_bytes())["command_seq_start"] == 2
+            backend.command_records.extend({} for _ in range(command_count))
+            backend.total_physics_steps += command_count
+            if interrupted:
+                raise interrupt
+            return result
+    
+        def dispatch():
+            return generation._dispatch_teacher_action(plan, tmp_path, backend, 1, invoke)
+    
+        if interrupted:
+            with pytest.raises(KeyboardInterrupt) as error:
+                dispatch()
+            assert error.value is interrupt
+        else:
+>           assert dispatch() is result
+                   ^^^^^^^^^^
+
+tests/test_recovery_dispatch_journal.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def dispatch():
+>       return generation._dispatch_teacher_action(plan, tmp_path, backend, 1, invoke)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'cloud_edge_robot_arm.research.protocol_generation' has no attribute '_dispatch_teacher_action'
+
+tests/test_recovery_dispatch_journal.py:27: AttributeError
+______________ test_dispatch_owns_only_observed_commands[True-0] _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-461/test_dispatch_owns_only_observ2')
+command_count = 0, interrupted = True
+
+    @pytest.mark.parametrize("command_count", [0, 3])
+    @pytest.mark.parametrize("interrupted", [False, True])
+    def test_dispatch_owns_only_observed_commands(tmp_path, command_count, interrupted):
+        backend = SimpleNamespace(_episode_id="episode", total_physics_steps=3, command_records=[{}])
+        plan = {"protocol_hash": "a" * 64, "attempt": 1, "row": {"assignment_id": "recovery-0002"}}
+        interrupt = KeyboardInterrupt("Rcap")
+        result = SimpleNamespace(action_id="real-id")
+        begin_path = tmp_path / "teacher-dispatch-01-begin.json"
+    
+        def invoke():
+            assert json.loads(begin_path.read_bytes())["command_seq_start"] == 2
+            backend.command_records.extend({} for _ in range(command_count))
+            backend.total_physics_steps += command_count
+            if interrupted:
+                raise interrupt
+            return result
+    
+        def dispatch():
+            return generation._dispatch_teacher_action(plan, tmp_path, backend, 1, invoke)
+    
+        if interrupted:
+            with pytest.raises(KeyboardInterrupt) as error:
+>               dispatch()
+
+tests/test_recovery_dispatch_journal.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def dispatch():
+>       return generation._dispatch_teacher_action(plan, tmp_path, backend, 1, invoke)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'cloud_edge_robot_arm.research.protocol_generation' has no attribute '_dispatch_teacher_action'
+
+tests/test_recovery_dispatch_journal.py:27: AttributeError
+______________ test_dispatch_owns_only_observed_commands[True-3] _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-461/test_dispatch_owns_only_observ3')
+command_count = 3, interrupted = True
+
+    @pytest.mark.parametrize("command_count", [0, 3])
+    @pytest.mark.parametrize("interrupted", [False, True])
+    def test_dispatch_owns_only_observed_commands(tmp_path, command_count, interrupted):
+        backend = SimpleNamespace(_episode_id="episode", total_physics_steps=3, command_records=[{}])
+        plan = {"protocol_hash": "a" * 64, "attempt": 1, "row": {"assignment_id": "recovery-0002"}}
+        interrupt = KeyboardInterrupt("Rcap")
+        result = SimpleNamespace(action_id="real-id")
+        begin_path = tmp_path / "teacher-dispatch-01-begin.json"
+    
+        def invoke():
+            assert json.loads(begin_path.read_bytes())["command_seq_start"] == 2
+            backend.command_records.extend({} for _ in range(command_count))
+            backend.total_physics_steps += command_count
+            if interrupted:
+                raise interrupt
+            return result
+    
+        def dispatch():
+            return generation._dispatch_teacher_action(plan, tmp_path, backend, 1, invoke)
+    
+        if interrupted:
+            with pytest.raises(KeyboardInterrupt) as error:
+>               dispatch()
+
+tests/test_recovery_dispatch_journal.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def dispatch():
+>       return generation._dispatch_teacher_action(plan, tmp_path, backend, 1, invoke)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'cloud_edge_robot_arm.research.protocol_generation' has no attribute '_dispatch_teacher_action'
+
+tests/test_recovery_dispatch_journal.py:27: AttributeError
+__________ test_secondary_write_failure_preserves_original_interrupt ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-461/test_secondary_write_failure_p0')
+
+    def test_secondary_write_failure_preserves_original_interrupt(tmp_path):
+        backend = SimpleNamespace(_episode_id="episode", total_physics_steps=0, command_records=[])
+        plan = {"protocol_hash": "b" * 64, "attempt": 1, "row": {"assignment_id": "recovery-0002"}}
+        original = KeyboardInterrupt("deadline")
+    
+        def interrupt():
+            (tmp_path / "teacher-dispatch-01-end.json").touch()
+            raise original
+    
+        with pytest.raises(KeyboardInterrupt) as error:
+>           generation._dispatch_teacher_action(plan, tmp_path, backend, 1, interrupt)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: module 'cloud_edge_robot_arm.research.protocol_generation' has no attribute '_dispatch_teacher_action'
+
+tests/test_recovery_dispatch_journal.py:54: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_recovery_dispatch_journal.py::test_dispatch_owns_only_observed_commands[False-0]
+FAILED tests/test_recovery_dispatch_journal.py::test_dispatch_owns_only_observed_commands[False-3]
+FAILED tests/test_recovery_dispatch_journal.py::test_dispatch_owns_only_observed_commands[True-0]
+FAILED tests/test_recovery_dispatch_journal.py::test_dispatch_owns_only_observed_commands[True-3]
+FAILED tests/test_recovery_dispatch_journal.py::test_secondary_write_failure_preserves_original_interrupt
+5 failed in 0.16s

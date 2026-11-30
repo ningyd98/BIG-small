@@ -282,6 +282,7 @@ def _source_pins(*, v3: bool = False) -> dict:
     paths = set(SOURCE_PATHS)
     if v3:
         paths.add("src/cloud_edge_robot_arm/research/recovery_wall_readback.py")
+        paths.add("src/cloud_edge_robot_arm/research/recovery_dispatch_readback.py")
     paths.update(
         str(p.relative_to(REPOSITORY))
         for p in (REPOSITORY / "assets/robots/franka_panda").glob("*.xml")
@@ -291,7 +292,13 @@ def _source_pins(*, v3: bool = False) -> dict:
 
 def _archived_tests(v3: bool) -> tuple[str, ...]:
     producer = "tests/test_protocol_generation_sources.py"
-    return (producer, "tests/test_recovery_wall_readback.py") if v3 else (producer,)
+    if not v3:
+        return (producer,)
+    return (
+        producer,
+        "tests/test_recovery_wall_readback.py",
+        "tests/test_recovery_dispatch_journal.py",
+    )
 
 
 def _environment() -> dict:
@@ -717,6 +724,11 @@ def _verified_parent(
             if member.is_file():
                 members.add(str(member.relative_to(archive)))
         tests = _archived_tests(header["schema_version"] == "ced.recovery-generation.v3")
+        dispatch_reader = "src/cloud_edge_robot_arm/research/recovery_dispatch_readback.py"
+        if dispatch_reader not in header["source_hashes"]:
+            tests = tuple(
+                name for name in tests if name != "tests/test_recovery_dispatch_journal.py"
+            )
         expected_archive = {
             **header["source_hashes"],
             **{name: header["source_archive_hashes"].get(name) for name in tests},
@@ -1747,6 +1759,53 @@ def _run_physical(plan: dict, output: Path, *, wall_lease: object | None = None)
         return _collect_physical(plan, output, wall_lease=wall_lease)
 
 
+def _dispatch_teacher_action(
+    plan: dict, output: Path, backend: Any, ordinal: int, action: Callable[[], Any]
+) -> Any:
+    """Persist invocation identity before calling the skill, independently of its result."""
+    prefix = f"teacher-dispatch-{ordinal:02d}"
+    binding = {
+        "schema_version": "ced.recovery-teacher-dispatch.v1",
+        "protocol_hash": plan["protocol_hash"],
+        "assignment_id": plan["row"]["assignment_id"],
+        "attempt": plan["attempt"],
+        "episode_id": backend._episode_id,
+        "dispatch_ordinal": ordinal,
+    }
+
+    def persist(suffix: str, fields: dict) -> None:
+        _write(output / f"{prefix}-{suffix}.json", binding | fields)
+        descriptor = os.open(output, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
+    def terminal(state: str, **extra: Any) -> None:
+        persist("end", {
+            "state": state,
+            "end_step": backend.total_physics_steps,
+            "command_seq_end": len(backend.command_records) + 1,
+            **extra,
+        })
+
+    persist("begin", {
+        "state": "BEGIN",
+        "start_step": backend.total_physics_steps,
+        "command_seq_start": len(backend.command_records) + 1,
+    })
+    try:
+        result = action()
+    except BaseException as error:
+        try:
+            terminal("INTERRUPTED", error_type=type(error).__name__, reason=str(error))
+        except BaseException as seal_error:
+            error.add_note(f"dispatch terminal: {type(seal_error).__name__}: {seal_error}")
+        raise
+    terminal("RETURNED", action_id=result.action_id)
+    return result
+
+
 def _collect_physical(
     plan: dict,
     output: Path,
@@ -1807,6 +1866,9 @@ def _collect_physical(
     def checkpoint(kind: str) -> None:
         assert owner is not None
         owner.check(kind, step=backend.total_physics_steps, sim_time_s=backend.get_sim_time())
+
+    def dispatch_action(action: Callable[[], Any]) -> Any:
+        return _dispatch_teacher_action(plan, output, backend, len(actions) + 1, action)
 
     def physics_check(snapshot: Any) -> None:
         if owner is not None:
@@ -1916,7 +1978,10 @@ def _collect_physical(
                     settle_steps=0,
                     physical_observer=record,
                     action_observer=lambda event: actions.append(dict(event)),
-                    **({"execution_checkpoint": checkpoint} if owner is not None else {}),
+                    **(
+                        {"execution_checkpoint": checkpoint, "dispatch_action": dispatch_action}
+                        if owner is not None else {}
+                    ),
                 )
             commands = backend.command_records
             events = backend.fault_records

@@ -98,6 +98,7 @@ def run_teacher_episode(
     physical_observer: Callable[[PhysicsStepObservation], None] | None = None,
     action_observer: Callable[[Mapping[str, Any]], None] | None = None,
     execution_checkpoint: Callable[[str], None] | None = None,
+    dispatch_action: Callable[[Callable[[], ActionResult]], ActionResult] | None = None,
 ) -> EpisodeOutcome:
     """Execute an offline ground-truth teacher inside one prepared MuJoCo episode.
 
@@ -160,7 +161,7 @@ def run_teacher_episode(
             command_start = len(backend.command_records) + 1
             if execution_checkpoint is not None:
                 execution_checkpoint("BEFORE_ACTION")
-            result = action()
+            result = action() if dispatch_action is None else dispatch_action(action)
             details = dict(result.details)
             details["teacher_source"] = "GROUND_TRUTH_TEACHER"
             if "target_pose" in details:

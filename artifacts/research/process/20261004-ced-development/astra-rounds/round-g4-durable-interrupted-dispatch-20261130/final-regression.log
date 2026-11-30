@@ -1,0 +1,82 @@
+...................................................F.F.................. [ 91%]
+.......                                                                  [100%]
+=================================== FAILURES ===================================
+__________________ test_wall_v3_frozen_origin_stays_consumed ___________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-463/test_wall_v3_frozen_origin_sta0')
+
+                (ledger / "recovery-0002-attempt-2.json").write_text(json.dumps(new))
+        with pytest.raises(ValueError):
+            api().preflight_generation(v3, "recovery-0003")
+    
+    
+    def test_wall_v3_frozen_origin_stays_consumed(tmp_path):
+        producer = (
+            Path(__file__).resolve().parents[1]
+            / "artifacts/research/process/20261004-ced-development"
+            / "astra-repair-execution/R07/producer"
+        )
+        copy = producer / "duration-fix/successor/protocol/generation.json"
+        header = json.loads(copy.read_bytes())
+>       direct = Path(header["protocol_directory"])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_protocol_generation_sources.py:2180: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/cloud_edge_robot_arm/research/protocol_generation.py:624: in prepare_successor_generation
+    records = _allocation_records(allocations, pools, allowed, verify_results=v3)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+directory = PosixPath('/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations')
+pools = {'_evidence': {'excluded_groups': ['dev-marker-continuous-89852ec153489eeea846239a', 'dev-marker-continuous-v3-89852ec...'position': [...], 'rgba': [...]}, 'distractors': [], ...}, 'schema_version': 'rgbd.dataset.v1', ...}, ...}, ...], ...}
+allowed_hashes = {'4944004b4804cf2b9f403be1981b6ca1228889b53a6c434f39b60f50a2515db8', '66570b912ba08e0924e4cbe31098be9df7f1f02ed43548b131f65b2695ded724'}
+
+    def _allocation_records(
+        directory: Path, pools: dict, allowed_hashes: set[str], *, verify_results: bool = False
+    ) -> dict:
+        """Read the canonical consumed ledger; missing outputs remain consumed."""
+        _plain_path(directory)
+        allowed_ids = {row["assignment_id"] for row in pools["recovery"]}
+        records: dict[str, dict[int, dict]] = {}
+        seen_outputs: set[Path] = set()
+        for path in sorted(directory.glob("*.json")):
+            _plain_path(path)
+            record = _read(path)
+            assignment, ordinal = record["assignment_id"], record["attempt"]
+            if (
+                assignment not in allowed_ids
+                or type(ordinal) is not int
+                or not 1 <= ordinal <= 5
+                or path.name != f"{assignment}-attempt-{ordinal}.json"
+                or record["state"] != "ALLOCATED"
+                or record["protocol_hash"] not in allowed_hashes
+            ):
+>               raise ValueError("canonical allocation identity/version mismatch")
+E               ValueError: canonical allocation identity/version mismatch
+
+src/cloud_edge_robot_arm/research/protocol_generation.py:533: ValueError
+________________ test_wall_v3_readback_source_and_test_archive _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-463/test_wall_v3_readback_source_a0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x719937640110>
+
+        with pytest.raises(ValueError, match="hash/namespace"):
+            api().prepare_successor_generation(v2, fresh, expected_predecessor_hash="0" * 64)
+        assert not fresh.exists()
+    
+    
+    def test_wall_v3_readback_source_and_test_archive(tmp_path, monkeypatch):
+        origin, _, v2, _, v3, _ = wall_v3_namespaces(tmp_path)
+>       module = api()
+E       AssertionError: assert {'assets/robo..._v3.xml', ...} == {'assets/robo..._v3.xml', ...}
+E         
+E         Extra items in the left set:
+E         'src/cloud_edge_robot_arm/research/recovery_dispatch_readback.py'
+E         Use -v to get more diff
+
+tests/test_protocol_generation_sources.py:2220: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_protocol_generation_sources.py::test_wall_v3_frozen_origin_stays_consumed
+FAILED tests/test_protocol_generation_sources.py::test_wall_v3_readback_source_and_test_archive
+2 failed, 77 passed, 166 deselected in 112.98s (0:01:52)

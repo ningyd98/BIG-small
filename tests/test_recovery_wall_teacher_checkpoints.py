@@ -105,6 +105,12 @@ def test_teacher_checkpoint_preserves_completed_effects(
         if stop_kind.startswith("omitted")
         else {"execution_checkpoint": None if stop_kind.startswith("none") else checkpoint}
     )
+    if stop_kind == "allow":
+        from cloud_edge_robot_arm.research.protocol_generation import _dispatch_teacher_action
+        dispatch_plan = {"row": {"assignment_id": "cpu"}, "attempt": 1, "protocol_hash": "b" * 64}
+        kwargs["dispatch_action"] = lambda action: _dispatch_teacher_action(
+            dispatch_plan, tmp_path, backend, 1, action
+        )
     expected_exit = (
         nullcontext() if complete else pytest.raises(TimeoutError, match="fixed deadline")
     )
@@ -140,6 +146,11 @@ def test_teacher_checkpoint_preserves_completed_effects(
         assert recorder.frames[0].observation is observed[0]
         assert recorder.frames[0].next_observation is observed[1]
     if stop_kind == "allow":
+        import json
+
+        terminal = json.loads((tmp_path / "teacher-dispatch-01-end.json").read_bytes())
+        assert terminal["state"] == "RETURNED"
+        assert terminal["action_id"] == dispatched[0] == events[0]["result"]["action_id"]
         assert checks == [
             "BEFORE_CAPTURE",
             "AFTER_CAPTURE",

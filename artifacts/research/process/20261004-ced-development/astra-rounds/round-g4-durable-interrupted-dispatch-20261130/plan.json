@@ -1,0 +1,13 @@
+{
+  "baseline": "2969c2dfd9b144cb9cc43a00c635bbfb934c733e",
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g4-v3-interrupted-command-readback-20261130/readback.json": "4368b74c6fb6ae754fada94717ecb16bc55fb93509752e3e9c5f8dedaf91e622",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g4-recovery-v3-development-0002-20261130/independent-readback.json": "a6f550c6d82bcbb3e64b41c2c46f3e150a6551675cd5bdbde119717d6d0fedf1",
+    "src/cloud_edge_robot_arm/datasets/rgbd/teacher.py": "3244d7d14ccda8654f926abee83dc1ac9559db7aeca4ef7909a4ed131b36d3e9",
+    "src/cloud_edge_robot_arm/research/protocol_generation.py": "6e7a3a2406389b7fa6e096e07829d8e31097529cb1d19652d8bfbd89714f20f2",
+    "src/cloud_edge_robot_arm/research/protocol_evidence.py": "aba69e8815a9e4873b6cd5b1a8fffe1cdc8c3a5004b9f498559ea6a5cada9154",
+    "tests/test_recovery_wall_teacher_checkpoints.py": "d08fec3d4d6e602306994a3691888cfabddf4d0541b6e714df9bf12501ab6a06"
+  },
+  "plan": "# G4 教师调用的持久调度身份\n\n0002 第七个动作在返回前被原闹钟打断，117 条真实命令无完整动作结果。原 7 次 BEFORE 对 6 次 AFTER 仅能确定调用次序。未来调用需在执行技能前持久登记唯一调度、起始步和命令序号；此身份与返回后的 action_id 分列。\n\n在正常教师函数加入可选的单次调用包装，原发起动作的 BEFORE_ACTION 检查仍在原位；仅带 v3 墙钟 owner 的物理 producer 安装该包装。在本次运行输出独占写入每个 BEGIN，文件及目录 fsync 后才可调用技能；同步返回时用真实 action_id 连接 RETURNED。异常时在教师栈内读取后端当前步及下一命令序号，登记 INTERRUPTED、原异常和半开区间，无结果或 action_id；保留主异常与可能的回执错误。无终态的崩溃只保留 BEGIN/UNKNOWN。命令在此前后发生的其他操作一概不归给该区间。使用开发证据独立读回器按分配、episode、命令和已返回动作校验。原完整物理证明继续要求完整成功动作，不消费部分证据。\n\nCPU 用例覆盖开始持久化先于命令、返回、零命令及多命令中断、终态落盘失败不覆盖首因、重复开始不派发、仅 BEGIN、伪造范围与结果、原教师检查点。运行既有 CPU 回归。记录完整退出、失败证据与 SHA。原 0002 不回填，不分配新病例、不渲染、不积分；改动两个已绑定的现役源，旧 protocol 不会接受新字节，今后真实使用须新冻结并重审。Rcap 及实时性能是独立问题，本轮不改限。",
+  "real_allocations": 0
+}

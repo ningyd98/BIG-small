@@ -1771,6 +1771,11 @@ def test_producer_wall_clock_cpu_path(tmp_path, monkeypatch, stop):
         recorder.pending_observation = captured
         expire("teacher_capture")
         execution_checkpoint("AFTER_CAPTURE")
+        if stop == "allow":
+            execution_checkpoint("BEFORE_ACTION")
+            returned = unused["dispatch_action"](lambda: SimpleNamespace(action_id="cpu-only"))
+            assert returned.action_id == "cpu-only"
+            execution_checkpoint("AFTER_ACTION")
         expire("terminal")
         nonlocal clock
         if stop == "outer_terminal":
@@ -2177,6 +2182,15 @@ def test_wall_v3_frozen_origin_stays_consumed(tmp_path):
     expected = "4944004b4804cf2b9f403be1981b6ca1228889b53a6c434f39b60f50a2515db8"
     assert api().content_digest(header) == expected
     v3 = tmp_path / "development"
+    deployed = Path(header["allocation_directory"]) / "recovery-0002-attempt-1.json"
+    if deployed.exists():
+        assert api()._hash(deployed) == (
+            "86cb787c4238b0361bfc4b14d2e8355bb8801f367b8da591d76fe0ebe0f5d4ee"
+        )
+        with pytest.raises(ValueError, match="canonical allocation identity/version mismatch"):
+            api().prepare_successor_generation(direct, v3, expected_predecessor_hash=expected)
+        assert not v3.exists()
+        return
     result = api().prepare_successor_generation(direct, v3, expected_predecessor_hash=expected)
     assert result["actual_calls"] == 0
     plan = api().preflight_generation(v3, "recovery-0002")
@@ -2217,12 +2231,15 @@ def test_wall_v3_readback_source_and_test_archive(tmp_path, monkeypatch):
     header = json.loads((v3 / "generation.json").read_bytes())
     reader = "src/cloud_edge_robot_arm/research/recovery_wall_readback.py"
     checks = "tests/test_recovery_wall_readback.py"
-    assert set(header["source_hashes"]) == set(direct["source_hashes"]) | {reader}
+    dispatch_reader = "src/cloud_edge_robot_arm/research/recovery_dispatch_readback.py"
+    dispatch_tests = "tests/test_recovery_dispatch_journal.py"
+    assert set(header["source_hashes"]) == set(direct["source_hashes"]) | {reader, dispatch_reader}
     assert set(header["source_archive_hashes"]) == set(header["source_hashes"]) | {
         checks,
+        dispatch_tests,
         "tests/test_protocol_generation_sources.py",
     }
-    for name in (checks, reader):
+    for name in (checks, reader, dispatch_reader, dispatch_tests):
         archive = v3 / "source-archive" / name
         assert archive.read_bytes() == (module.REPOSITORY / name).read_bytes()
         saved = archive.read_bytes()
