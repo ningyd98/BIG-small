@@ -1,0 +1,54 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________________ test_consumed_v3_readonly_successor ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-469/test_consumed_v3_readonly_succ0')
+
+    def test_consumed_v3_readonly_successor(tmp_path):
+        original, _, _, _, v3, reviewed = wall_v3_namespaces(tmp_path)
+        ledger = original / "allocations"
+        directory = tmp_path / "failed-output"
+        directory.mkdir()
+        observation = directory / "partial"
+        observation.write_bytes(b"retained")
+        allocation = {
+            "assignment_id": "recovery-0002", "attempt": 1, "state": "ALLOCATED",
+            "protocol_hash": reviewed["protocol_hash"], "output": str(directory),
+        }
+        result = {
+            "assignment_id": "recovery-0002", "attempt": 1, "status": "FAILED",
+            "payload_hashes": {"partial": api()._hash(observation)}, "retained_bytes": 8,
+        }
+        (directory / "result.json").write_text(json.dumps(result))
+        path = ledger / "recovery-0002-attempt-1.json"
+        path.write_text(json.dumps(allocation))
+        v4 = tmp_path / "v4"
+>       successor = api().prepare_successor_generation(v3, v4, expected_predecessor_hash=reviewed["protocol_hash"])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_recovery_successor_prepare.py:28: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+predecessor = PosixPath('/tmp/pytest-of-ningyd/pytest-469/test_consumed_v3_readonly_succ0/v3')
+output = PosixPath('/tmp/pytest-of-ningyd/pytest-469/test_consumed_v3_readonly_succ0/v4')
+
+    def prepare_successor_generation(
+        predecessor: Path, output: Path, *, expected_predecessor_hash: str
+    ) -> dict:
+        """Prepare a CPU-only successor against the registered origin and its shared ledger."""
+        _plain_path(predecessor)
+        _plain_path(predecessor / "generation.json")
+        prior = _read(predecessor / "generation.json")
+        v3 = prior["schema_version"] == "ced.recovery-generation.v2"
+        if (
+            prior["schema_version"] not in {"ced.recovery-generation.v1", "ced.recovery-generation.v2"}
+            or prior["protocol_directory"] != str(predecessor.resolve())
+            or content_digest(prior) != expected_predecessor_hash
+        ):
+>           raise ValueError("reviewed initial predecessor hash/namespace mismatch")
+E           ValueError: reviewed initial predecessor hash/namespace mismatch
+
+src/cloud_edge_robot_arm/research/protocol_generation.py:594: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_recovery_successor_prepare.py::test_consumed_v3_readonly_successor
+1 failed in 3.68s

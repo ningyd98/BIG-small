@@ -585,6 +585,10 @@ def prepare_successor_generation(
     _plain_path(predecessor)
     _plain_path(predecessor / "generation.json")
     prior = _read(predecessor / "generation.json")
+    if prior["schema_version"] == "ced.recovery-generation.v3":
+        from cloud_edge_robot_arm.research.recovery_successor_prepare import prepare
+
+        return prepare(predecessor, output, expected_predecessor_hash)
     v3 = prior["schema_version"] == "ced.recovery-generation.v2"
     if (
         prior["schema_version"] not in {"ced.recovery-generation.v1", "ced.recovery-generation.v2"}
@@ -763,6 +767,29 @@ def _verified_parent(
     return inputs, prior
 
 
+def _v3_origin(protocol: Path, header: dict) -> Path:
+    direct, parent = _verified_parent(
+        protocol, header, "ced.recovery-generation.v2", exact_archive=True
+    )
+    inputs, origin = _verified_parent(
+        direct, parent, "ced.recovery-generation.v1", exact_archive=True
+    )
+    allocations = inputs / "allocations"
+    if (
+        not parent["predecessor_evidence_hashes"].items()
+        <= header["predecessor_evidence_hashes"].items()
+        or not set(parent["predecessor_evidence_roots"])
+        <= set(header["predecessor_evidence_roots"])
+        or parent["allocation_directory"] != str(allocations.resolve())
+        or header["origin_directory"] != str(inputs.resolve())
+        or header["origin_protocol_hash"] != content_digest(origin)
+        or header["origin_manifest_sha256"] != _hash(inputs / "generation.json")
+        or header["wall_contract"] != _V3_WALL_CONTRACT
+    ):
+        raise ValueError("immutable v3 origin or clock contract mismatch")
+    return inputs
+
+
 def _generation_inputs(protocol: Path) -> tuple[dict, Path, Path]:
     _plain_path(protocol)
     _plain_path(protocol / "generation.json")
@@ -777,25 +804,13 @@ def _generation_inputs(protocol: Path) -> tuple[dict, Path, Path]:
         )
         allocations = inputs / "allocations"
     elif header["schema_version"] == "ced.recovery-generation.v3":
-        direct, parent = _verified_parent(
-            protocol, header, "ced.recovery-generation.v2", exact_archive=True
-        )
-        inputs, origin = _verified_parent(
-            direct, parent, "ced.recovery-generation.v1", exact_archive=True
-        )
+        inputs = _v3_origin(protocol, header)
         allocations = inputs / "allocations"
-        if (
-            not parent["predecessor_evidence_hashes"].items()
-            <= header["predecessor_evidence_hashes"].items()
-            or not set(parent["predecessor_evidence_roots"])
-            <= set(header["predecessor_evidence_roots"])
-            or parent["allocation_directory"] != str(allocations.resolve())
-            or header["origin_directory"] != str(inputs.resolve())
-            or header["origin_protocol_hash"] != content_digest(origin)
-            or header["origin_manifest_sha256"] != _hash(inputs / "generation.json")
-            or header["wall_contract"] != _V3_WALL_CONTRACT
-        ):
-            raise ValueError("immutable v3 origin or clock contract mismatch")
+    elif header["schema_version"] == "ced.recovery-generation.v4":
+        from cloud_edge_robot_arm.research.recovery_successor_prepare import verify
+
+        inputs = verify(protocol, header)
+        allocations = inputs / "allocations"
     else:
         raise ValueError("unsupported generation protocol")
     if header["schema_version"] != "ced.recovery-generation.v1" and header[
@@ -803,7 +818,7 @@ def _generation_inputs(protocol: Path) -> tuple[dict, Path, Path]:
     ] != str(allocations.resolve()):
         raise ValueError("canonical predecessor allocation directory mismatch")
     _payloads_match(inputs, header)
-    if (
+    if header["schema_version"] != "ced.recovery-generation.v4" and (
         header["source_hashes"]
         != _source_pins(v3=header["schema_version"] == "ced.recovery-generation.v3")
         or header["environment"] != _environment()
@@ -839,7 +854,12 @@ def preflight_generation(protocol: Path, assignment_id: str, attempt: int = 1) -
     v3 = header["schema_version"] == "ced.recovery-generation.v3"
     if v3:
         allowed_hashes.add(header["origin_protocol_hash"])
-    records = _allocation_records(allocations, pools, allowed_hashes, verify_results=v3)
+    prepare_only = header["schema_version"] == "ced.recovery-generation.v4"
+    if prepare_only:
+        allowed_hashes = set(header["reviewed_ancestor_hashes"])
+    records = _allocation_records(
+        allocations, pools, allowed_hashes, verify_results=v3 or prepare_only
+    )
     attempts = records.get(assignment_id, {})
     if attempt in attempts:
         raise ValueError("canonical allocation ordinal already consumed")
@@ -2136,6 +2156,8 @@ def execute_recovery_once(
 ) -> dict:
     """Allocate once before actual work and retain failure/partial physical input."""
     plan = preflight_generation(protocol, assignment_id, attempt)
+    if plan["schema_version"] == "ced.recovery-generation.v4":
+        raise ValueError("prepare-only generation cannot allocate or execute")
     v3 = plan["schema_version"] == "ced.recovery-generation.v3"
     if expected_protocol_hash != plan["protocol_hash"]:
         raise ValueError("review protocol hash differs from frozen input")

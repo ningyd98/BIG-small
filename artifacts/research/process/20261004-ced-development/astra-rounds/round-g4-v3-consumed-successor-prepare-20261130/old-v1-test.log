@@ -1,0 +1,76 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_successor_pins_immutable_first_actual_without_relabeling _________
+
+tmp_path = PosixPath('/tmp/pytest-of-ningyd/pytest-474/test_successor_pins_immutable_0')
+
+    def test_successor_pins_immutable_first_actual_without_relabeling(tmp_path):
+        root = Path(__file__).resolve().parents[1]
+        archived = root / (
+            "artifacts/research/process/20261004-ced-development/"
+            "astra-repair-execution/R07/producer/protocol-final"
+        )
+        if not archived.is_dir():
+            pytest.skip("requires immutable first R07 actual predecessor")
+        reviewed_hash = "66570b912ba08e0924e4cbe31098be9df7f1f02ed43548b131f65b2695ded724"
+        original = json.loads((archived / "generation.json").read_text())
+        assert api().content_digest(original) == reviewed_hash
+        predecessor = Path(original["protocol_directory"])
+        if predecessor.resolve() != archived.resolve():
+            # 工作树副本必须仍被拒绝；正控只读已冻结且哈希绑定的原始命名空间。
+            with pytest.raises(ValueError, match="hash/namespace"):
+                api().prepare_successor_generation(
+                    archived,
+                    tmp_path / "copied-namespace-refused",
+                    expected_predecessor_hash=reviewed_hash,
+                )
+            assert not (tmp_path / "copied-namespace-refused").exists()
+        if not predecessor.is_dir():
+            pytest.skip("requires the original namespace of immutable first R07 predecessor")
+        assert (predecessor / "generation.json").read_bytes() == (
+            archived / "generation.json"
+        ).read_bytes()
+>       api().prepare_successor_generation(
+            predecessor,
+            tmp_path / "actual-successor",
+            expected_predecessor_hash=reviewed_hash,
+        )
+
+tests/test_protocol_generation_sources.py:740: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/cloud_edge_robot_arm/research/protocol_generation.py:634: in prepare_successor_generation
+    records = _allocation_records(allocations, pools, allowed, verify_results=v3)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+directory = PosixPath('/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations')
+pools = {'_evidence': {'excluded_groups': ['dev-marker-continuous-89852ec153489eeea846239a', 'dev-marker-continuous-v3-89852ec...'position': [...], 'rgba': [...]}, 'distractors': [], ...}, 'schema_version': 'rgbd.dataset.v1', ...}, ...}, ...], ...}
+allowed_hashes = {'66570b912ba08e0924e4cbe31098be9df7f1f02ed43548b131f65b2695ded724'}
+
+    def _allocation_records(
+        directory: Path, pools: dict, allowed_hashes: set[str], *, verify_results: bool = False
+    ) -> dict:
+        """Read the canonical consumed ledger; missing outputs remain consumed."""
+        _plain_path(directory)
+        allowed_ids = {row["assignment_id"] for row in pools["recovery"]}
+        records: dict[str, dict[int, dict]] = {}
+        seen_outputs: set[Path] = set()
+        for path in sorted(directory.glob("*.json")):
+            _plain_path(path)
+            record = _read(path)
+            assignment, ordinal = record["assignment_id"], record["attempt"]
+            if (
+                assignment not in allowed_ids
+                or type(ordinal) is not int
+                or not 1 <= ordinal <= 5
+                or path.name != f"{assignment}-attempt-{ordinal}.json"
+                or record["state"] != "ALLOCATED"
+                or record["protocol_hash"] not in allowed_hashes
+            ):
+>               raise ValueError("canonical allocation identity/version mismatch")
+E               ValueError: canonical allocation identity/version mismatch
+
+src/cloud_edge_robot_arm/research/protocol_generation.py:539: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_protocol_generation_sources.py::test_successor_pins_immutable_first_actual_without_relabeling
+1 failed in 1.12s
