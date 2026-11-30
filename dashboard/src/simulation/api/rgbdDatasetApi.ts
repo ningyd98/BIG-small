@@ -15,16 +15,21 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
-    throw new Error(`数据作业请求失败 (${response.status})：${await response.text()}`);
+    throw new Error(
+      `数据作业请求失败 (${response.status})：${await response.text()}`,
+    );
   }
   return (await response.json()) as T;
 }
 
 export const rgbdDatasetApi = {
   create: (body: DatasetJobRequest) => request<DatasetJob>("/jobs", body),
-  job: (jobId: string) => request<DatasetJob>(`/jobs/${encodeURIComponent(jobId)}`),
-  cancel: (jobId: string) => request<DatasetJob>(`/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
-  sample: (datasetId: string, sampleId: string) => request<DatasetSample>(
-    `/${encodeURIComponent(datasetId)}/samples/${encodeURIComponent(sampleId)}`,
-  ),
+  job: (jobId: string) =>
+    request<DatasetJob>(`/jobs/${encodeURIComponent(jobId)}`),
+  cancel: (jobId: string) =>
+    request<DatasetJob>(`/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
+  sample: (datasetId: string, sampleId: string) =>
+    request<DatasetSample>(
+      `/${encodeURIComponent(datasetId)}/samples/${encodeURIComponent(sampleId)}`,
+    ),
 };

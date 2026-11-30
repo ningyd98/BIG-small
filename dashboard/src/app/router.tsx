@@ -35,8 +35,11 @@ const ScenarioLibraryPage = lazy(() =>
     default: module.ScenarioLibraryPage,
   })),
 );
-const RGBDDatasetPage = lazy(() => import("../simulation/pages/RGBDDatasetPage")
-  .then((module) => ({ default: module.RGBDDatasetPage })));
+const RGBDDatasetPage = lazy(() =>
+  import("../simulation/pages/RGBDDatasetPage").then((module) => ({
+    default: module.RGBDDatasetPage,
+  })),
+);
 const BatchExperimentPage = lazy(() =>
   import("../simulation/pages/BatchExperimentPage").then((module) => ({
     default: module.BatchExperimentPage,

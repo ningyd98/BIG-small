@@ -138,18 +138,37 @@ export function SimulationWorkbenchPage() {
             initialValues={initialValues}
             onFinish={handleSubmit}
           >
-            <Form.Item label="输入方式" name="inputMode" rules={[{ required: true }]}>
-              <Select options={[{ value: "RGBD", label: "视觉 + 深度（默认）" }, { value: "LEGACY_PIPELINE", label: "历史软件流程测试" }]} />
+            <Form.Item
+              label="输入方式"
+              name="inputMode"
+              rules={[{ required: true }]}
+            >
+              <Select
+                options={[
+                  { value: "RGBD", label: "视觉 + 深度（默认）" },
+                  { value: "LEGACY_PIPELINE", label: "历史软件流程测试" },
+                ]}
+              />
             </Form.Item>
-            <Form.Item label="任务指令" name="instruction" rules={[{ required: true }]}>
+            <Form.Item
+              label="任务指令"
+              name="instruction"
+              rules={[{ required: true }]}
+            >
               <Input.TextArea rows={2} />
             </Form.Item>
-            <Form.Item label="视觉能力" name="executionScope" rules={[{ required: true }]}>
-              <Select options={[
-                { value: "CAPTURE_ONLY", label: "仅采集（不需要模型）" },
-                { value: "VISUAL_PLANNING", label: "视觉规划（默认）" },
-                { value: "VISION_CLOSED_LOOP", label: "MuJoCo 物理闭环" },
-              ]} />
+            <Form.Item
+              label="视觉能力"
+              name="executionScope"
+              rules={[{ required: true }]}
+            >
+              <Select
+                options={[
+                  { value: "CAPTURE_ONLY", label: "仅采集（不需要模型）" },
+                  { value: "VISUAL_PLANNING", label: "视觉规划（默认）" },
+                  { value: "VISION_CLOSED_LOOP", label: "MuJoCo 物理闭环" },
+                ]}
+              />
             </Form.Item>
             <Form.Item
               label="Backend"

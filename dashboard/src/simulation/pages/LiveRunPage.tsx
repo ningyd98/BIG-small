@@ -37,25 +37,38 @@ export function LiveRunPage() {
     refetchInterval: 2000,
   });
   const evidence: Record<string, unknown> = {
-    evaluation_scope: selectedRun?.manifest.normalized_config.execution_scope ?? "UNKNOWN",
+    evaluation_scope:
+      selectedRun?.manifest.normalized_config.execution_scope ?? "UNKNOWN",
     task_execution: "NOT_EXECUTED",
   };
   for (const event of evidenceEvents.data?.events ?? []) {
     const payload = event.payload ?? {};
-    if (payload.layer === "INDEPENDENT_PHYSICAL_RESULT" && payload.result
-      && typeof payload.result === "object") {
-      evidence.physical_success = (payload.result as Record<string, unknown>).success;
+    if (
+      payload.layer === "INDEPENDENT_PHYSICAL_RESULT" &&
+      payload.result &&
+      typeof payload.result === "object"
+    ) {
+      evidence.physical_success = (
+        payload.result as Record<string, unknown>
+      ).success;
     }
-    if (payload.layer === "ONLINE_VERIFICATION" && payload.event
-      && typeof payload.event === "object") {
+    if (
+      payload.layer === "ONLINE_VERIFICATION" &&
+      payload.event &&
+      typeof payload.event === "object"
+    ) {
       const decision = payload.event as Record<string, unknown>;
       if (decision.kind === "RESULT_VERIFIED") {
-        evidence.online_reported_complete = decision.verification_status === "PASS"
-          && payload.route === "CONTINUE";
+        evidence.online_reported_complete =
+          decision.verification_status === "PASS" &&
+          payload.route === "CONTINUE";
       }
     }
-    if ((payload.layer === "SKILL_RETURN" || payload.layer === "PARTIAL_SKILL_RETURN")
-      && Number(payload.physics_steps) > 0) {
+    if (
+      (payload.layer === "SKILL_RETURN" ||
+        payload.layer === "PARTIAL_SKILL_RETURN") &&
+      Number(payload.physics_steps) > 0
+    ) {
       evidence.task_execution = "EXECUTED";
     }
   }
@@ -122,8 +135,9 @@ export function LiveRunPage() {
         <CancellationProgress run={selectedRun} />
       </Card>
       <AttemptHistory attempts={attempts.data?.attempts ?? []} />
-      {selectedRun?.manifest.normalized_config.input_mode === "RGBD"
-        && <VisualRunEvidence result={evidence} />}
+      {selectedRun?.manifest.normalized_config.input_mode === "RGBD" && (
+        <VisualRunEvidence result={evidence} />
+      )}
       <Card title="Runtime Channels">
         <Typography.Text>
           WebSocket stream uses persisted sequence replay, heartbeat and polling

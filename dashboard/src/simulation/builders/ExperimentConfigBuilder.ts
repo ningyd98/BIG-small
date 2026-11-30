@@ -80,7 +80,9 @@ export class ExperimentConfigBuilder {
     return this.next({ user_instruction });
   }
 
-  executionScope(execution_scope: ExperimentDraft["execution_scope"]): ExperimentConfigBuilder {
+  executionScope(
+    execution_scope: ExperimentDraft["execution_scope"],
+  ): ExperimentConfigBuilder {
     return this.next({ execution_scope });
   }
 

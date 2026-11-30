@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-11-30 开题指标核对与 GPT‑6.2 Sol 名义角色实测。** 当前角色配置实发四次双图请求，四次均解析、尺度落地并命中物块及放置区，原始请求和帧独立读回通过。B0 四周期干运行保留 480 条，基础先导保留 120 条，功效先导保留 120 个组，均未执行。前端格式检查已修复，54 项单测通过。Python 全量已收集 5,119 个节点，仍在运行，正式研究验收保留 `false`。[角色实测与指标矩阵](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-all-tests-sol62-entry-20261130/step-report.md)
+
 **2026-11-30 10 秒云回复窗口复验。** GPT‑6.2 Sol 在同一 MuJoCo 开发回合给出 `CONTINUE`，首次动作准入时回复年龄为 5.824 秒。本地新帧复核后，原 SafetyShield 放行七项抓放技能。4,775 个物理样本经独立复算，确认方块完整处于目标区并稳定 2.163 模拟秒。此次云窗口为 10 秒，本地 RGB‑D 新帧窗口为 5 秒，`formal_accepted=false`。[实跑与独立复核](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-one-live-cloud-recovery-sol62-ttl10-20261130/step-report.md)
 
 **2026-11-30 GPT-6.2 Sol 单次云端恢复实跑。** 云端活跃配置已持久切换为 GPT‑6.2 Sol。MuJoCo 同一开发回合中，缺失场景观测触发停稳，真实云端建议 `CONTINUE`，本地新帧识别物块及目标，但回复关联观测年龄达到 5.368 秒，超出原 5 秒门槛。本地拒绝派发。独立复算 337 个物理样本，确认方块仍在起点，放置未成功。首次实跑的回复解析失败与复验均保留，分别各一次真实请求。`formal_accepted=false`。[实跑报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-one-live-cloud-recovery-sol62-reply-20261130/step-report.md)
