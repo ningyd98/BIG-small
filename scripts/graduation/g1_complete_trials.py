@@ -130,10 +130,51 @@ def read_sealed_score(path, expected=None):
     return score
 
 
+def construct_case(prior, placement, *, slot, release, asset, common, baseline, geometry,
+                   full, component_digest, template_digest):
+    """Construct the case bytes' JSON payload without issuing or claiming a batch."""
+    from scripts.graduation.g1_formal_trials import identities
+
+    row = {k: v for k, v in placement.items() if k != "scope"}
+    visual = release + "/" + row["id"]
+    row.update(
+        group=row["id"],
+        slot=slot,
+        visual_id=visual,
+        arm="dual",
+        view="nominal",
+        **identities(visual),
+        family=asset.FAMILY,
+        asset_path=asset.ASSET_PATH,
+        asset_sha256=asset.ASSET_SHA,
+        physical_object_mass_kg=asset.BODY_MASS_KG,
+    )
+    case = dict(prior["case"], **row)
+    case.update(
+        visual_seed=row["seed"],
+        release=release,
+        private_output=row["id"] + "/instance",
+        claim_scope=common["scope"],
+        attempts=1,
+    )
+    allocation = dict(prior)
+    allocation.update(
+        **common,
+        schema="g1.development.native-complete-case.v1",
+        baseline=baseline,
+        case=case,
+        geometry=geometry,
+        sources_sha256=full,
+        asset_sha256=asset.ASSET_SHA,
+        component_catalog_sha256=component_digest,
+        method_template_sha256=template_digest,
+    )
+    return row, allocation
+
+
 def issue(repo, generation, label, calibration_path, calibration, training_label=None):
     from scripts.graduation import dynamic_vision as native
     from scripts.graduation import g1_dual_asset as asset
-    from scripts.graduation.g1_formal_trials import identities
 
     from cloud_edge_robot_arm.research.native_calibration_collection import digest as product_digest
 
@@ -191,39 +232,10 @@ def issue(repo, generation, label, calibration_path, calibration, training_label
         catalog=catalog,
     )
     for slot, placement in enumerate(rows, 1):
-        row = {k: v for k, v in placement.items() if k != "scope"}
-        visual = release + "/" + row["id"]
-        row.update(
-            group=row["id"],
-            slot=slot,
-            visual_id=visual,
-            arm="dual",
-            view="nominal",
-            **identities(visual),
-            family=asset.FAMILY,
-            asset_path=asset.ASSET_PATH,
-            asset_sha256=asset.ASSET_SHA,
-            physical_object_mass_kg=asset.BODY_MASS_KG,
-        )
-        case = dict(prior["case"], **row)
-        case.update(
-            visual_seed=row["seed"],
-            release=release,
-            private_output=row["id"] + "/instance",
-            claim_scope=scope,
-            attempts=1,
-        )
-        allocation = dict(prior)
-        allocation.update(
-            **common,
-            schema="g1.development.native-complete-case.v1",
-            baseline=registration["baseline"],
-            case=case,
-            geometry=geometry,
-            sources_sha256=full,
-            asset_sha256=asset.ASSET_SHA,
-            component_catalog_sha256=native.digest(full),
-            method_template_sha256=sha(repo / TEMPLATE),
+        row, allocation = construct_case(
+            prior, placement, slot=slot, release=release, asset=asset, common=common,
+            baseline=registration["baseline"], geometry=geometry, full=full,
+            component_digest=native.digest(full), template_digest=sha(repo / TEMPLATE),
         )
         casefile = directory / row["id"] / "allocation.json"
         casefile.parent.mkdir()
