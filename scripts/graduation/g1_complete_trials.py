@@ -267,14 +267,30 @@ def issue(repo, generation, label, calibration_path, calibration, training_label
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["register", "issue"])
+    parser.add_argument("mode", choices=["register", "issue", "register-training-owner", "read-training-owner"])
     parser.add_argument("--repo", type=Path, default=ROOT)
     parser.add_argument("--generation")
     parser.add_argument("--label")
     parser.add_argument("--calibration-directory", type=Path)
     parser.add_argument("--calibration-sha")
     parser.add_argument("--training-label")
+    parser.add_argument("--registration-sha")
+    parser.add_argument("--case")
     args = parser.parse_args()
+    if args.mode in {"register-training-owner", "read-training-owner"}:
+        import json
+        from scripts.graduation import g1_training_owner_registry as owner
+
+        if args.mode == "register-training-owner":
+            require(args.label in (None, owner.LABEL) and args.case is None,
+                    "registration covers both ordered training slots")
+            print(owner.register_owner(args.repo.resolve(), args.generation))
+        else:
+            print(json.dumps(owner.read_registered_slot(
+                args.repo.resolve(), generation=args.generation, registration_sha256=args.registration_sha,
+                label=args.label, case_id=args.case,
+            ), sort_keys=True))
+        return
     if args.mode == "register":
         print(register(args.repo.resolve()))
     else:
