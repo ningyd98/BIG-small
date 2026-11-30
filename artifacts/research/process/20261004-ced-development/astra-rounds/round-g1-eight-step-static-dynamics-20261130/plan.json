@@ -1,0 +1,16 @@
+{
+  "baseline": "04bf99c8",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-command-attribution-20261130/attribute.py": "f5c9266f6f52c402364bec9fbce841e0d9eff41e398f2b6af2b149e8b5292e12",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-command-attribution-20261130/plan.json": "c4cf052addd6fba7ea4ffa3226c4add995938caebba9815a368ffc74b64dff85",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-command-attribution-20261130/primary.json": "d94131ffc86c8277946efb448d5ead544cf1bcb60d35848a74b50c23fa643606",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "4d6dd9e0b92efab1b3895aa66473cb739e46558b3b47260caeec114a638f7bf4",
+    "assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6"
+  },
+  "protocol": [
+    "原固定输入恢复精确，近目标 PD 第八步速度误差P90 19.62 mm/s，24 FP、0 FN。优先判断 position target→ctrl 偏置是否可恢复，及原惯性耦合与速度阻尼能解释多少剩余误差。",
+    "保持同一划分，27设计摆放不重新标定或挑模型，9个历史留出摆放的152条轨、8729完整窗全部评价。逐物理步以原初态、该间隔施加命令、原偏置与双重裁剪检查观测ctrl；尝试时钟错一格为负控，并量化超差。",
+    "唯一预测为固定窗口起点的七轴局部质量矩阵与原位置执行器刚度和执行器+关节阻尼的线性解析响应；每个原步使用该步因果预测命令，静态偏置在原控制中补偿，裁剪保留。七轴以外自由度冻结为边界假设。用局部模态线性系统的精确闭式解，不调用原生步进器或发令，原代码仅作位置/速度偏置与惯量查询。假设惯量、偏置跨短窗变化与接触/非线性残差可忽略，失败保留。",
+    "输出原门、18度/24分量、近目标FP/FN、按时域速度误差，冻结PD对照及首败。只使用真实当前q/dq及当时可知的命令与几何；未来ctrl、q/dq仅作事后核算。无真实动作、盲测、B03、物理预算，离线开发不晋级。"
+  ]
+}
