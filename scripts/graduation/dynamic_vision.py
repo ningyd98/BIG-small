@@ -409,7 +409,8 @@ class Episode:
 
     def capture(self, label):
         context = getattr(self.robot, "_training_approach_context", None)
-        if label in {"APPROACH/servo_reference", "APPROACH/feedback"} and context and getattr(context[1], "measurement_sha256", None):
+        if label in {"MOVE_ABOVE/servo_reference", "MOVE_ABOVE/feedback",
+                     "APPROACH/servo_reference", "APPROACH/feedback"} and context and getattr(context[1], "measurement_sha256", None):
             from scripts.graduation.g1_training_live_session import capture_worker_feedback, capture_worker_reference
 
             obs = capture_worker_reference(self) if label.endswith("/servo_reference") else capture_worker_feedback(self)

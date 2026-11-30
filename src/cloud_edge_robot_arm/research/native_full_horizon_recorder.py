@@ -216,7 +216,7 @@ def _v2_receipt(value, action, *, task_id, step):
 class NativeFullHorizonRecorder(VisualRawRecorderV3):
     def _invoke_executor(self, *, contract, step, attempt, grounding):
         context = getattr(self.executor._robot, "_training_approach_context", None)
-        if step.skill.value == "APPROACH" and context and getattr(context[1], "measurement_sha256", None):
+        if step.skill.value in {"MOVE_ABOVE", "APPROACH"} and context and getattr(context[1], "measurement_sha256", None):
             from scripts.graduation.g1_training_live_session import invoke_optical_measurement
 
             try:
@@ -426,6 +426,10 @@ class NativeFullHorizonRecorder(VisualRawRecorderV3):
             )
         ):
             raise RuntimeError("reset source original observation identity is incomplete")
+
+        if getattr(self.executor._robot, "_training_approach_context", None):
+            self._training_clean_reset = (self.backend._episode_id, self.backend._scenario.scenario_id,
+                                          metadata["asset_hash"])
 
     def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
         try:

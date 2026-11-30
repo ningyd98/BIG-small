@@ -95,7 +95,8 @@ def invoke_optical_measurement(recorder, contract, step, attempt, binding):
     live = _owner(prepared.handoff, app, episode)
     execution = live.registered_execution
     require(live.recorder is recorder and recorder._action_stack and attempt == 1
-            and live.registered_dispatch is None and live.next_index == execution["index"] == 1
+            and live.registered_dispatch is None and live.next_index == execution["index"]
+            and (live.next_index, step.skill.value) in ((0,"MOVE_ABOVE"),(1,"APPROACH"))
             and episode.original is live.original and episode.executor.executor is recorder.executor
             and contract.metadata.get("measurement_sha256") == prepared.measurement_sha256
             and execution["binding_sha256"] == binding.digest()
@@ -105,15 +106,16 @@ def invoke_optical_measurement(recorder, contract, step, attempt, binding):
     sample = recorder.current_training_exposure()
     require(episode.stage_source() is sample[0] and episode.action_clock is None
             and getattr(recorder, "_optical_dispatch_pre", None) is None, "optical PRE handoff differs")
-    action = episode.report["actions"][1]
-    require(action["skill"] == step.skill.value == "APPROACH" and not action.get("dispatched"),
+    action = episode.report["actions"][live.next_index]
+    require(action["skill"] == step.skill.value and not action.get("dispatched"),
             "optical action already dispatched")
     episode.action = action
     action.update(status="ENTERED", entered_step=execution["dispatch_step"], dispatched=False)
     recorder._optical_dispatch_pre = (execution, sample)
     try:
-        with episode.optical_action_session(1, current=sample[0], contract=contract, step=step,
-                                            binding=binding, started=time.monotonic() - (time.perf_counter_ns() - sample[2]) / 1e9):
+        episode.measurement_started = time.monotonic() - (time.perf_counter_ns() - sample[2]) / 1e9
+        with episode.optical_action_session(live.next_index, current=sample[0], contract=contract, step=step,
+                                            binding=binding, started=episode.measurement_started):
             return episode.executor.record_attempt(contract=contract, step=step, attempt=attempt,
                                                     invoke=recorder.executor.execute_attempt)
     finally:
@@ -179,7 +181,7 @@ def capture_worker_feedback(episode):
             and episode.executor.executor is live.executor and live.recorder._action_stack
             and clock.dispatched and clock.returned is None and episode.phase == "CONTROLLER"
             and live.original.contract.metadata.get("measurement_sha256") == prepared.measurement_sha256
-            and execution["index"] == 1 and execution["binding_sha256"] == episode.pending_binding
+            and execution["index"] in (0,1) and execution["binding_sha256"] == episode.pending_binding
             and execution["dispatch_step"] == clock.origin, "feedback is outside measured action")
     frame = live.recorder.capture()
     current, _, _ = live.recorder.current_training_exposure()

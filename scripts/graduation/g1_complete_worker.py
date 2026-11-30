@@ -275,6 +275,9 @@ class ClearanceEpisode(TranslatedEpisode):
 
     def check_current(self, frame, skill, target, phase):
         started = time.perf_counter_ns()
+        if getattr(self, "_borrowed_certificate", None) is not None:
+            from scripts.graduation.g1_training_clearance_factory import check_certificate
+            check_certificate(self, frame)
         if self.certificate is None:
             from scripts.graduation.g1_complete_cv_optical_identity import bind_allocation
 
@@ -350,6 +353,12 @@ class ClearanceEpisode(TranslatedEpisode):
             raise native.ComponentStopped(
                 f"{skill} {phase} local RGB-D {status['status']}: {row['reason']}"
             )
+        context = getattr(self.robot, "_training_approach_context", None)
+        if context and getattr(context[1], "measurement_sha256", None):
+            from scripts.graduation import g1_training_live_session as route
+            live = route.collection._live(context[0])
+            route._require_recorder_sample(live, self, row, frame if phase == "PRE" else None)
+
 
     def stage_source(self):
         retained = super().stage_source()

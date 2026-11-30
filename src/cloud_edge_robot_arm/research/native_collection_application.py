@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -2339,7 +2339,7 @@ class NativeCollectionApplication:
             raise RuntimeError("registered TERMINAL requires final accepted POST receipt")
         return not measured
 
-    def _complete_collection_step(self, *, index, step, receipt):
+    def _complete_collection_step(self, *, index, step, receipt, optical_post=None):
         """成功 POST 后推进唯一顺序；线上与软件边界测试使用同一实现。"""
         live = _live(self)
         last = live.recorder.decisions[-1] if live.recorder.decisions else None
@@ -2368,6 +2368,12 @@ class NativeCollectionApplication:
             or owned["terminal_capture"] != live.recorder.current_capture()
         ):
             raise RuntimeError("current successful ordered POST required")
+        if optical_post is not None:
+            from scripts.graduation.g1_training_clearance_factory import finish_move_above
+            episode, contract, binding = optical_post
+            if index != 0 or episode is not getattr(live.recorder, "_optical_episode", None):
+                raise RuntimeError("foreign optical POST owner")
+            finish_move_above(episode, live, contract, step, binding, receipt)
         live.completed.append(receipt)
         live.executed_steps.append(step)
         live.next_index += 1
@@ -2759,6 +2765,9 @@ class NativeCollectionApplication:
                                              self.policy["registered_training_slot"])
                 prepared.verify_job(job)
                 prepared = prepared.for_measurement(self.policy["training_measurement_sha256"])
+                from scripts.graduation.g1_training_clearance_factory import clearance_sources
+
+                clearance_sources(tree, prepared.handoff.allocation_bytes, job.reproducibility_hash)
                 live.robot._training_approach_context = (self, prepared)
             live.executor = SkillExecutor(robot=live.robot, registry=SkillRegistry.default())
             png_level = self.policy.get("png_compress_level", 6)
@@ -2796,9 +2805,15 @@ class NativeCollectionApplication:
             with _collection_guard(
                 live, self._guard, self.policy["guard_event_limit"], diagnostic=diagnostic
             ):
-                with live.backend.capture_each_physics_step(
+                with ExitStack() as optical_stack, live.backend.capture_each_physics_step(
                     max_captures=self.protocol["physical_budget"]
                 ):
+                    if resources.training_protocol is not None:
+                        from scripts.graduation.g1_formal_runtime import bind_scene
+                        from scripts.graduation.g1_visibility_runtime import log_measurements
+
+                        optical_stack.enter_context(bind_scene(resources.scenario.scenario_id))
+                        optical_measurements = optical_stack.enter_context(log_measurements())
                     slot_meter = getattr(live.backend, "_training_slot_meter", None)
                     if slot_meter is not None:
                         slot_meter.enter_stage("settle")
@@ -2862,6 +2877,12 @@ class NativeCollectionApplication:
                         if self.protocol["schema_version"] in REGISTERED_V2_STEP_SCHEMAS
                         else None
                     )
+                    optical_episode = None
+                    if resources.training_protocol is not None:
+                        from scripts.graduation.g1_training_clearance_factory import borrow_clearance
+                        shield = research_safety_shield(self.policy["task_timeout_s"])
+                        optical_episode = optical_stack.enter_context(borrow_clearance(
+                            self, prepared, live, observation, shield, optical_measurements))
                     observation = _handoff_registered_capture(
                         live,
                         observation,
@@ -2920,8 +2941,13 @@ class NativeCollectionApplication:
                             ),
                         )
                     live.session = _issue_collection_session(self)
-                    shield = research_safety_shield(self.policy["task_timeout_s"])
+                    if optical_episode is None:
+                        shield = research_safety_shield(self.policy["task_timeout_s"])
+                    else:
+                        from scripts.graduation.g1_training_clearance_factory import adopt_registered_handoff
+                        adopt_registered_handoff(optical_episode, live, observation)
                     recorder.record_shield_config(shield)
+
                     physics_timeout = (
                         self.protocol["schema_version"] == REGISTERED_TEACHER_V10_SCHEMA
                     )
@@ -3086,7 +3112,12 @@ class NativeCollectionApplication:
                             shield_source=post_source,
                         )
                         if self.protocol["schema_version"] in REGISTERED_V2_STEP_SCHEMAS:
-                            self._complete_collection_step(index=index, step=step, receipt=receipt)
+                            self._complete_collection_step(
+                                index=index, step=step, receipt=receipt,
+                                optical_post=(optical_episode, contract, binding)
+                                if optical_episode is not None and index == 0 else None,
+                            )
+
                         else:
                             live.completed.append(receipt)
                             live.executed_steps.append(step)
