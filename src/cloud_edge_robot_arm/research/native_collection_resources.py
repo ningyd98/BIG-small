@@ -25,6 +25,8 @@ class NativeResources:
     training_protocol: dict | None = None
     commitments: TrainingCommitments | None = None
 
+    execution_output: Path | None = None
+
     def compiler_role(self, recipe):
         from cloud_edge_robot_arm.research.native_calibration_collection import digest
         if self.training_protocol is None:
@@ -36,6 +38,15 @@ class NativeResources:
     def require_execution_release(self, recipe):
         if self.training_protocol is not None:
             self.compiler_role(recipe)
+            from . import training_execution_release
+            if recipe.get("schema_version") == training_execution_release.SCHEMA:
+                approved = training_execution_release.verify(recipe)
+                if (self.training_protocol["training_resource_ledger_directory"] != approved["consumption_directory"]
+                        or self.commitments.protocol_sha256 != approved["request_sha256"]):
+                    raise ValueError("training release ledger or request differs from prepared slot")
+                if self.execution_output is not None:
+                    training_execution_release.verify_consumed(recipe, self.execution_output)
+                return
             raise ValueError("issued training build is prepare-only; execution release required")
 
 
@@ -115,4 +126,5 @@ def select_native_resources(job, recipe, *, application_id, output):
     camera = geo["camera"]
     config = SimulatorConfig(**config, model_path=str(asset), camera_width=camera["width"],camera_height=camera["height"])
     backend = g1_dual_trials.RegisteredAssemblyBackend(output, allocation["case"])
-    return NativeResources(backend, config, scenario, fixed["task_id"], fixed["plan_id"], p, commitments)
+    return NativeResources(backend, config, scenario, fixed["task_id"], fixed["plan_id"], p, commitments,
+                           None if application_id == "pre-claim" else output)

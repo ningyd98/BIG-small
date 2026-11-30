@@ -564,6 +564,10 @@ def _has_prepare_family_identity(protocol: Mapping[str, Any]) -> bool:
 
 def read_protocol(path: Path, *, current_sources: bool = True) -> dict[str, Any]:
     protocol = load_json(path / "protocol.json")
+    from . import training_execution_release
+    if isinstance(protocol, dict) and protocol.get("schema_version") == training_execution_release.SCHEMA:
+        training_execution_release.verify(protocol, path)
+        return protocol
     if (
         isinstance(protocol, dict)
         and protocol.get("schema_version") == REGISTERED_TEACHER_V10_SCHEMA

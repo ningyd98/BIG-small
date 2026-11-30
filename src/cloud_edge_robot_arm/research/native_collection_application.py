@@ -1080,6 +1080,9 @@ class NativeCollectionApplication:
         claim = protocol / "claims" / (assignment_id + ".json")
         if claim.exists():
             raise RuntimeError("assignment already claimed; no retry or restart")
+        from . import training_execution_release
+        if registration.get("schema_version") == training_execution_release.SCHEMA:
+            training_execution_release.consume(registration, output)
         return cls._create(protocol, assignment_id, output, registration)
 
     @classmethod
