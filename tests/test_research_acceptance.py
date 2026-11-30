@@ -778,3 +778,44 @@ def test_primary_valid_failure_survives_other_ineligible_effect(bad, valid, args
     assert primary_verdict(metrics).status == "FAIL"
     metrics["effects"][valid]["denominator"] = 599
     assert primary_verdict(metrics).status == "INSUFFICIENT_EVIDENCE"
+
+
+@pytest.mark.parametrize("changed", ["camera", "perturbation", "physical", "pool", "arm"])
+def test_raw_primary_pairs_validate_bound_identity_before_estimation(
+    scene_pool,  # noqa: F811
+    changed,
+):
+    import json
+
+    from cloud_edge_robot_arm.datasets.rgbd.models import canonical_json
+    from cloud_edge_robot_arm.research.assignments import build_assignments
+    from tests.test_research_assignments import frozen
+
+    assigned = build_assignments(frozen(scene_pool), ("B0", "JOINT"), scene_pool=scene_pool)[:2]
+    templates = {row.assignment.method_id: row for row in records(1)}
+    rows = []
+    for assignment in assigned:
+        if assignment.method_id == "JOINT" or changed == "physical":
+            scene = json.loads(assignment.scene_payload_json)
+            if changed == "physical":
+                scene["scene_parameters"] = {"duplicated_scene": 1}
+            elif changed == "camera":
+                scene["scene_parameters"]["camera"] = "other-camera"
+            assignment = replace(
+                assignment,
+                scene_payload_json=canonical_json(scene),
+                perturbation_json=(
+                    '{"noise_m":0.5}' if changed == "perturbation" else assignment.perturbation_json
+                ),
+                pool_hash="9" * 64 if changed == "pool" else assignment.pool_hash,
+                assignment_id="other::JOINT" if changed == "arm" else assignment.assignment_id,
+            )
+        template = templates[assignment.method_id]
+        provenance = template.provenance.model_copy(
+            update={"run_id": assignment.assignment_id, "scene_group_id": assignment.group_id}
+        )
+        rows.append(
+            replace(template, assignment=assignment, frozen_tcap_s=120, provenance=provenance)
+        )
+    with pytest.raises(ValueError, match="paired|primary rows"):
+        api("metrics").compute_research_metrics(rows, (), (), software_only=True)

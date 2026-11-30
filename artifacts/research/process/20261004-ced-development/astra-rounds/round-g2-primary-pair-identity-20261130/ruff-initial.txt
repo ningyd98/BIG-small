@@ -1,0 +1,52 @@
+E501 Line too long (102 > 100)
+   --> src/cloud_edge_robot_arm/research/metrics.py:156:101
+    |
+154 |         left = SceneSpec.model_validate_json(baseline.scene_payload_json)
+155 |         right = SceneSpec.model_validate_json(joint.scene_payload_json)
+156 |         physical = SceneSpec.from_parameters(left.scene_parameters, left.asset_family_hash, left.seed)
+    |                                                                                                     ^^
+157 |         if physical.group_id != group:
+158 |             raise ValueError("paired physical scene does not match its independent group")
+    |
+
+F811 Redefinition of unused `scene_pool` from line 8
+   --> tests/test_research_acceptance.py:784:70
+    |
+783 | @pytest.mark.parametrize("changed", ["camera", "perturbation", "physical", "pool", "arm"])
+784 | def test_raw_primary_pairs_validate_bound_identity_before_estimation(scene_pool, changed):
+    |                                                                      ^^^^^^^^^^ `scene_pool` redefined here
+785 |     import json
+    |
+   ::: tests/test_research_acceptance.py:8:45
+    |
+  6 | import pytest
+  7 |
+  8 | from tests.test_research_assignments import scene_pool  # noqa: F401
+    |                                             ---------- previous definition of `scene_pool` here
+  9 | from tests.test_research_statistics import records
+    |
+help: Remove definition: `scene_pool`
+
+E501 Line too long (115 > 100)
+   --> tests/test_research_acceptance.py:804:101
+    |
+802 |                 assignment,
+803 |                 scene_payload_json=canonical_json(scene),
+804 |                 perturbation_json='{"noise_m":0.5}' if changed == "perturbation" else assignment.perturbation_json,
+    |                                                                                                     ^^^^^^^^^^^^^^^
+805 |                 pool_hash="9" * 64 if changed == "pool" else assignment.pool_hash,
+806 |                 assignment_id="other::JOINT" if changed == "arm" else assignment.assignment_id,
+    |
+
+E501 Line too long (122 > 100)
+   --> tests/test_research_acceptance.py:809:101
+    |
+807 |             )
+808 |         template = templates[assignment.method_id]
+809 |         rows.append(replace(template, assignment=assignment, frozen_tcap_s=120, provenance=template.provenance.model_copy(
+    |                                                                                                     ^^^^^^^^^^^^^^^^^^^^^^
+810 |             update={"run_id": assignment.assignment_id, "scene_group_id": assignment.group_id}
+811 |         )))
+    |
+
+Found 4 errors.

@@ -1,0 +1,415 @@
+........................................................................ [ 59%]
+...................FFFFF.........................                        [100%]
+=================================== FAILURES ===================================
+___ test_raw_primary_pairs_validate_bound_identity_before_estimation[camera] ___
+
+scene_pool = [{'assignment_id': 'formal-0001', 'perturbation': {'noise_m': 0.0}, 'scene': {'asset_family_hash': 'fixture-assets', '...: 'rgbd.dataset.v1', ...}, 'scene_hash': '9c35a9edaf1496254c6419a261a6b11c2e01cbe786af0b0dfcd3ae7e9c1211c9', ...}, ...]
+changed = 'camera'
+
+    @pytest.mark.parametrize("changed", ["camera", "perturbation", "physical", "pool", "arm"])
+    def test_raw_primary_pairs_validate_bound_identity_before_estimation(scene_pool, changed):
+        import json
+    
+        from cloud_edge_robot_arm.datasets.rgbd.models import canonical_json
+        from cloud_edge_robot_arm.research.assignments import build_assignments
+        from tests.test_research_assignments import frozen
+    
+        assigned = build_assignments(frozen(scene_pool), ("B0", "JOINT"), scene_pool=scene_pool)[:2]
+        templates = {row.assignment.method_id: row for row in records(1)}
+        rows = []
+        for assignment in assigned:
+            if assignment.method_id == "JOINT" or changed == "physical":
+                scene = json.loads(assignment.scene_payload_json)
+                if changed == "physical":
+                    scene["scene_parameters"] = {"duplicated_scene": 1}
+                elif changed == "camera":
+                    scene["scene_parameters"]["camera"] = "other-camera"
+                assignment = replace(
+                    assignment,
+                    scene_payload_json=canonical_json(scene),
+                    perturbation_json='{"noise_m":0.5}' if changed == "perturbation" else assignment.perturbation_json,
+                    pool_hash="9" * 64 if changed == "pool" else assignment.pool_hash,
+                    assignment_id="other::JOINT" if changed == "arm" else assignment.assignment_id,
+                )
+            template = templates[assignment.method_id]
+>           rows.append(replace(template, assignment=assignment, provenance=template.provenance.model_copy(
+                update={"run_id": assignment.assignment_id, "scene_group_id": assignment.group_id}
+            )))
+
+tests/test_research_acceptance.py:809: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.12/dataclasses.py:1581: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:17: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EpisodeRecord(assignment=EpisodeAssignment(assignment_id='formal-0001::JOINT', group_id='g-f8a3087fa882eba833805c1b62f...ppingproxy({}), run_status='FAILED', source_verified=False, schema_version='ced.episode-record.v1', frozen_tcap_s=None)
+
+    def __post_init__(self) -> None:
+        if self.schema_version != "ced.episode-record.v1":
+            raise ValueError("unsupported episode record schema version")
+        if self.run_status not in {"COMPLETED", "BLOCKED", "TIMEOUT", "STOP", "FALLBACK", "FAILED"}:
+            raise ValueError("unsupported episode terminal status")
+        if self.provenance.run_id != self.assignment.assignment_id or (
+            self.provenance.scene_group_id != self.assignment.group_id
+        ):
+            raise ValueError("episode provenance does not match assignment")
+        if self.provenance.cohort != "NEW_RESEARCH":
+            raise ValueError("historical records cannot occupy a new research assignment")
+        if self.outcome.status not in {"SUCCESS", "FAILED", "INCOMPLETE", "SAFETY_VIOLATION"}:
+            raise ValueError("unsupported physical outcome status")
+        if self.outcome.safety_assessment not in {"SCOPED_NO_VIOLATION", "PARTIAL", "VIOLATION"}:
+            raise ValueError("unsupported physical safety assessment")
+        if self.outcome.success and (
+            self.run_status != "COMPLETED"
+            or self.outcome.status != "SUCCESS"
+            or self.outcome.online_reported_complete is not True
+            or self.outcome.physical_success is not True
+            or self.outcome.safety_violation
+            or self.outcome.failure_reason is not None
+            or self.outcome.terminal_reason is not None
+        ):
+            raise ValueError("episode completion status contradicts online/physical outcome")
+        if self.outcome.status == "SUCCESS" and not self.outcome.success:
+            raise ValueError("SUCCESS outcome cannot omit task success")
+        formal_bound = bool(self.assignment.protocol_hash)
+        if formal_bound and self.provenance.split_role != "formal":
+            raise ValueError("formal bound assignment cannot change provenance phase")
+        if formal_bound and self.frozen_tcap_s is None:
+>           raise ValueError("formal records require the frozen Tcap deadline")
+E           ValueError: formal records require the frozen Tcap deadline
+
+src/cloud_edge_robot_arm/research/assignments.py:232: ValueError
+_ test_raw_primary_pairs_validate_bound_identity_before_estimation[perturbation] _
+
+scene_pool = [{'assignment_id': 'formal-0001', 'perturbation': {'noise_m': 0.0}, 'scene': {'asset_family_hash': 'fixture-assets', '...: 'rgbd.dataset.v1', ...}, 'scene_hash': '9c35a9edaf1496254c6419a261a6b11c2e01cbe786af0b0dfcd3ae7e9c1211c9', ...}, ...]
+changed = 'perturbation'
+
+    @pytest.mark.parametrize("changed", ["camera", "perturbation", "physical", "pool", "arm"])
+    def test_raw_primary_pairs_validate_bound_identity_before_estimation(scene_pool, changed):
+        import json
+    
+        from cloud_edge_robot_arm.datasets.rgbd.models import canonical_json
+        from cloud_edge_robot_arm.research.assignments import build_assignments
+        from tests.test_research_assignments import frozen
+    
+        assigned = build_assignments(frozen(scene_pool), ("B0", "JOINT"), scene_pool=scene_pool)[:2]
+        templates = {row.assignment.method_id: row for row in records(1)}
+        rows = []
+        for assignment in assigned:
+            if assignment.method_id == "JOINT" or changed == "physical":
+                scene = json.loads(assignment.scene_payload_json)
+                if changed == "physical":
+                    scene["scene_parameters"] = {"duplicated_scene": 1}
+                elif changed == "camera":
+                    scene["scene_parameters"]["camera"] = "other-camera"
+                assignment = replace(
+                    assignment,
+                    scene_payload_json=canonical_json(scene),
+                    perturbation_json='{"noise_m":0.5}' if changed == "perturbation" else assignment.perturbation_json,
+                    pool_hash="9" * 64 if changed == "pool" else assignment.pool_hash,
+                    assignment_id="other::JOINT" if changed == "arm" else assignment.assignment_id,
+                )
+            template = templates[assignment.method_id]
+>           rows.append(replace(template, assignment=assignment, provenance=template.provenance.model_copy(
+                update={"run_id": assignment.assignment_id, "scene_group_id": assignment.group_id}
+            )))
+
+tests/test_research_acceptance.py:809: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.12/dataclasses.py:1581: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:17: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EpisodeRecord(assignment=EpisodeAssignment(assignment_id='formal-0001::JOINT', group_id='g-f8a3087fa882eba833805c1b62f...ppingproxy({}), run_status='FAILED', source_verified=False, schema_version='ced.episode-record.v1', frozen_tcap_s=None)
+
+    def __post_init__(self) -> None:
+        if self.schema_version != "ced.episode-record.v1":
+            raise ValueError("unsupported episode record schema version")
+        if self.run_status not in {"COMPLETED", "BLOCKED", "TIMEOUT", "STOP", "FALLBACK", "FAILED"}:
+            raise ValueError("unsupported episode terminal status")
+        if self.provenance.run_id != self.assignment.assignment_id or (
+            self.provenance.scene_group_id != self.assignment.group_id
+        ):
+            raise ValueError("episode provenance does not match assignment")
+        if self.provenance.cohort != "NEW_RESEARCH":
+            raise ValueError("historical records cannot occupy a new research assignment")
+        if self.outcome.status not in {"SUCCESS", "FAILED", "INCOMPLETE", "SAFETY_VIOLATION"}:
+            raise ValueError("unsupported physical outcome status")
+        if self.outcome.safety_assessment not in {"SCOPED_NO_VIOLATION", "PARTIAL", "VIOLATION"}:
+            raise ValueError("unsupported physical safety assessment")
+        if self.outcome.success and (
+            self.run_status != "COMPLETED"
+            or self.outcome.status != "SUCCESS"
+            or self.outcome.online_reported_complete is not True
+            or self.outcome.physical_success is not True
+            or self.outcome.safety_violation
+            or self.outcome.failure_reason is not None
+            or self.outcome.terminal_reason is not None
+        ):
+            raise ValueError("episode completion status contradicts online/physical outcome")
+        if self.outcome.status == "SUCCESS" and not self.outcome.success:
+            raise ValueError("SUCCESS outcome cannot omit task success")
+        formal_bound = bool(self.assignment.protocol_hash)
+        if formal_bound and self.provenance.split_role != "formal":
+            raise ValueError("formal bound assignment cannot change provenance phase")
+        if formal_bound and self.frozen_tcap_s is None:
+>           raise ValueError("formal records require the frozen Tcap deadline")
+E           ValueError: formal records require the frozen Tcap deadline
+
+src/cloud_edge_robot_arm/research/assignments.py:232: ValueError
+__ test_raw_primary_pairs_validate_bound_identity_before_estimation[physical] __
+
+scene_pool = [{'assignment_id': 'formal-0001', 'perturbation': {'noise_m': 0.0}, 'scene': {'asset_family_hash': 'fixture-assets', '...: 'rgbd.dataset.v1', ...}, 'scene_hash': '9c35a9edaf1496254c6419a261a6b11c2e01cbe786af0b0dfcd3ae7e9c1211c9', ...}, ...]
+changed = 'physical'
+
+    @pytest.mark.parametrize("changed", ["camera", "perturbation", "physical", "pool", "arm"])
+    def test_raw_primary_pairs_validate_bound_identity_before_estimation(scene_pool, changed):
+        import json
+    
+        from cloud_edge_robot_arm.datasets.rgbd.models import canonical_json
+        from cloud_edge_robot_arm.research.assignments import build_assignments
+        from tests.test_research_assignments import frozen
+    
+        assigned = build_assignments(frozen(scene_pool), ("B0", "JOINT"), scene_pool=scene_pool)[:2]
+        templates = {row.assignment.method_id: row for row in records(1)}
+        rows = []
+        for assignment in assigned:
+            if assignment.method_id == "JOINT" or changed == "physical":
+                scene = json.loads(assignment.scene_payload_json)
+                if changed == "physical":
+                    scene["scene_parameters"] = {"duplicated_scene": 1}
+                elif changed == "camera":
+                    scene["scene_parameters"]["camera"] = "other-camera"
+                assignment = replace(
+                    assignment,
+                    scene_payload_json=canonical_json(scene),
+                    perturbation_json='{"noise_m":0.5}' if changed == "perturbation" else assignment.perturbation_json,
+                    pool_hash="9" * 64 if changed == "pool" else assignment.pool_hash,
+                    assignment_id="other::JOINT" if changed == "arm" else assignment.assignment_id,
+                )
+            template = templates[assignment.method_id]
+>           rows.append(replace(template, assignment=assignment, provenance=template.provenance.model_copy(
+                update={"run_id": assignment.assignment_id, "scene_group_id": assignment.group_id}
+            )))
+
+tests/test_research_acceptance.py:809: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.12/dataclasses.py:1581: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:17: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EpisodeRecord(assignment=EpisodeAssignment(assignment_id='formal-0001::JOINT', group_id='g-f8a3087fa882eba833805c1b62f...ppingproxy({}), run_status='FAILED', source_verified=False, schema_version='ced.episode-record.v1', frozen_tcap_s=None)
+
+    def __post_init__(self) -> None:
+        if self.schema_version != "ced.episode-record.v1":
+            raise ValueError("unsupported episode record schema version")
+        if self.run_status not in {"COMPLETED", "BLOCKED", "TIMEOUT", "STOP", "FALLBACK", "FAILED"}:
+            raise ValueError("unsupported episode terminal status")
+        if self.provenance.run_id != self.assignment.assignment_id or (
+            self.provenance.scene_group_id != self.assignment.group_id
+        ):
+            raise ValueError("episode provenance does not match assignment")
+        if self.provenance.cohort != "NEW_RESEARCH":
+            raise ValueError("historical records cannot occupy a new research assignment")
+        if self.outcome.status not in {"SUCCESS", "FAILED", "INCOMPLETE", "SAFETY_VIOLATION"}:
+            raise ValueError("unsupported physical outcome status")
+        if self.outcome.safety_assessment not in {"SCOPED_NO_VIOLATION", "PARTIAL", "VIOLATION"}:
+            raise ValueError("unsupported physical safety assessment")
+        if self.outcome.success and (
+            self.run_status != "COMPLETED"
+            or self.outcome.status != "SUCCESS"
+            or self.outcome.online_reported_complete is not True
+            or self.outcome.physical_success is not True
+            or self.outcome.safety_violation
+            or self.outcome.failure_reason is not None
+            or self.outcome.terminal_reason is not None
+        ):
+            raise ValueError("episode completion status contradicts online/physical outcome")
+        if self.outcome.status == "SUCCESS" and not self.outcome.success:
+            raise ValueError("SUCCESS outcome cannot omit task success")
+        formal_bound = bool(self.assignment.protocol_hash)
+        if formal_bound and self.provenance.split_role != "formal":
+            raise ValueError("formal bound assignment cannot change provenance phase")
+        if formal_bound and self.frozen_tcap_s is None:
+>           raise ValueError("formal records require the frozen Tcap deadline")
+E           ValueError: formal records require the frozen Tcap deadline
+
+src/cloud_edge_robot_arm/research/assignments.py:232: ValueError
+____ test_raw_primary_pairs_validate_bound_identity_before_estimation[pool] ____
+
+scene_pool = [{'assignment_id': 'formal-0001', 'perturbation': {'noise_m': 0.0}, 'scene': {'asset_family_hash': 'fixture-assets', '...: 'rgbd.dataset.v1', ...}, 'scene_hash': '9c35a9edaf1496254c6419a261a6b11c2e01cbe786af0b0dfcd3ae7e9c1211c9', ...}, ...]
+changed = 'pool'
+
+    @pytest.mark.parametrize("changed", ["camera", "perturbation", "physical", "pool", "arm"])
+    def test_raw_primary_pairs_validate_bound_identity_before_estimation(scene_pool, changed):
+        import json
+    
+        from cloud_edge_robot_arm.datasets.rgbd.models import canonical_json
+        from cloud_edge_robot_arm.research.assignments import build_assignments
+        from tests.test_research_assignments import frozen
+    
+        assigned = build_assignments(frozen(scene_pool), ("B0", "JOINT"), scene_pool=scene_pool)[:2]
+        templates = {row.assignment.method_id: row for row in records(1)}
+        rows = []
+        for assignment in assigned:
+            if assignment.method_id == "JOINT" or changed == "physical":
+                scene = json.loads(assignment.scene_payload_json)
+                if changed == "physical":
+                    scene["scene_parameters"] = {"duplicated_scene": 1}
+                elif changed == "camera":
+                    scene["scene_parameters"]["camera"] = "other-camera"
+                assignment = replace(
+                    assignment,
+                    scene_payload_json=canonical_json(scene),
+                    perturbation_json='{"noise_m":0.5}' if changed == "perturbation" else assignment.perturbation_json,
+                    pool_hash="9" * 64 if changed == "pool" else assignment.pool_hash,
+                    assignment_id="other::JOINT" if changed == "arm" else assignment.assignment_id,
+                )
+            template = templates[assignment.method_id]
+>           rows.append(replace(template, assignment=assignment, provenance=template.provenance.model_copy(
+                update={"run_id": assignment.assignment_id, "scene_group_id": assignment.group_id}
+            )))
+
+tests/test_research_acceptance.py:809: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.12/dataclasses.py:1581: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:17: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EpisodeRecord(assignment=EpisodeAssignment(assignment_id='formal-0001::JOINT', group_id='g-f8a3087fa882eba833805c1b62f...ppingproxy({}), run_status='FAILED', source_verified=False, schema_version='ced.episode-record.v1', frozen_tcap_s=None)
+
+    def __post_init__(self) -> None:
+        if self.schema_version != "ced.episode-record.v1":
+            raise ValueError("unsupported episode record schema version")
+        if self.run_status not in {"COMPLETED", "BLOCKED", "TIMEOUT", "STOP", "FALLBACK", "FAILED"}:
+            raise ValueError("unsupported episode terminal status")
+        if self.provenance.run_id != self.assignment.assignment_id or (
+            self.provenance.scene_group_id != self.assignment.group_id
+        ):
+            raise ValueError("episode provenance does not match assignment")
+        if self.provenance.cohort != "NEW_RESEARCH":
+            raise ValueError("historical records cannot occupy a new research assignment")
+        if self.outcome.status not in {"SUCCESS", "FAILED", "INCOMPLETE", "SAFETY_VIOLATION"}:
+            raise ValueError("unsupported physical outcome status")
+        if self.outcome.safety_assessment not in {"SCOPED_NO_VIOLATION", "PARTIAL", "VIOLATION"}:
+            raise ValueError("unsupported physical safety assessment")
+        if self.outcome.success and (
+            self.run_status != "COMPLETED"
+            or self.outcome.status != "SUCCESS"
+            or self.outcome.online_reported_complete is not True
+            or self.outcome.physical_success is not True
+            or self.outcome.safety_violation
+            or self.outcome.failure_reason is not None
+            or self.outcome.terminal_reason is not None
+        ):
+            raise ValueError("episode completion status contradicts online/physical outcome")
+        if self.outcome.status == "SUCCESS" and not self.outcome.success:
+            raise ValueError("SUCCESS outcome cannot omit task success")
+        formal_bound = bool(self.assignment.protocol_hash)
+        if formal_bound and self.provenance.split_role != "formal":
+            raise ValueError("formal bound assignment cannot change provenance phase")
+        if formal_bound and self.frozen_tcap_s is None:
+>           raise ValueError("formal records require the frozen Tcap deadline")
+E           ValueError: formal records require the frozen Tcap deadline
+
+src/cloud_edge_robot_arm/research/assignments.py:232: ValueError
+____ test_raw_primary_pairs_validate_bound_identity_before_estimation[arm] _____
+
+scene_pool = [{'assignment_id': 'formal-0001', 'perturbation': {'noise_m': 0.0}, 'scene': {'asset_family_hash': 'fixture-assets', '...: 'rgbd.dataset.v1', ...}, 'scene_hash': '9c35a9edaf1496254c6419a261a6b11c2e01cbe786af0b0dfcd3ae7e9c1211c9', ...}, ...]
+changed = 'arm'
+
+    @pytest.mark.parametrize("changed", ["camera", "perturbation", "physical", "pool", "arm"])
+    def test_raw_primary_pairs_validate_bound_identity_before_estimation(scene_pool, changed):
+        import json
+    
+        from cloud_edge_robot_arm.datasets.rgbd.models import canonical_json
+        from cloud_edge_robot_arm.research.assignments import build_assignments
+        from tests.test_research_assignments import frozen
+    
+        assigned = build_assignments(frozen(scene_pool), ("B0", "JOINT"), scene_pool=scene_pool)[:2]
+        templates = {row.assignment.method_id: row for row in records(1)}
+        rows = []
+        for assignment in assigned:
+            if assignment.method_id == "JOINT" or changed == "physical":
+                scene = json.loads(assignment.scene_payload_json)
+                if changed == "physical":
+                    scene["scene_parameters"] = {"duplicated_scene": 1}
+                elif changed == "camera":
+                    scene["scene_parameters"]["camera"] = "other-camera"
+                assignment = replace(
+                    assignment,
+                    scene_payload_json=canonical_json(scene),
+                    perturbation_json='{"noise_m":0.5}' if changed == "perturbation" else assignment.perturbation_json,
+                    pool_hash="9" * 64 if changed == "pool" else assignment.pool_hash,
+                    assignment_id="other::JOINT" if changed == "arm" else assignment.assignment_id,
+                )
+            template = templates[assignment.method_id]
+>           rows.append(replace(template, assignment=assignment, provenance=template.provenance.model_copy(
+                update={"run_id": assignment.assignment_id, "scene_group_id": assignment.group_id}
+            )))
+
+tests/test_research_acceptance.py:809: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.12/dataclasses.py:1581: in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:17: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = EpisodeRecord(assignment=EpisodeAssignment(assignment_id='other::JOINT', group_id='g-f8a3087fa882eba833805c1b62f76bb1'...ppingproxy({}), run_status='FAILED', source_verified=False, schema_version='ced.episode-record.v1', frozen_tcap_s=None)
+
+    def __post_init__(self) -> None:
+        if self.schema_version != "ced.episode-record.v1":
+            raise ValueError("unsupported episode record schema version")
+        if self.run_status not in {"COMPLETED", "BLOCKED", "TIMEOUT", "STOP", "FALLBACK", "FAILED"}:
+            raise ValueError("unsupported episode terminal status")
+        if self.provenance.run_id != self.assignment.assignment_id or (
+            self.provenance.scene_group_id != self.assignment.group_id
+        ):
+            raise ValueError("episode provenance does not match assignment")
+        if self.provenance.cohort != "NEW_RESEARCH":
+            raise ValueError("historical records cannot occupy a new research assignment")
+        if self.outcome.status not in {"SUCCESS", "FAILED", "INCOMPLETE", "SAFETY_VIOLATION"}:
+            raise ValueError("unsupported physical outcome status")
+        if self.outcome.safety_assessment not in {"SCOPED_NO_VIOLATION", "PARTIAL", "VIOLATION"}:
+            raise ValueError("unsupported physical safety assessment")
+        if self.outcome.success and (
+            self.run_status != "COMPLETED"
+            or self.outcome.status != "SUCCESS"
+            or self.outcome.online_reported_complete is not True
+            or self.outcome.physical_success is not True
+            or self.outcome.safety_violation
+            or self.outcome.failure_reason is not None
+            or self.outcome.terminal_reason is not None
+        ):
+            raise ValueError("episode completion status contradicts online/physical outcome")
+        if self.outcome.status == "SUCCESS" and not self.outcome.success:
+            raise ValueError("SUCCESS outcome cannot omit task success")
+        formal_bound = bool(self.assignment.protocol_hash)
+        if formal_bound and self.provenance.split_role != "formal":
+            raise ValueError("formal bound assignment cannot change provenance phase")
+        if formal_bound and self.frozen_tcap_s is None:
+>           raise ValueError("formal records require the frozen Tcap deadline")
+E           ValueError: formal records require the frozen Tcap deadline
+
+src/cloud_edge_robot_arm/research/assignments.py:232: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_research_acceptance.py::test_raw_primary_pairs_validate_bound_identity_before_estimation[camera]
+FAILED tests/test_research_acceptance.py::test_raw_primary_pairs_validate_bound_identity_before_estimation[perturbation]
+FAILED tests/test_research_acceptance.py::test_raw_primary_pairs_validate_bound_identity_before_estimation[physical]
+FAILED tests/test_research_acceptance.py::test_raw_primary_pairs_validate_bound_identity_before_estimation[pool]
+FAILED tests/test_research_acceptance.py::test_raw_primary_pairs_validate_bound_identity_before_estimation[arm]
+5 failed, 116 passed in 12.66s

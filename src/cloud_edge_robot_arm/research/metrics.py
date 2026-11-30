@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
@@ -9,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from cloud_edge_robot_arm.datasets.rgbd.models import SceneSpec, canonical_json
 from cloud_edge_robot_arm.edge.evidence.opportunities import (
     GateReplayRecord,
     Opportunity,
@@ -138,6 +140,38 @@ def _method_metrics(rows: Sequence[EpisodeRecord], *, software_only: bool) -> di
     }
 
 
+def _check_primary_pair_identities(pairs: Mapping[str, dict[str, EpisodeRecord]]) -> None:
+    """Check the frozen payloads before reducing the same pairs for all primary effects."""
+    origins = set()
+    for group, pair in pairs.items():
+        baseline, joint = pair["B0"].assignment, pair["JOINT"].assignment
+        for assignment in (baseline, joint):
+            origins.add((assignment.pool_hash, assignment.protocol_hash))
+        if not baseline.scene_payload_json and not joint.scene_payload_json:
+            continue  # Historical seven-field software inputs carry no physical scene payload.
+        if not baseline.scene_payload_json or not joint.scene_payload_json:
+            raise ValueError("paired scene binding missing from one arm")
+        left = SceneSpec.model_validate_json(baseline.scene_payload_json)
+        right = SceneSpec.model_validate_json(joint.scene_payload_json)
+        physical = SceneSpec.from_parameters(
+            left.scene_parameters, left.asset_family_hash, left.seed
+        )
+        if physical.group_id != group:
+            raise ValueError("paired physical scene does not match its independent group")
+        if (
+            left.scene_hash != right.scene_hash
+            or left.seed != right.seed
+            or canonical_json(json.loads(baseline.perturbation_json))
+            != canonical_json(json.loads(joint.perturbation_json))
+        ):
+            raise ValueError("paired scene or perturbation payload differs")
+        prefix, sep, method = baseline.assignment_id.rpartition("::")
+        if not sep or not prefix or method != "B0" or joint.assignment_id != prefix + "::JOINT":
+            raise ValueError("paired frozen assignment or arm identity differs")
+    if len(origins) > 1:
+        raise ValueError("primary rows do not share a single pool and protocol")
+
+
 def compute_research_metrics(
     records: Sequence[EpisodeRecord],
     opportunities: Sequence[Opportunity],
@@ -205,6 +239,7 @@ def compute_research_metrics(
         if any(set(pair) != {"B0", "JOINT"} for pair in pairs.values()):
             raise ValueError("main analysis must retain all paired assigned groups")
         if pairs:
+            _check_primary_pair_identities(pairs)
             success = [
                 (
                     bool(
