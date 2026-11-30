@@ -967,10 +967,13 @@ class SQLiteSimulationJobRepository:
 
     @_job_writer
     def acquire_lease(
-        self, *, worker_id: str, backend: str, lease_ttl_seconds: int
+        self, *, worker_id: str, backend: str, lease_ttl_seconds: int,
+        target: tuple[str, str, str] | None = None,
     ) -> SimulationJobLease | None:
         with self.publication_guard():
             session = _current_session(self)
+            if target is not None and (session is not None or type(lease_ttl_seconds) is not int or lease_ttl_seconds <= 0):
+                raise ValueError("targeted lease requires positive UTC lease")
             if session is not None:
                 return self._acquire_operational(
                     session,
@@ -983,10 +986,12 @@ class SQLiteSimulationJobRepository:
                     worker_id=worker_id,
                     backend=backend,
                     lease_ttl_seconds=lease_ttl_seconds,
+                    target=target,
                 )
 
     def _acquire_lease_unlocked(
-        self, *, worker_id: str, backend: str, lease_ttl_seconds: int
+        self, *, worker_id: str, backend: str, lease_ttl_seconds: int,
+        target: tuple[str, str, str] | None = None,
     ) -> SimulationJobLease | None:
         self._require_active_writer()
         self._initialize()
@@ -996,16 +1001,22 @@ class SQLiteSimulationJobRepository:
         with self._connect() as conn:
             # SQLite 没有 SKIP LOCKED；这里在同一事务里选择并更新 QUEUED job，
             # 状态条件就是防止重复消费的主要防线。
+            restriction = ""
+            params = [backend, RuntimeJobStatus.QUEUED.value]
+            if target is not None:
+                restriction = " AND job_id=? AND run_id=? AND reproducibility_hash=? AND attempt=0 AND cancel_requested=0"
+                params.extend(target)
             row = conn.execute(
-                """
+                f"""
                 SELECT * FROM simulation_jobs
                 WHERE backend = ? AND status = ?
                 AND NOT EXISTS (SELECT 1 FROM simulation_operational_leases_v1 AS op
                                 WHERE op.job_id = simulation_jobs.job_id)
+                {restriction}
                 ORDER BY priority DESC, created_at ASC
                 LIMIT 1
                 """,
-                (backend, RuntimeJobStatus.QUEUED.value),
+                params,
             ).fetchone()
             if row is None:
                 return None
@@ -1125,6 +1136,33 @@ class SQLiteSimulationJobRepository:
                 "UPDATE simulation_job_leases SET released_at = ? WHERE lease_id = ?",
                 (_dt(now), lease_id),
             )
+
+    @_job_writer
+    def close_pre_attempt_lease(self, job_id: str, *, worker_id: str, lease_id: str) -> None:
+        """Fence both records in the same transaction, including native expiry cleanup."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """SELECT j.status FROM simulation_jobs j JOIN simulation_job_leases l
+                   ON l.job_id=j.job_id AND l.lease_id=j.lease_id AND l.worker_id=j.worker_id
+                   WHERE j.job_id=? AND j.worker_id=? AND j.lease_id=? AND j.attempt=0
+                   AND l.released_at='' AND j.status IN ('LEASED','INTERRUPTED')
+                   AND NOT EXISTS (SELECT 1 FROM simulation_operational_leases_v1 o WHERE o.job_id=j.job_id)
+                   AND NOT EXISTS (SELECT 1 FROM simulation_job_attempts a WHERE a.job_id=j.job_id)""",
+                (job_id, worker_id, lease_id),
+            ).fetchone()
+            if row is None:
+                raise ValueError("pre-attempt lease ownership lost")
+            previous = RuntimeJobStatus(row["status"])
+            if previous == RuntimeJobStatus.LEASED:
+                validate_transition(previous, RuntimeJobStatus.INTERRUPTED)
+                conn.execute("UPDATE simulation_jobs SET status=?,updated_at=? WHERE job_id=?",
+                             (RuntimeJobStatus.INTERRUPTED.value, _dt(_now()), job_id))
+            conn.execute("UPDATE simulation_job_leases SET released_at=? WHERE lease_id=?",
+                         (_dt(_now()), lease_id))
+            self.append_event(job_id, event_type="PRE_ATTEMPT_CLOSED", source=worker_id,
+                              payload={"lease_id": lease_id}, previous_status=previous.value,
+                              next_status=RuntimeJobStatus.INTERRUPTED.value,
+                              reason_code="pre_attempt_boundary")
 
     def list_leases(self, run_id: str) -> list[SimulationJobLease]:
         checkpoint = self._teacher_checkpoint_connection()
