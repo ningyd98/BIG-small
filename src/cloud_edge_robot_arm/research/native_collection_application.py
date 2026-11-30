@@ -178,6 +178,7 @@ class _Live:
     checks: list[Any] = field(default_factory=list)
     failures: list[Any] = field(default_factory=list)
     result: dict[str, Any] | None = None
+    startup_resources: Any = None
     config_json: bytes | None = None
     pending: tuple[int, str, str] | None = None
     registered_dispatch: dict[str, Any] | None = None
@@ -2668,6 +2669,11 @@ class NativeCollectionApplication:
                 raise
         return receipt
 
+    @staticmethod
+    def select_startup_resources(job, recipe, *, application_id, output):
+        from cloud_edge_robot_arm.research.native_collection_resources import select_native_resources
+        return select_native_resources(job, recipe, application_id=application_id, output=output)
+
     def run_from_worker(
         self, worker: Any, job: Any, *, start_monotonic: float
     ) -> tuple[Any, list[Any], list[Any]]:
@@ -2679,9 +2685,6 @@ class NativeCollectionApplication:
         from cloud_edge_robot_arm.research.native_full_horizon_recorder import (
             NativeFullHorizonRecorder,
         )
-        from cloud_edge_robot_arm.simulation.config import SimulatorConfig
-        from cloud_edge_robot_arm.simulation.models import PhysicalScenarioConfig
-        from cloud_edge_robot_arm.simulation.mujoco.backend import MuJoCoPhysicsBackend
         from cloud_edge_robot_arm.simulation.mujoco.native_horizon import _issue_collection_session
         from cloud_edge_robot_arm.simulation.mujoco.skill_robot import MuJoCoSkillRobot
         from cloud_edge_robot_arm.vision.capture import MuJoCoCaptureSession
@@ -2713,16 +2716,18 @@ class NativeCollectionApplication:
                 raise RuntimeError("registered 32GiB free disk prerequisite unavailable")
             live.progress["preflight_completed"] = True
             phase = "resource_construction"
-            config = SimulatorConfig(
-                render_rgb=True,
-                render_depth=True,
-                physics_dt_s=1 / 240,
-                seed=job.seed,
-                model_path=self.policy["model_path"],
-                domain_randomization=False,
-            )
+            resources = self.select_startup_resources(job, self.protocol, application_id=live.application_id,
+                                                      output=live.output)
+            live.startup_resources = resources
+            config = resources.config
             live.config_json = canonical(config.model_dump(mode="json"))
-            live.backend = MuJoCoPhysicsBackend()
+            live.backend = resources.backend
+            if resources.training_protocol is not None:
+                p = resources.training_protocol
+                if (digest(self.protocol["role"]) != p["role_sha256"]
+                        or digest(self.protocol["assignments"][0]) != p["proposal_sha256"]):
+                    raise ValueError("native compiler digest convention differs from issued training contract")
+                raise ValueError("issued training build is prepare-only; execution release required")
             live.robot = MuJoCoSkillRobot(live.backend)
             live.executor = SkillExecutor(robot=live.robot, registry=SkillRegistry.default())
             png_level = self.policy.get("png_compress_level", 6)
@@ -2755,7 +2760,7 @@ class NativeCollectionApplication:
             recorder.__enter__()
             live.progress["recorder_entered"] = True
             phase = "collection_body"
-            live.backend.reset(PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=job.seed))
+            live.backend.reset(resources.scenario)
             recorder.require_clean_reset()
             with _collection_guard(
                 live, self._guard, self.policy["guard_event_limit"], diagnostic=diagnostic
@@ -2800,8 +2805,8 @@ class NativeCollectionApplication:
                             issued_at=live.issued_at,
                             deadline_at=live.issued_at
                             + timedelta(seconds=self.policy["task_timeout_s"]),
-                            task_id=job.job_id,
-                            plan_id="collection-" + live.application_id,
+                            task_id=resources.task_id,
+                            plan_id=resources.plan_id,
                             lease=lease,
                             role_sha256=digest(self.protocol["role"]),
                         ),

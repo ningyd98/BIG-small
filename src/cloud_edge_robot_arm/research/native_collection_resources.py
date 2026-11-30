@@ -1,0 +1,75 @@
+"""Construct native worker resources without initializing a model or issuing a contract."""
+from dataclasses import dataclass
+from pathlib import Path
+
+from cloud_edge_robot_arm.contracts import Pose
+from cloud_edge_robot_arm.simulation.config import SimulatorConfig
+from cloud_edge_robot_arm.simulation.models import PhysicalScenarioConfig
+from cloud_edge_robot_arm.simulation.mujoco.backend import MuJoCoPhysicsBackend
+
+
+@dataclass(frozen=True)
+class NativeResources:
+    backend: MuJoCoPhysicsBackend
+    config: SimulatorConfig
+    scenario: PhysicalScenarioConfig
+    task_id: str
+    plan_id: str
+    training_protocol: dict | None = None
+
+
+def select_native_resources(job, recipe, *, application_id, output):
+    settings = recipe["settings"]
+    config = dict(render_rgb=True, render_depth=True, physics_dt_s=1/240,
+                  seed=job.seed, domain_randomization=False)
+    if "registered_training_slot" not in settings:
+        if job.run_id.startswith("train-supervised-fit:"):
+            raise ValueError("fixed training job requires explicit issued slot")
+        return NativeResources(MuJoCoPhysicsBackend(), SimulatorConfig(**config, model_path=settings["model_path"]),
+            PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=job.seed),
+            job.job_id, "collection-" + application_id)
+
+    from scripts.graduation import g1_dual_asset, g1_dual_trials
+    from scripts.graduation.g1_formal_runtime import check_tree
+    from scripts.graduation.perception_io import pinned, sha
+
+    slot = settings["registered_training_slot"]
+    if slot not in ("fit-a", "fit-b"):
+        raise ValueError("unregistered training slot")
+    tree = Path(g1_dual_trials.__file__).resolve().parents[2]
+    if tree.name != "runtime-source" or tree.parent.parent.name != "builds":
+        raise ValueError("registered training factory requires issued runtime imports")
+    private = tree.parents[2]
+    directory = private / "startup-protocols/train-supervised-fit"
+    idx = pinned(directory/"index.json","f073ff2124d0c0f0b116540d6c099a31b581720e468348f82caeff1555481125")
+    entry, = (row for row in idx["cases"] if row["case"] == slot)
+    p = pinned(directory/entry["protocol_file"], entry["sha256"])
+    allocation = pinned(private/"batches/train-supervised-fit"/slot/"allocation.json",p["allocation_sha256"])
+    generation = p["runtime_build_sha256"]
+    expected_tree = private / "builds" / generation / "runtime-source"
+    lock = pinned(expected_tree/"runtime-build.json", generation)
+    if lock["schema"] != "g1.training.prepare-only-runtime.v1" or lock["dispatch_ready"] is not False:
+        raise ValueError("foreign training preparation generation")
+    check_tree(expected_tree, lock["runtime_files_sha256"])
+    fixed = p["fixed"]
+    if (tree != expected_tree or p["case"] != slot or p["action_scope"] != "APPROACH"
+            or (job.run_id,job.scenario_id,job.seed,job.backend,job.manifest_id,job.reproducibility_hash) !=
+            (fixed["run_id"],fixed["scene_id"],fixed["seed"],"MUJOCO",entry["sha256"],p["allocation_sha256"])):
+        raise ValueError("fixed training job or runtime differs")
+    geo = allocation["geometry"]
+    asset = tree / geo["asset_path"]
+    if (settings["model_path"] != geo["asset_path"] or sha(asset) != p["backend"]["asset_sha256"]
+            or g1_dual_asset.ASSET_PATH != geo["asset_path"] or g1_dual_asset.ASSET_SHA != sha(asset)
+            or sha(tree/"training/calibration/manifest.json") != p["calibration_sha256"]
+            or Path(g1_dual_trials.__file__).resolve() != tree/p["backend"]["source"]
+            or lock["runtime_files_sha256"][p["backend"]["source"]] != p["backend"]["source_sha256"]
+            or recipe["assignments"] != [allocation["case"]] or recipe["geometry"] != geo
+            or recipe["role"] != p["role"] or recipe["timeout_basis"] != "physics_steps"):
+        raise ValueError("fixed training model, calibration or contract source differs")
+    x,y,z = fixed["reset_fixture_center_m"]
+    scenario = PhysicalScenarioConfig(scenario_id=fixed["scene_id"],seed=job.seed,object_pose=Pose(x=x,y=y,z=z),
+        object_mass_kg=fixed["physical_object_mass_kg"],object_yaw_rad=fixed["yaw_rad"])
+    camera = geo["camera"]
+    config = SimulatorConfig(**config, model_path=str(asset), camera_width=camera["width"],camera_height=camera["height"])
+    backend = g1_dual_trials.RegisteredAssemblyBackend(output, allocation["case"])
+    return NativeResources(backend, config, scenario, fixed["task_id"], fixed["plan_id"], p)

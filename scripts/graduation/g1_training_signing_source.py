@@ -65,7 +65,8 @@ def verify_native_source(prepared, app):
             or live.backend.total_physics_steps != physics.physics_step):
         raise ValueError("compiler acquisition advanced during source check")
     # Check the exact fields selected by the native signing caller, before accepting its source.
-    if (job.job_id != fixed["task_id"] or "collection-" + live.application_id != fixed["plan_id"]
+    if (live.startup_resources is None or live.startup_resources.training_protocol != protocol
+            or live.startup_resources.task_id != fixed["task_id"] or live.startup_resources.plan_id != fixed["plan_id"]
             or collection.digest(app.protocol["role"]) != protocol["role_sha256"]
             or collection.digest(app.protocol["assignments"][0]) != protocol["proposal_sha256"]):
         raise ValueError("native compiler task, plan, role or proposal differs from fixed protocol")
@@ -75,7 +76,7 @@ def verify_native_source(prepared, app):
     from cloud_edge_robot_arm.contracts import TaskContract
 
     expires = live.issued_at + timedelta(seconds=app.policy["task_timeout_s"])
-    native = TaskContract(task_id=job.job_id, timestamp=live.issued_at, issued_at=live.issued_at,
+    native = TaskContract(task_id=live.startup_resources.task_id, timestamp=live.issued_at, issued_at=live.issued_at,
         valid_until=expires, **collection_task_parameters_v2(action_horizons(use_v2=True),
             use_physics_timeout=app.protocol.get("timeout_basis") == "physics_steps"))
     if native != prepared.compile_task(live.issued_at, expires):
