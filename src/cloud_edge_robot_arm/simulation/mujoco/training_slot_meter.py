@@ -15,6 +15,9 @@ class TrainingSlotMeter:
         self.slot = slot
         self._limits = dict(limits)
         self._counts = dict.fromkeys(limits, 0)
+        self._returned = dict.fromkeys(limits, 0)
+        self._reservations = {}
+        self._batch = False
         self._owner = check_owner
         self._thread = get_ident()
         self._pid = os.getpid()
@@ -53,6 +56,11 @@ class TrainingSlotMeter:
         meter = cls(slot, protocol["training_resource_limits"], check_owner)
         if enforce_stages:
             meter.bind_stages(protocol["training_stage_limits"], protocol["training_wall_seconds"])
+            mode = protocol.get("training_debit_mode", "per_operation_v1")
+            if mode not in ("stage_reserve_v2", "per_operation_v1"):
+                raise ValueError("unknown training accounting format")
+            meter._batch = mode == "stage_reserve_v2"
+            identity["debit_mode"] = mode
             identity.update(stage_limits=meter._stages.limits, wall_seconds=meter._stages.wall_seconds)
         meter._journal = TrainingSlotJournal.begin(protocol["training_resource_ledger_directory"],
                                                    identity, meter._limits)
@@ -75,6 +83,7 @@ class TrainingSlotMeter:
 
     def receipt(self):
         return dict(slot=self.slot, limits=self._limits.copy(), used=self._counts.copy(),
+                    returned=self._returned.copy(), reserved={k:v.copy() for k,v in self._reservations.items()},
                     stages=None if self._stages is None else {k:v.copy() for k,v in self._stages.used.items()},
                     stop=self.stop_reason, window_end=self._window_end, journal_error=self._journal_error)
 
@@ -88,7 +97,10 @@ class TrainingSlotMeter:
         journal, self._journal = self._journal, None
         try:
             if self._journal_error is None:
-                journal.append("stop", reason=self.stop_reason, used=self._counts.copy())
+                details = dict(reason=self.stop_reason, used=self._counts.copy())
+                if self._batch:
+                    details.update(returned=self._returned.copy(), reserved=self._reservations.copy())
+                journal.append("stop", **details)
         except (OSError, RuntimeError) as exc:
             self._journal_error = str(exc)
         finally:
@@ -129,9 +141,16 @@ class TrainingSlotMeter:
             self.reject("training resource exhausted: " + kind)
         if self._journal is not None:
             try:
-                self._journal.append("debit", kind=kind, used=self._counts[kind] + 1,
-                                     phase=self._stages.phase if self._stages is not None else (
-                                         "prefix" if self._approach_start is None else "approach"))
+                phase = self._stages.phase if self._stages is not None else (
+                    "prefix" if self._approach_start is None else "approach")
+                if self._batch:
+                    if phase not in self._reservations:
+                        reservation = self._stages.limits[phase].copy()
+                        self._journal.append("reserve", phase=phase, limits=reservation)
+                        self._reservations[phase] = reservation
+                    self._journal.append("attempt", sync=False, kind=kind, phase=phase, used=self._counts[kind]+1)
+                else:
+                    self._journal.append("debit", kind=kind, used=self._counts[kind]+1, phase=phase)
             except BaseException as exc:
                 self._journal_error = str(exc)
                 self.stop("training debit not confirmed")
@@ -139,6 +158,18 @@ class TrainingSlotMeter:
         self._counts[kind] += 1
         if self._stages is not None:
             self._stages.used[self._stages.phase][kind] += 1
+
+        return self._counts[kind]
+
+    def returned(self, kind, attempt):
+        self._returned[kind] += 1
+        if self._batch and self._journal is not None:
+            try:
+                self._journal.append("return", sync=False, kind=kind, attempt=attempt)
+            except BaseException as exc:
+                self._journal_error = str(exc)
+                self.stop("training return record incomplete")
+                raise
 
     def before_command(self):
         self.check()
@@ -184,10 +215,11 @@ def metered(kind):
             meter = getattr(instance, "_training_slot_meter", None)
             if meter is None:
                 return fn(instance, *args, **kwargs)
-            meter.take(kind)
+            attempt = meter.take(kind)
             meter.check_time()  # Includes the synchronous pre-debit.
             try:
                 result = fn(instance, *args, **kwargs)
+                meter.returned(kind, attempt)
                 meter.check_time()
                 return result
             except BaseException:
