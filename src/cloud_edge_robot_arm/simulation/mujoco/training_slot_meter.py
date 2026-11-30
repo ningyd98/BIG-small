@@ -3,6 +3,7 @@ from functools import wraps
 import math
 import os
 from threading import get_ident
+from time import monotonic
 
 
 class TrainingSlotMeter:
@@ -17,6 +18,8 @@ class TrainingSlotMeter:
         self._owner = check_owner
         self._thread = get_ident()
         self._pid = os.getpid()
+        self._stages = None
+        self._deadline = None
         self._journal = None
         self._journal_error = None
         self.stop_reason = None
@@ -26,7 +29,7 @@ class TrainingSlotMeter:
         self._last_feedback = None
 
     @classmethod
-    def for_job(cls, protocol, commitments, settings, job, worker, fencing, model_path, check_owner):
+    def for_job(cls, protocol, commitments, settings, job, worker, fencing, model_path, check_owner, *, enforce_stages=False):
         from pathlib import Path
         from .training_slot_journal import TrainingSlotJournal
 
@@ -48,17 +51,38 @@ class TrainingSlotMeter:
                         job=job.job_id, run=job.run_id, worker=worker.worker_id,
                         lease=job.lease_id, attempt=1, acquired_at=str(fencing[5]))
         meter = cls(slot, protocol["training_resource_limits"], check_owner)
+        if enforce_stages:
+            meter.bind_stages(protocol["training_stage_limits"], protocol["training_wall_seconds"])
+            identity.update(stage_limits=meter._stages.limits, wall_seconds=meter._stages.wall_seconds)
         meter._journal = TrainingSlotJournal.begin(protocol["training_resource_ledger_directory"],
                                                    identity, meter._limits)
         return meter
 
+    def bind_stages(self, stage_limits, wall_seconds):
+        from .training_stage_budget import TrainingStageBudget
+        if self._stages is not None or self.stop_reason is not None or any(self._counts.values()):
+            raise ValueError("already used training meter")
+        self._stages = TrainingStageBudget(stage_limits, self._limits, wall_seconds)
+        self._deadline = monotonic() + wall_seconds
+
+    def enter_stage(self, phase):
+        if self._stages is not None:
+            self.check()
+            try:
+                self._stages.advance(phase)
+            except ValueError:
+                self.reject("training stage order changed")
+
     def receipt(self):
         return dict(slot=self.slot, limits=self._limits.copy(), used=self._counts.copy(),
+                    stages=None if self._stages is None else {k:v.copy() for k,v in self._stages.used.items()},
                     stop=self.stop_reason, window_end=self._window_end, journal_error=self._journal_error)
 
     def stop(self, reason):
         if self.stop_reason is None:
             self.stop_reason = reason
+            if self._stages is not None:
+                self._stages.advance("exit")
         if self._journal is None or self._pid != os.getpid() or self._thread != get_ident():
             return
         journal, self._journal = self._journal, None
@@ -77,6 +101,10 @@ class TrainingSlotMeter:
         self.stop(reason)
         raise RuntimeError(reason)
 
+    def check_time(self):
+        if self._deadline is not None and monotonic() >= self._deadline:
+            self.reject("training wall deadline expired")
+
     def check(self):
         if self.stop_reason is not None:
             raise RuntimeError(self.stop_reason)
@@ -84,6 +112,7 @@ class TrainingSlotMeter:
             raise RuntimeError("training owner process changed")
         if self._thread != get_ident():
             self.reject("training owner thread changed")
+        self.check_time()
         try:
             self._owner()
         except BaseException:
@@ -94,17 +123,22 @@ class TrainingSlotMeter:
         self.check()
         if kind == "physics":
             self.check_motion()
+        if self._stages is not None and not self._stages.available(kind):
+            self.reject("training stage exhausted: " + self._stages.phase + "/" + kind)
         if self._counts[kind] >= self._limits[kind]:
             self.reject("training resource exhausted: " + kind)
         if self._journal is not None:
             try:
                 self._journal.append("debit", kind=kind, used=self._counts[kind] + 1,
-                                     phase="prefix" if self._approach_start is None else "approach")
+                                     phase=self._stages.phase if self._stages is not None else (
+                                         "prefix" if self._approach_start is None else "approach"))
             except BaseException as exc:
                 self._journal_error = str(exc)
                 self.stop("training debit not confirmed")
                 raise
         self._counts[kind] += 1
+        if self._stages is not None:
+            self._stages.used[self._stages.phase][kind] += 1
 
     def before_command(self):
         self.check()
@@ -115,6 +149,8 @@ class TrainingSlotMeter:
 
     def check_motion(self):
         self.before_command()
+        if self._stages is not None and not self._stages.available("physics"):
+            self.reject("training stage exhausted: " + self._stages.phase + "/physics")
         if self._approach_start is not None and (
             self._last_feedback is None or self._counts["physics"] >= self._last_feedback + 8
         ):
@@ -125,6 +161,7 @@ class TrainingSlotMeter:
         expected = "APPROACH" if self._prefix_started else "MOVE_ABOVE"
         if name != expected or self._approach_start is not None:
             self.reject("outside training prefix")
+        self.enter_stage(name.lower())
         self._prefix_started = True
         if name == "APPROACH":
             self._approach_start = self._counts["physics"]
@@ -136,6 +173,7 @@ class TrainingSlotMeter:
             self.reject("invalid training feedback clock or distance")
         self._last_feedback = step
         if self._window_end is None and distance <= .015:
+            self.enter_stage("window")
             self._window_end = step + 8
 
 
@@ -147,8 +185,11 @@ def metered(kind):
             if meter is None:
                 return fn(instance, *args, **kwargs)
             meter.take(kind)
+            meter.check_time()  # Includes the synchronous pre-debit.
             try:
-                return fn(instance, *args, **kwargs)
+                result = fn(instance, *args, **kwargs)
+                meter.check_time()
+                return result
             except BaseException:
                 meter.stop("failed training " + kind)
                 raise

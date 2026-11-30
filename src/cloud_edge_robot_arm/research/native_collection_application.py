@@ -2730,7 +2730,7 @@ class NativeCollectionApplication:
                 # registrations always fail require_execution_release above.
                 live.backend._training_slot_meter = TrainingSlotMeter.for_job(
                     resources.training_protocol, resources.commitments, self.policy, job, worker, live.fencing,
-                    resources.config.model_path, self.check_active,
+                    resources.config.model_path, self.check_active, enforce_stages=True,
                 )
             live.robot = MuJoCoSkillRobot(live.backend)
             live.executor = SkillExecutor(robot=live.robot, registry=SkillRegistry.default())
@@ -2772,8 +2772,13 @@ class NativeCollectionApplication:
                 with live.backend.capture_each_physics_step(
                     max_captures=self.protocol["physical_budget"]
                 ):
+                    slot_meter = getattr(live.backend, "_training_slot_meter", None)
+                    if slot_meter is not None:
+                        slot_meter.enter_stage("settle")
                     with recorder.purpose("SETTLE"):
                         live.backend.step(120)
+                    if slot_meter is not None:
+                        slot_meter.enter_stage("bootstrap")
                     observation = recorder.capture()
                     live.tracker, live.grounding_evidence = _record_bootstrap_tracker(
                         live,
@@ -2891,8 +2896,11 @@ class NativeCollectionApplication:
                     )
                     for index in range(8 if diagnostic is None else 1):
                         meter = getattr(live.backend, "_training_slot_meter", None)
-                        if meter is not None and index >= 2:
-                            meter.reject("training prefix ended before next skill grounding")
+                        if meter is not None:
+                            if index >= 2:
+                                meter.reject("training prefix ended before next skill grounding")
+                            expected_training_skill = ("MOVE_ABOVE", "APPROACH")[index]
+                            meter.enter_skill(expected_training_skill)
                         _check_protocol_sources(self.protocol)
                         contract, step, binding, _, _ = _collect_grounded_step(
                             live,
@@ -2901,8 +2909,8 @@ class NativeCollectionApplication:
                             self.protocol,
                             consume_capture=self._consume_capture,
                         )
-                        if meter is not None:
-                            meter.enter_skill(step.skill.value)
+                        if meter is not None and step.skill.value != expected_training_skill:
+                            meter.reject("unexpected grounded training skill")
                         params = dict(step.parameters)
                         if diagnostic is not None:
                             action_started_ns = time.monotonic_ns()
