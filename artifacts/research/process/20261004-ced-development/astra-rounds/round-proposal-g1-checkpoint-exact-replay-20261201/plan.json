@@ -1,0 +1,68 @@
+{
+  "planner_model": "gpt-6.2-astra",
+  "round": "round-proposal-g1-checkpoint-exact-replay-20261201",
+  "status": "PLANNED",
+  "sections": {
+    "原始失败": "fit-a 在原交接 856 的零步状态匹配，随后原命令的第 1 积分步失败。q、qvel、ctrl、TCP 最大绝对差分别为 2.369858254080981e-9、3.3989806655712607e-7、4.1259137056881556e-7、2.0251317289776694e-10，target、time、object 和 rotation 为零。原进程 exit 1，fit-b 尚未进入，反事实分支 0；前轮软件绑定、两槽原生复算尚未验收。",
+    "待区分解释": "两个模型 XML 均需实际逐字节复核，运行时为 MuJoCo 3.3.7。历史 9ed09852 与子代 59772a83 后端摘要不同。静态差异中 _apply_control 和 apply_joint_targets 增加 training meter 检查，_advance_unobserved_physics_step 加入计费装饰，step 还调整 observer 调用。仅比较文件摘要不足以判断动态影响。旧后端按实际 qfrc_bias[:7]/gain 作重力前馈。原采集器几何诊断在独立 scratch 数据上运行；原 INTEGRATION 位组不直接保存 qfrc_bias 等派生缓存。restore 在 live 做 setState → forward → setState。连续步末的值与根据当前 q/dq 重算的值是否不同、是否足以解释全轴 ctrl 残差，均须同进程实证。另核对解算器/积分器、warmstart、场景 reset、同刻命令顺序及 observer 模式。",
+    "实施范围": "原日志、实现、归档、运行树保留原字节。仅在本轮新目录写 read-only 诊断、测试、数值记录和阶段报告；原实现先保持冻结。正式运行和候选制动分支数均为零。允许独立继续不依赖该失败项的 worker 软件绑定。可将原动作的开发 CPU 复算推进至两处交接加 8 步；原 8 s 研究动作上限不变。",
+    "实验矩阵与观测": "分别用两个独立解释器加载两代 backend，确认导入路径、Python 模块摘要、MuJoCo 版本和二进制、模型 XML 及所有包含文件和实际关键参数、重力、timestep、integrator、solver、damping、增益和齿比一致。每代每槽各设一条用原状态 restore 的支路和一条从历史原初始条件不间断运行的前缀。先用历史 handoff-physics-native.setup 及登记 seed/场景，以真实 accepted 命令顺序包括同刻 HOLD 和 observer 语义在同一 MjData 上复算，不把未来记录写入模型；只使用历史本来会收到的指令。按时间从归档起点查首个差异，保留首次初始化/初始状态/第一步/交接/交接后八步。若第0步是初始化后特定快照，按原采集生成途径复核，不盲从通用 init。复制/分支诊断时确保 fresh backend，不能因拷贝产生共享状态。每槽再在同一代创建连续未重置 live 参照与直接恢复实例；对两者分别在原命令前、命令后、原 _apply_control 前/后、真实积分后作只读探针，探针不得在 live 上额外 forward、apply 或 step。在另一个 scratch 里独立计算前馈。保存逐轴 q、dq、当时 ctrl、accepted target、裁剪前后、gain、bias、bias/gain、warmstart/act/history、qacc、time、contact、solver 设置及其差值；核对混合 gripper 分量、重力补偿、控制时序、RK4 内部末段等可选因素。归档 ctrl[k+1] 只在对照端读取。必要时加载同一完整前缀的 MjData 副本作干预测试；只允许操作实验拷贝且单因素，禁止往正式复算回填未来 ctrl、猜测的 bias 或归档下一步 q/dq。",
+    "判别与验收": "在同 XML 相同时，若两代连续前缀都通过而两代直接恢复同样失败，并由前馈、裁剪和剩余项定量解释 ctrl 的带符号逐轴差，才支持派生缓存解释。若同初始化、同模式下两代分开，记录首个不同函数、参数或命令并独立验证。若 warmstart 或其他状态可解释，给出启闭/替换实验及剩余，不能只用相关性归因。计算误差绝对值和带符号原值；原 q/dq、ctrl、目标、时间、位姿≤1e−9 SI 每项，开爪、接触对、步号一律精确，两槽各 0..8 步全测。仅在独立冷读相同，并证明不输入未来的通用恢复/连续前缀途径满足全部门时，形成后续 CPU 分支的实施建议。若连续前缀可精确，允许建议对每个后续分支单独从原命令前缀重建同一完整 live 状态；如果只有 archived ctrl 回放才过，把它记作诊断对照。任一未通过即保留失败、分槽报告，禁止降低容差或雇用代理。新根因/超范围修改另由 Astra 规划。",
+    "交付": "登记两代路径及所有输入摘要、原始首失败、无扰动基准与矩阵、逐轴差、初始状态和读数时间、冷读结果、单步与八步验收界、步骤/阶段总结。大块原始状态维持本机交付边界；明确路径提交推送并对齐本地、上游、远端 commit。"
+  },
+  "input_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/g1-cpu-native-01.txt": "81241f9aee4b820859e7c7ba0ae27e60287ae1f08a5779e7234676cb178de3d8",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/cpu_checkpoint.py": "1d3cd450a846723b4971e5d15e666b61637a8d28a3289fe6802277435fd5fe2d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/brake.py": "8f5dd654a24450dcbfd4b21687e5723578133e72fca2f01f8bac93b4e61243ae",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/plan.json": "4282db5c4cea87e394c2cfdcafddb093fac4dbff7fa8c3d937004a88a15dab70",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-native-brake-binding-20261201/test_binding.py": "8c492d447e6fbd98ba4795a15a1190f5a3d26ee76ea8e9d153473557787ce998"
+  },
+  "fixed_git_inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-fixed-event-force-balance-20261130/plan.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "05d5649eb0508ed724ea520e2ea9807b7ca08024",
+      "sha256": "ccf2801af5f1d660250c44302199f58fb7b54210c3f105900af0fdbe538af99c"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-skill-handoff-20261125/handoff-physics-native.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "17a33d9ac8fcfafa55b4231592c46da8f84b6cf4",
+      "sha256": "ed914843bd0c2c73a3d3f6fb10b17611684753988ec5e6181bcccd093433fe2c"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-braking-envelope-20261125/brake-physics-replay.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "05356c3ef0085f7788c0b7bec838bdb1f5ec2604",
+      "sha256": "f13b5ea7469b706b6cd4dffe786235a4bdefdd504e99d9756e8250214197a6f7"
+    }
+  },
+  "local_readonly_inputs_sha256": {
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/runtime-build.json": "59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "74f405dd26a96bee86d3f4cf7bb9bdb847877667ff40d57bb2f55a1f49eca2c7",
+    "experiments/results/g1-training-endwing-execution-recipes-20261130/builds/59772a83e91693b82529b3f650a93b039f5b0f86f5616b096e202444e92e3c62/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/restart.npz": "42fcde31fc25af4aae9d0a0e1fd86b0bd394e0d889545120c2cb9296fce292e1",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/normal.npz": "1e7930fea8b49443b1c9259e780a48c1613e3f08c3f91216aefb9094ec1d2540",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/commands.json": "1b349f17ccfa4c0da6f819b25104b7d10aa0d48925af403a6ae16604c3845da3",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/handoffs.json": "0b12a725fe83a8ed08fc5c2f970ac1cb7077fc895c291cbca65889924a53d64d",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/actions.json": "f92b24cff0a049fd423a6ba20957406579fabb78e8b07a06da5ffebd294bd36b",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/summary.json": "93e9caee6621b8185710525a13e86c920da8c01ef159ce973df1b3471ca81586",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/restart.npz": "ea3c289dddc9e8c692f0ac561aca6090dffde895386b1da07442084da5ab9ecf",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/normal.npz": "1af2da9c8b94e3c88e1688cebd1ebcb6cfdb7802ef00b1ae908441dd9ae0d45f",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/commands.json": "25a02b203ad3722c1d4c38b16b954b49f2ec3913f893e0941683fd8f5e3af332",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/handoffs.json": "089fc2aad251dc292d7ec94c221cf374e2c163d98e15afcdd106a38cb8b987fc",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/actions.json": "08791012faf30cf3a800b67b8ba096c98fe838f1bb5f91f87513d7492755cf55",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/summary.json": "b1bcd4c2437eb1f41f6edc98b11c076afa79e5f01c43dc43cfe0be2d4c1e214a",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/assets/robots/franka_panda/scene_g1_development_dual_id7_minusx130_id8_plusx130_end_wings_v1.xml": "35f50ef8d18a13828541226552678b8ac3fcff4d597794957332f65eb623e1b6",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "4d6dd9e0b92efab1b3895aa66473cb739e46558b3b47260caeec114a638f7bf4",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-a/contact-manifolds.json.gz": "05353749ed6dcc03a081c459d6e4d297df18fe0a33862c09edafb46a167ecd29",
+    "experiments/results/g1-skill-handoff-20261125/physical-capture-01/fit-b/contact-manifolds.json.gz": "21500ff86add624b71c14686718aad9da5e8e1b3c974ac12d8763190967f56b5",
+    "experiments/results/g1-complete-cv-repair-20261125/builds/9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf/runtime-source/runtime-build.json": "9ed09852049be122ae5ff684af8d89e20012dcae7486db44e93421e075d57caf"
+  },
+  "diagnostic_commands_after_implementation": [
+    "ROOT=\"/home/ningyd/文档/ChatGPT/BIGsmall\"",
+    "CAND=\"$ROOT/cache/worktrees/harness-candidate-v10-phase2-20261121\"",
+    "R=\"$ROOT/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-checkpoint-exact-replay-20261201\"",
+    "PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" \"$R/diagnose.py\" --candidate \"$CAND\" --plan \"$R/plan.json\" --output \"$R/primary.json\"",
+    "PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" \"$R/diagnose.py\" --candidate \"$CAND\" --plan \"$R/plan.json\" --output \"$R/cold.json\"",
+    "cmp \"$R/primary.json\" \"$R/cold.json\""
+  ],
+  "candidate_branches_authorized_by_this_diagnosis": 0
+}
