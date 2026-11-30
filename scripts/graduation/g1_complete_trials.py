@@ -267,7 +267,8 @@ def issue(repo, generation, label, calibration_path, calibration, training_label
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["register", "issue", "register-training-owner", "read-training-owner"])
+    parser.add_argument("mode", choices=["register", "issue", "register-training-owner", "read-training-owner",
+                                         "issue-training-owner", "prepare-training-worker"])
     parser.add_argument("--repo", type=Path, default=ROOT)
     parser.add_argument("--generation")
     parser.add_argument("--label")
@@ -276,7 +277,23 @@ def main():
     parser.add_argument("--training-label")
     parser.add_argument("--registration-sha")
     parser.add_argument("--case")
+    parser.add_argument("--batch-sha")
+    parser.add_argument("--case-sha")
     args = parser.parse_args()
+    if args.mode in {"issue-training-owner", "prepare-training-worker"}:
+        import json
+        from scripts.graduation import g1_training_owner_issue as training
+
+        if args.mode == "issue-training-owner":
+            require(args.case is None, "training issue covers both registered slots")
+            print(training.issue_training(args.repo.resolve(), args.generation, args.registration_sha,
+                                          args.label, args.calibration_sha))
+        else:
+            handoff = training.prepare_worker(args.repo.resolve(), generation=args.generation,
+                registration=args.registration_sha, label=args.label, calibration=args.calibration_sha,
+                batch_sha=args.batch_sha, case_id=args.case, case_sha=args.case_sha)
+            print(json.dumps(handoff.receipt(), sort_keys=True))
+        return
     if args.mode in {"register-training-owner", "read-training-owner"}:
         import json
         from scripts.graduation import g1_training_owner_registry as owner
