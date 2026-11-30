@@ -1,0 +1,1 @@
+训练登记内有4个fit_reexposed_exact_placement标签，原断言仅承认fit、extra_fit。输出为零字节。仅承认原预登记4条同摆放重复曝光角色。按物理中心和偏航合组，完全相同APPROACH字节再去重，不增加独立摆放。保持禁止盲测原件。
