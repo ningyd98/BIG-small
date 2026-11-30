@@ -262,6 +262,12 @@ def test_real_repositories_are_used_by_capture_plan_adoption_and_native_stop(
     run.budget = owner.verification_state
     run.policy.role_binding = runtime_source["binding"]
     run.policy.device_pipeline = "OPENCV"
+    from cloud_edge_robot_arm.vision.evaluation import ExecutionPolicy
+
+    defaults = ExecutionPolicy("move the visible box")
+    run.policy.scope = defaults.scope
+    run.policy.timeout_s = defaults.timeout_s
+    run.policy.verification_budget = defaults.verification_budget
     run.policy.instruction = "move the visible box"
     run.policy.model_snapshot_hash = "5" * 64
     index = 0

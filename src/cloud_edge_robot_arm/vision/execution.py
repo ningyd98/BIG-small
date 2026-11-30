@@ -69,6 +69,7 @@ from cloud_edge_robot_arm.vision.evaluation import (
     write_json,
 )
 from cloud_edge_robot_arm.vision.observations import RGBDObservation
+from cloud_edge_robot_arm.vision.role_models import configuration_hash
 from cloud_edge_robot_arm.vision.planner import (
     RGBDModelCallFailed,
     RGBDModelUnavailable,
@@ -1563,12 +1564,13 @@ class _VisualEpisode:
                     allow_nan=False,
                 ).encode()
             ).hexdigest()
+            state = self.robot.get_state()
+            facts_state = self.robot.get_state() if self.tracker is not None else None
+            facts = self.tracker.facts(self.observation, facts_state) if self.tracker is not None else {}
             online = OnlineEvidenceSnapshot(
                 self.observation,
-                self.robot.get_state(),
-                self.tracker.facts(self.observation, self.robot.get_state())
-                if self.tracker is not None
-                else {},
+                state,
+                facts,
                 contract.plan_version,
                 contract.command_seq,
                 action_context_hash,
@@ -1604,6 +1606,46 @@ class _VisualEpisode:
                     "physical_acceptance": False,
                 }
             )
+            source = getattr(self, "_first_cloud_return_source", None)
+            witness = None
+            if boundary == "CLOUD_RETURN" and source is not None:
+                self._first_cloud_return_source = None
+                adopted, draft = source
+                witness = {
+                    "schema": "native.first_cloud_return_call.v1",
+                    "evaluated_at": now.isoformat(),
+                    "native_context_hash": online.context_hash,
+                    "observation_id": online.observation.observation_id,
+                    "observation_sha256": online.observation.checksum_sha256,
+                    "calibration_version": online.observation.calibration_version,
+                    "role_bundle_hash": role_hash,
+                    "contract_sha256": configuration_hash(contract.model_dump(mode="json")),
+                    "step_sha256": configuration_hash(step.model_dump(mode="json")),
+                    "draft_reply_sha256": hashlib.sha256(draft.raw_text.encode()).hexdigest(),
+                    "draft_frame_sha256": draft.observation_evidence.get("checksum_sha256"),
+                    "draft_role_hash": draft.observation_evidence.get("role_bundle_hash"),
+                    "facts_sha256": configuration_hash(facts),
+                    "action_state": state.model_dump(mode="json"),
+                    "facts_state": facts_state.model_dump(mode="json") if facts_state else None,
+                    "states_match": facts_state is not None and state == facts_state,
+                    "policy": {
+                        "scope": self.policy.scope,
+                        "period_s": self.policy.supervision_period_s,
+                        "advance_physics_during_wait": self.policy.advance_physics_during_wait,
+                        "timeout_s": self.policy.timeout_s,
+                        "device_pipeline": self.policy.device_pipeline,
+                        "model_snapshot_hash": self.policy.model_snapshot_hash,
+                        "verification_budget": asdict(self.policy.verification_budget),
+                    },
+                    "adopted_owner": {k: adopted.get(k) for k in (
+                        "identity", "owner_revision", "state_generation", "original_plan_hash",
+                        "publication_hash",
+                    )},
+                    "checkpoint_hash": adopted.get("checkpoint", {}).get("checkpoint_hash"),
+                    "adopted_publication_sha256": configuration_hash(adopted),
+                    "route_owner_matches": None,
+                }
+                self.records[-1]["first_call_witness"] = witness
             if self.worker_runtime is not None:
                 phase = {
                     "CLOUD_RETURN": "CLOUD_RETURN",
@@ -1611,6 +1653,27 @@ class _VisualEpisode:
                     "PRE_SKILL": "NATIVE_PRE_SKILL",
                 }[boundary]
                 route = self.worker_route(phase, contract, step)
+                if witness is not None:
+                    canonical = self.records[-1]
+                    record = canonical.get("source_record", {})
+                    route_input = record.get("input", {})
+                    routed = route_input.get("publication")
+                    if canonical.get("layer") == "WORKER_CANONICAL_VERIFICATION" and routed:
+                        route_observation = route_input.get("online", {}).get("observation", {})
+                        witness["route_input_hash"] = record.get("input_hash")
+                        witness["route_call_matches"] = (
+                            route_input.get("phase") == boundary
+                            and route_input.get("step_id") == step.step_id
+                            and record.get("native_context_hash") == action_context_hash
+                            and route_observation.get("observation_id") == online.observation.observation_id
+                            and route_observation.get("checksum_sha256") == online.observation.checksum_sha256
+                        )
+                        witness["route_publication_sha256"] = configuration_hash(routed)
+                        witness["route_owner_matches"] = (
+                            witness["checkpoint_hash"] is not None
+                            and all(v is not None for v in witness["adopted_owner"].values())
+                            and witness["route_publication_sha256"] == witness["adopted_publication_sha256"]
+                        )
                 if route == DecisionAction.CONTINUE:
                     if verdict.status != "VALID":
                         raise _EpisodeStopped("WORKER_NATIVE_VERDICT_MISMATCH")
@@ -2207,6 +2270,7 @@ class _VisualEpisode:
                 "execution_admitted": False,
             }
         )
+        self._first_cloud_return_source = (self.records[-1]["source_publication"], draft)
         recorder = self.policy.raw_recorder
         if recorder is not None:
             self.worker_call(lambda: recorder.bind_worker_source(runtime))
