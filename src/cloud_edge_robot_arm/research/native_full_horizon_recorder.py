@@ -746,6 +746,11 @@ class NativeFullHorizonRecorder(VisualRawRecorderV3):
         if v2:
             self._captured_feedback_json = self._captured_feedback_owner = None
         self.application.check_active()
+        training = getattr(self.executor._robot, "_training_approach_context", None)
+        if training is not None:
+            import time
+            self._training_optical_sample = None
+            capture_started_ns = time.perf_counter_ns()
         observation = super().capture()
         if v2:
             state = self.executor._robot.get_state()
@@ -779,9 +784,39 @@ class NativeFullHorizonRecorder(VisualRawRecorderV3):
                 self.backend.total_physics_steps,
                 canonical(payload["robot_state"]),
             )
+            if training is not None and getattr(training[1], "measurement_sha256", None):
+                from scripts.graduation.g1_complete_worker import exposure_encoders
+
+                robot = exposure_encoders(self.backend, observation)
+                if robot["camera_encoder_sim_time_s"] != observation.sim_time_s:
+                    raise RuntimeError("training camera encoder clock differs")
+                self._write_original(
+                    f"frames/{acquisition['acquisition_id']}/exposure-encoders.json", robot
+                )
+                self._training_optical_sample = (
+                    observation, self.current_capture(), capture_started_ns,
+                    json.dumps(robot, allow_nan=False, sort_keys=True),
+                )
         else:
             self.application.check_active()
         return observation
+
+    def current_training_exposure(self):
+        """Borrow already captured pixels and original encoders without taking another image."""
+        self.application.check_active()
+        feedback = self.captured_feedback()
+        sample = getattr(self, "_training_optical_sample", None)
+        frame = self.last_captured_frame.observation
+        if not sample or sample[0] is not frame or sample[1] != self.current_capture():
+            raise RuntimeError("current native training exposure unavailable")
+        robot = json.loads(sample[3])
+        if (robot["physics_step"] != feedback["physics_step"]
+                or robot["checksum_sha256"] != frame.checksum_sha256
+                or robot["frame_id"] != frame.frame_id
+                or frame.episode_id != self.backend._episode_id
+                or frame.sim_time_s != self.backend.get_sim_time()):
+            raise RuntimeError("training optical encoder source differs")
+        return frame, robot, sample[2]
 
     def captured_feedback(self):
         """返回当前原始采集的反馈读数，不认证其物理误差或产生执行许可。"""

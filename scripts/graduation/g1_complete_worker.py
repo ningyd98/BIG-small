@@ -117,6 +117,38 @@ def observe_sample_failures(events):
             setattr(MuJoCoVisualServoController, name, original)
 
 
+def exposure_encoders(backend, frame):
+    joints = backend.get_joint_state()
+    trials.require(
+        joints.sim_time_s == frame.sim_time_s == backend.get_sim_time(),
+        "current encoder and image simulation clock differ",
+    )
+    tcp = backend.get_tcp_pose()
+    rotation = np.empty(4)
+    # The tcp site is a robot encoder forward-kinematic output.
+    mujoco.mju_mat2Quat(rotation, backend._data.site("tcp").xmat)
+    return dict(
+        frame_id=frame.frame_id,
+        checksum=frame.checksum_sha256,
+        checksum_sha256=frame.checksum_sha256,
+        sim_time_s=joints.sim_time_s,
+        physics_step=backend.total_physics_steps,
+        joint_positions_rad=list(joints.positions),
+        joint_velocities_rad_s=list(joints.velocities),
+        tcp_position_m=[tcp.x, tcp.y, tcp.z],
+        tcp_quaternion_wxyz=rotation.tolist(),
+        finger_positions_m=[
+            float(backend._data.joint(n).qpos[0])
+            for n in ("finger_left_joint", "finger_right_joint")
+        ],
+        finger_velocities_m_s=[
+            float(backend._data.joint(n).qvel[0])
+            for n in ("finger_left_joint", "finger_right_joint")
+        ],
+        **camera_encoder_pose(backend._model, backend._data),
+    )
+
+
 class ClearanceEpisode(TranslatedEpisode):
     def __init__(
         self,
@@ -187,37 +219,7 @@ class ClearanceEpisode(TranslatedEpisode):
         )
 
     def robot_observation(self, frame):
-        backend = self.backend
-        joints = backend.get_joint_state()
-        trials.require(
-            joints.sim_time_s == frame.sim_time_s == backend.get_sim_time(),
-            "current encoder and image simulation clock differ",
-        )
-        tcp = backend.get_tcp_pose()
-        rotation = np.empty(4)
-        # The tcp site is a robot encoder forward-kinematic output.
-        mujoco.mju_mat2Quat(rotation, backend._data.site("tcp").xmat)
-        return dict(
-            frame_id=frame.frame_id,
-            checksum=frame.checksum_sha256,
-            checksum_sha256=frame.checksum_sha256,
-            sim_time_s=joints.sim_time_s,
-            physics_step=backend.total_physics_steps,
-            joint_positions_rad=list(joints.positions),
-            joint_velocities_rad_s=list(joints.velocities),
-            tcp_position_m=[tcp.x, tcp.y, tcp.z],
-            tcp_quaternion_wxyz=rotation.tolist(),
-            finger_positions_m=[
-                float(backend._data.joint(n).qpos[0])
-                for n in ("finger_left_joint", "finger_right_joint")
-            ],
-            finger_velocities_m_s=[
-                float(backend._data.joint(n).qvel[0])
-                for n in ("finger_left_joint", "finger_right_joint")
-            ],
-            **camera_encoder_pose(backend._model, backend._data),
-            **self.payload_command_context(),
-        )
+        return {**exposure_encoders(self.backend, frame), **self.payload_command_context()}
 
     def command_handoff(self, skill, phase, robot, frame):
         """Bind a continuous native stage transition to encoders and applied actuator targets."""
@@ -348,6 +350,15 @@ class ClearanceEpisode(TranslatedEpisode):
             raise native.ComponentStopped(
                 f"{skill} {phase} local RGB-D {status['status']}: {row['reason']}"
             )
+
+    def stage_source(self):
+        retained = super().stage_source()
+        context = getattr(self.robot, "_training_approach_context", None)
+        if context and getattr(context[1], "measurement_sha256", None):
+            from scripts.graduation.g1_training_live_session import retained_worker_pre
+
+            return retained_worker_pre(self, retained)
+        return retained
 
     def capture(self, label):
         if label == "registration-handoff":

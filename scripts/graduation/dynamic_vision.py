@@ -408,8 +408,14 @@ class Episode:
         return lease
 
     def capture(self, label):
-        sensor = self.backend.capture_sensor_frame()
-        obs = observation_from_sensor_frame(sensor, source="mujoco_camera", png_compress_level=1)
+        context = getattr(self.robot, "_training_approach_context", None)
+        if label == "APPROACH/feedback" and context and getattr(context[1], "measurement_sha256", None):
+            from scripts.graduation.g1_training_live_session import capture_worker_feedback
+
+            obs = capture_worker_feedback(self)
+        else:
+            sensor = self.backend.capture_sensor_frame()
+            obs = observation_from_sensor_frame(sensor, source="mujoco_camera", png_compress_level=1)
         validate_camera(obs, self.geometry)
         self.frames.append((self.backend.total_physics_steps, label, obs))
         return obs

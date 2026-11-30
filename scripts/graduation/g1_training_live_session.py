@@ -69,6 +69,70 @@ def _event(row,phase,step,stamp):
     return dict(frame_id=row["frame_id"],checksum_sha256=row["checksum_sha256"],physics_step=step,sim_time_s=stamp)
 
 
+def retained_worker_pre(episode, retained):
+    """Use the already-retained handoff only if the native recorder still owns its pixels."""
+    app, prepared = episode.robot._training_approach_context
+    live = _owner(prepared.handoff, app, episode)
+    prepared.verify_job(live.repository.get_job(live.job_id))
+    lease = episode.owner.current()
+    require(episode.owner._prepared is prepared and episode.original is live.original
+            and (lease.job_id, lease.lease_id, lease.worker_id, lease.attempt) ==
+            (live.job_id, live.repository.get_job(live.job_id).lease_id, live.worker.worker_id, 1),
+            "PRE borrowed owner or lease differs")
+    frame, _, _ = live.recorder.current_training_exposure()
+    require(frame is retained, "retained optical PRE is not the native recorder exposure")
+    return frame
+
+
+def capture_worker_feedback(episode):
+    """One scheduled FEEDBACK acquisition on the collection recorder in the original span."""
+    app, prepared = episode.robot._training_approach_context
+    live = _owner(prepared.handoff, app, episode)
+    job = live.repository.get_job(live.job_id)
+    prepared.verify_job(job)
+    lease = episode.owner.current()
+    require((lease.job_id, lease.lease_id, lease.worker_id, lease.attempt) ==
+            (job.job_id, job.lease_id, live.worker.worker_id, 1), "feedback lease differs")
+    execution = live.registered_execution
+    clock = episode.action_clock
+    require(episode.owner._prepared is prepared and live.original is episode.original
+            and episode.executor.executor is live.executor and live.recorder._action_stack
+            and clock.dispatched and clock.returned is None and episode.phase == "CONTROLLER"
+            and live.original.contract.metadata.get("measurement_sha256") == prepared.measurement_sha256
+            and execution["index"] == 1 and execution["binding_sha256"] == episode.pending_binding
+            and execution["dispatch_step"] == clock.origin, "feedback is outside measured action")
+    frame = live.recorder.capture()
+    current, _, _ = live.recorder.current_training_exposure()
+    require(current is frame, "feedback recorder produced a different observation")
+    return frame
+
+
+def _same_exposure(frame, robot, row):
+    """Match the gate's input to original pixels, clock and camera/arm kinematics."""
+    require((frame.frame_id, frame.checksum_sha256, frame.sim_time_s) ==
+            (row["frame_id"], row["checksum_sha256"], row["sim_time_s"]),
+            "optical frame or exposure clock differs")
+    keys = ("frame_id", "checksum_sha256", "physics_step", "sim_time_s",
+            "joint_positions_rad", "joint_velocities_rad_s", "tcp_position_m",
+            "tcp_quaternion_wxyz", "finger_positions_m", "finger_velocities_m_s",
+            "camera_joint_positions_rad", "camera_finger_positions_m", "camera_encoder_sim_time_s")
+    require(all(k in robot and k in row["robot"] and robot[k] == row["robot"][k] for k in keys)
+            and robot["physics_step"] == row["physics_step"]
+            and robot["camera_encoder_sim_time_s"] == frame.sim_time_s,
+            "optical gate saw different exposure encoders")
+
+
+def _require_recorder_sample(live, episode, row, original_frame=None):
+    import time
+    frame, robot, started = live.recorder.current_training_exposure()
+    require(original_frame is None or original_frame is frame, "PRE must borrow original pixel object")
+    require(frame.episode_id == episode.backend._episode_id and frame.scene_id == episode.backend._scenario.scenario_id,
+            "optical recorder scene or episode differs")
+    require(0 <= time.perf_counter_ns() - started < 100_000_000,
+            "training capture through clearance exceeded 100 ms")
+    _same_exposure(frame, robot, row)
+
+
 class _Feedback:
     def __init__(self,episode,app,live,original,clock,pre,refresh):
         self.refresh=refresh
@@ -110,6 +174,9 @@ class _Feedback:
               and "gate_ms" in e]
         require(len(rows)==1,"expected one original local clearance receipt")
         receipt=_event(rows[0],"FEEDBACK",step,stamp)
+        context = getattr(self.live.robot, "_training_approach_context", None)
+        if context and getattr(context[1], "measurement_sha256", None):
+            _require_recorder_sample(self.live, self.episode, rows[0])
         require(receipt["frame_id"] not in self.seen and self.clock.last_feedback==step,
                 "replayed frame or missing original Shield clock")
         meter = getattr(b, "_training_slot_meter", None)
@@ -167,6 +234,9 @@ def _borrow(episode, app, live, refresh):
           and r.get("skill")=="APPROACH" and "gate_ms" in r]
     require(len(rows)==1,"original PRE evidence missing")
     pre=_event(rows[0],"PRE",clock.origin,b.get_sim_time())
+    context = getattr(live.robot, "_training_approach_context", None)
+    if context and getattr(context[1], "measurement_sha256", None):
+        _require_recorder_sample(live, episode, rows[0], episode.stage_source())
     require(pre["checksum_sha256"]==clock.source_sha256,"PRE source changed")
     bridge=_Feedback(episode,app,live,original,clock,pre,refresh)
     session.sample=bridge.sample
@@ -238,6 +308,16 @@ def dispatch_worker_approach(robot, app, prepared, *, object_id, resolved_target
                 and execution["index"] == 1 and execution["dispatch_step"] == backend.total_physics_steps
                 and live.recorder is not None and live.recorder._action_stack,
                 "original active collection executor span required")
+        if getattr(prepared, "measurement_sha256", None):
+            frame, _, _ = live.recorder.current_training_exposure()
+            require(execution["pre_capture"] == live.recorder.current_capture()
+                    and frame.episode_id == backend._episode_id
+                    and live.original.contract.metadata.get("measurement_sha256") == prepared.measurement_sha256,
+                    "measurement PRE capture or contract differs")
+            evidence["native_pre"] = dict(frame_id=frame.frame_id, checksum_sha256=frame.checksum_sha256,
+                acquisition_id=execution["pre_capture"][0], calibration_version=frame.calibration_version,
+                episode_id=frame.episode_id, step=execution["dispatch_step"],
+                job_id=job.job_id, lease_id=job.lease_id, binding_sha256=execution["binding_sha256"])
         original = getattr(robot._visual_servo_session, "sample", None)
         require(inspect.isfunction(original), "same-action optical PRE and servo session required")
         episode = inspect.getclosurevars(original).nonlocals.get("self")

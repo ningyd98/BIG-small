@@ -1,0 +1,32 @@
+...F............................................................         [100%]
+=================================== FAILURES ===================================
+___________ test_original_feedback_bridge_rejects_repeat_and_revokes ___________
+
+both = [(RGBDObservation(frame_id='rgbd-1c7062318615488d95b05039251a6751', observation_id='rgbd-1c7062318615488d95b05039251a6...9d0e05f1382cd22385be96811084d7d8331f3ed', 'frame_id': 'rgbd-d1f26951c53e4c59891ef5a20928e490', 'identity': True, ...})]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x74ae4a5e6870>
+
+    def test_original_feedback_bridge_rejects_repeat_and_revokes(both,monkeypatch):
+        frame,robot,row,_=both[0]
+        row={**row,"skill":"APPROACH","phase":"FEEDBACK","status":"CLEAR","reason":None,"gate_ms":1}
+        b=NS(total_physics_steps=row["physics_step"],get_sim_time=lambda:row["sim_time_s"],_training_slot_meter=NS(stop=Mock()))
+        e=NS(events=[]);clock=NS(origin=b.total_physics_steps,last_feedback=b.total_physics_steps)
+        bridge=route._Feedback(e,None,NS(robot=NS()),lambda _:e.events.append(row),clock,{"frame_id":frame.frame_id},None)
+        monkeypatch.setattr(bridge,"check",lambda:b)
+>       with pytest.raises(ValueError,match="replayed"):bridge.sample(None)
+                                                        ^^^^^^^^^^^^^^^^^^^
+
+artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-recorder-span-20261130/test_span.py:62: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <scripts.graduation.g1_training_live_session._Feedback object at 0x74ae4a5e69f0>
+target = None
+
+    def sample(self,target):
+>       meter = getattr(self.live.backend, "_training_slot_meter", None)
+                        ^^^^^^^^^^^^^^^^^
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'backend'
+
+scripts/graduation/g1_training_live_session.py:141: AttributeError
+=========================== short test summary info ============================
+FAILED artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-training-optical-recorder-span-20261130/test_span.py::test_original_feedback_bridge_rejects_repeat_and_revokes
+1 failed, 63 passed in 3.80s
