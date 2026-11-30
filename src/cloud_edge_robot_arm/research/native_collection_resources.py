@@ -61,6 +61,10 @@ def select_native_resources(job, recipe, *, application_id, output):
     if tree.name != "runtime-source" or tree.parent.parent.name != "builds":
         raise ValueError("registered training factory requires issued runtime imports")
     private = tree.parents[2]
+    candidate_receipt = settings.get("registered_training_derivation")
+    if candidate_receipt is not None:
+        from scripts.graduation.g1_training_candidate import candidate_sources
+        candidate_lock, private, _, _ = candidate_sources(tree, candidate_receipt, slot)
     directory = private / "startup-protocols/train-supervised-fit"
     idx = pinned(directory/"index.json","f073ff2124d0c0f0b116540d6c099a31b581720e468348f82caeff1555481125")
     entry, = (row for row in idx["cases"] if row["case"] == slot)
@@ -71,11 +75,14 @@ def select_native_resources(job, recipe, *, application_id, output):
     allocation = decode_parent(allocation_bytes, p["allocation_sha256"])
     commitments = bind_commitments(protocol_bytes, entry["sha256"], allocation_bytes, recipe)
     generation = p["runtime_build_sha256"]
-    expected_tree = private / "builds" / generation / "runtime-source"
-    lock = pinned(expected_tree/"runtime-build.json", generation)
-    if lock["schema"] != "g1.training.prepare-only-runtime.v1" or lock["dispatch_ready"] is not False:
-        raise ValueError("foreign training preparation generation")
-    check_tree(expected_tree, lock["runtime_files_sha256"])
+    if candidate_receipt is None:
+        expected_tree = private / "builds" / generation / "runtime-source"
+        lock = pinned(expected_tree/"runtime-build.json", generation)
+        if lock["schema"] != "g1.training.prepare-only-runtime.v1" or lock["dispatch_ready"] is not False:
+            raise ValueError("foreign training preparation generation")
+        check_tree(expected_tree, lock["runtime_files_sha256"])
+    else:
+        expected_tree, lock = tree, candidate_lock
     fixed = p["fixed"]
     if (tree != expected_tree or p["case"] != slot or p["action_scope"] != "APPROACH"
             or (job.run_id,job.scenario_id,job.seed,job.backend,job.manifest_id,job.reproducibility_hash) !=

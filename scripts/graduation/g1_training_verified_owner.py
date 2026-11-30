@@ -27,6 +27,13 @@ class _RegisteredOwner:
 
 
 
+def verify_owner_runtime(prepared):
+    original.require(original.collection is collection and
+                     Path(original.vision.__file__).resolve().is_relative_to(prepared.handoff.runtime_root)
+                     and Path(collection.__file__).resolve().is_relative_to(prepared.handoff.runtime_root),
+                     "foreign runtime")
+
+
 @contextmanager
 def borrow_registered_owner(prepared, app, *, issuer_template, placement_registration):
     live = collection._live(app)
@@ -44,10 +51,7 @@ def borrow_registered_owner(prepared, app, *, issuer_template, placement_registr
                      (ctx["role_digest"], ctx["issued_case_digest"]) ==
                      (commitments.issued_role, commitments.issued_assignment),
                      "registered startup digest sources differ")
-    original.require(original.collection is collection and
-                     Path(original.vision.__file__).resolve().is_relative_to(prepared.handoff.runtime_root)
-                     and Path(collection.__file__).resolve().is_relative_to(prepared.handoff.runtime_root),
-                     "foreign runtime")
+    verify_owner_runtime(prepared)
     original.require(live.worker_origin and live.job_id and live.original is not None, "no native job contract")
     commitments.check_original(live.original)
     original.require(live.original.identity.task_id == ctx["task_id"]
