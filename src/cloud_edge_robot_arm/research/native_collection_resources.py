@@ -87,12 +87,17 @@ def select_native_resources(job, recipe, *, application_id, output):
     expected_protocol_sha = entry["sha256"]
     if "registered_training_execution_request" in settings:
         from scripts.graduation.g1_training_execution_contract import request_for_slot
-        prepared, p, commitments, _ = request_for_slot(
+        prepared, p, commitments, base_recipe = request_for_slot(
             tree, candidate_receipt, settings["registered_training_optical_batch"], slot)
         if settings["registered_training_execution_request"] != commitments.protocol_sha256:
             raise ValueError("training execution request digest differs")
         from .native_calibration_collection import TRAINING_MEASUREMENT_SCHEMA, action_horizons, canonical
         if recipe.get("schema_version") == TRAINING_MEASUREMENT_SCHEMA:
+            from scripts.graduation.g1_training_endwing_recipe import materialize
+            expected = materialize(tree, candidate_receipt, settings["registered_training_optical_batch"],
+                                   slot, prepared, p, commitments, base_recipe)
+            if canonical(recipe) != canonical(expected):
+                raise ValueError("complete end-wing training recipe differs from preparation")
             if (canonical(recipe.get("actions")) != canonical(action_horizons(use_v2=True)[:2])
                     or type(settings.get("task_timeout_s")) is not int
                     or settings["task_timeout_s"] != p["training_wall_seconds"]

@@ -84,7 +84,15 @@ _ISSUER = object()
 
 def _check_protocol_sources(protocol: dict[str, Any]) -> None:
     scope = protocol.get("scope")
-    if scope in {DIAGNOSTIC_SCOPE, WHOLE_ACTION_SCOPE}:
+    if protocol.get("schema_version") == TRAINING_MEASUREMENT_SCHEMA:
+        from scripts.graduation.g1_formal_runtime import check_tree
+        from scripts.graduation.perception_io import pinned
+        lock = pinned(ROOT / "runtime-build.json", protocol["runtime_build_sha256"])
+        if (protocol["source_hashes"] != lock["runtime_files_sha256"]
+                or protocol["source_generation"] != digest(protocol["source_hashes"])):
+            raise ValueError("training recipe source inventory differs from runtime")
+        check_tree(ROOT, lock["runtime_files_sha256"])
+    elif scope in {DIAGNOSTIC_SCOPE, WHOLE_ACTION_SCOPE}:
         if canonical(protocol) != canonical(
             _diagnostic_recipe(whole_action=scope == WHOLE_ACTION_SCOPE)
         ):
