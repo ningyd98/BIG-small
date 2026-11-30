@@ -1,0 +1,66 @@
+{
+  "round": "round-proposal-pytest-r413-stage-20261130",
+  "planner": "gpt-6.2-astra",
+  "head": "3f1decfa59374bce276de94528479b3667d0a836",
+  "scope": "tests/test_guarded_execution_v1.py::test_actual_mujoco_guarded_diagnostic_no_render",
+  "status": "planned",
+  "inputs": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "afa2f8c3211c5f294c4e9c117bc8ee76506e10087160627100bc11b2c396beec"
+    },
+    {
+      "path": "tests/test_guarded_execution_v1.py",
+      "sha256": "92d28253062dbe69a54b763a2cae4c335778aaa66049436756b92d903d94908e"
+    },
+    {
+      "path": "src/cloud_edge_robot_arm/research/guarded_execution_v1.py",
+      "sha256": "e0d2235471249b7306d2b51535db5f81c32455debcde5bbade01229729ea9ce6"
+    },
+    {
+      "path": "tests/test_operational_runtime_closure.py",
+      "sha256": "4faa09f6701241acd2316571595ff023a636653ccd3356f3133276efc4806440"
+    },
+    {
+      "path": "tests/test_local_public_writer_binding_race.py",
+      "sha256": "106fdeaaa0ff47cb0584fa6f79e1a0e8afef82bc58622b618717cd88a6038e14"
+    },
+    {
+      "path": "tests/test_encrypted_model_secret_store.py",
+      "sha256": "4dc1a0882baa85ab76cd3575e5a05f1a63eb998c37af00e8a8fda172a0353259"
+    },
+    {
+      "path": "artifacts/research/process/20261004-ced-development/astra-rounds/round437-guard-observer-closure-20261106/validation/diagnostic/invocation.json",
+      "sha256": "0d937426d7df6708469c5c25eb3e23585f3dc9bf17b2f09135ed758d9468355a"
+    },
+    {
+      "path": "artifacts/research/process/20261004-ced-development/astra-rounds/round437-guard-observer-closure-20261106/validation/diagnostic/stdout.log",
+      "sha256": "2e4765a1ca30f7fcae926e7db8a963290895c35b034ed2217ba3befe15ff979a"
+    },
+    {
+      "path": "artifacts/research/process/20261004-ced-development/astra-rounds/round437-guard-observer-closure-20261106/validation/diagnostic/actual-diagnostic/result.json",
+      "sha256": "7290a958ec48bb7043a169842e44e627cff3bd05fac89e886ccb238c08c8a434"
+    }
+  ],
+  "baseline": {
+    "path": "cache/research/proposal-all-tests-sol62-20261130/pytest-baseline/pytest.txt",
+    "line": 542,
+    "text": "tests/test_guarded_execution_v1.py::test_actual_mujoco_guarded_diagnostic_no_render FAILED [ 10%]",
+    "sha256_including_newline": "3430fdc33868b0da8e3e991e737f5733ca7d72f4326c038d3ceed90ae404e8b7"
+  },
+  "historical_capture": "artifacts/research/process/20261004-ced-development/astra-rounds/round437-guard-observer-closure-20261106/validation/diagnostic",
+  "hypothesis": "运行环境缺少 R413_STAGE_DIR；测试在进入诊断之前直接索引环境变量。当前基线进度记录只显示 FAILED，最终按 traceback 复核。同一环境补齐变量后取得本轮诊断才可关闭该节点。",
+  "prerequisites": "当前仓库 .venv、MuJoCo 与源文件及场景可读，磁盘至少 1 GiB 可用，允许约 11 秒实际时钟诊断；创建全新 0700 非符号链接私有目录，actual-diagnostic 子目录必须尚不存在。",
+  "steps": [
+    "核对 HEAD、固定文件 SHA256、基线该行及历史 R437 同节点的 1 passed 日志，仅对新证据写入。",
+    "沿用基线同一宿主权限、仓库 cwd、解释器及仿真环境，唯一新增功能环境变量为 R413_STAGE_DIR=<新鲜私有目录>。单独执行 .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_guarded_execution_v1.py::test_actual_mujoco_guarded_diagnostic_no_render --junitxml=<独立结果路径>；保存返回码和两路日志。",
+    "独立读取新 actual-diagnostic/result.json、operations.json、preregistration.json。核对 status=PASS、physics_steps=2、两个 PHYSICS/END、无 CAPTURE、三项预期拒绝顺序、无主或次错误、qualification=UNKNOWN、full_horizon_producer=UNAVAILABLE。记录文件 SHA256 与实际状态；残余失败进入下一轮。",
+    "单列基线最终失败与复验结论，生成步骤报告并并入阶段总结。保持源代码、现行基线和历史冻结原件。"
+  ],
+  "other_fixture_inputs": {
+    "test_operational_runtime_closure.py": "BIGSMALL_R158_LEGACY_GOLDENS 与 BIGSMALL_R158_COMMAND 由 legacy golden 用例直接读取；green 必须提供匹配的既有 golden，具体用例可接受 t1_green 或 final_new23。T2 收尾要求 BIGSMALL_R158_T2_RESOURCE_DIR；T3 另直接读取 BIGSMALL_R158_COMMAND。R175 的 BIGSMALL_R175_RESOURCE_DIR 通过可选分支使用。",
+    "test_local_public_writer_binding_race.py": "R223 的两个必填输出目录已经单独建轮。",
+    "test_encrypted_model_secret_store.py": "R489_TEST_PROFILE 由用例传给自己的子进程。"
+  },
+  "boundary": "仅记录当前两步无渲染 MuJoCo 诊断。其余历史变量按对应失败节点另行立项；不可为全套统一设置历史阶段名、覆盖 golden 或推定正式研究资格。"
+}

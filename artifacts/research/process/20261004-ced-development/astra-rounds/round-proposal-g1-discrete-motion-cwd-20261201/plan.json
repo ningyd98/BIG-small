@@ -1,0 +1,83 @@
+{
+  "planner_model": "gpt-6.2-astra",
+  "round": "round-proposal-g1-discrete-motion-cwd-20261201",
+  "status": "PLANNED",
+  "problem": "首次主运行在任何模型求值前退出 1。dynamics.py:14 在进程当前目录读取历史清单的相对路径，主工作树缺少 attribute.py。原冻结的八个软件测试此前通过。",
+  "root_cause": "模型的 __file__ 已指向候选源，但历史脚本的 Path(key) 仍按进程 CWD 解析。另一个已静态复核的约束是 read_jobs 用相对清单键与候选根作词法 is_relative_to 检查；传绝对候选路径会导致 20/20 键判假。将 CWD 设到真实、固定候选根且参数写为 .，两者都指向同一输入。已逐份检查四个递归清单的相对键，无 ..，真实路径在候选根内，原始字节 SHA256 均匹配。",
+  "scope": "只修启动参数和进程工作目录。禁止改动既有分析器、冻结计划、动力学、控制器、门、原始日志或候选工作树。所有输出在新轮目录，禁写字节码。第一次非零、基线异常或输入变化立即封存并按新根因另拟计划。",
+  "acceptance": "按先后运行两个独立解释器，上一条失败即停止；执行前核实计划中的全部 raw/SHA、候选提交和输出路径尚未存在。必须复现五条历史原对照及 1e-8 mm/s 界限。完整保存五条登记输入各自的原命令与制动对照、首窗和两对结果；两份规范输出 cmp 一致，阳性或阴性均按原始门报告。上一轮研究边界和真实运行条件继续生效，当前实际调用、原生积分、曝光和正式试次数均为零。按明确路径提交、推送并核对本地、上游、远端提交。",
+  "root_inputs_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/primary.log": "67bcb4d8d934f0aff84e9bae734e768a6fa20b8e5dc15d08631d122ef6d1a65c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/analyze.py": "7f2b53ac1756c18090d31de58de3b292182bffe76e94d32aa6b9254baa299e57",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/test_discrete.py": "c41dc652cde94e675b0fb4f537420cfbf877cd59d960d8b7e92119b8738dbcc8",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/candidate-green.txt": "b73855785213f79cdebbb47c6fed6c928d2b187ede1a405c26fa36cf696d01af",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/candidate-red.txt": "50a5a1318474c9e15c792d7a1279dbead31c71d3d5b6e5520045894da3a6d09b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/analysis-source.sha256": "695cdb5a765faa95fb3817bc1f41f3f5cfc37f8f42d8d43ffe843bf933b000cf",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/plan.json": "a585a094ec884ebc3e66e9f34c600a864930ede4c98f9dc1bdaf6ad62968a1c0",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130/plan.md": "34f950f584fe7404bb81662e02efea7da9e3e86b81fcd77c86ad6e93de8fe49e"
+  },
+  "fixed_git_inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-static-dynamics-20261130/dynamics.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "a3cd8822504f99239d6e4a1ae00d757e2f6b265c",
+      "sha256": "57bd83b24824bb7e9a87dabdc93f3598c7f8e73341948a7948c9a96713acc61b"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-static-dynamics-20261130/plan.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "649331a0d4f3fa958abf8f5e7db692cb83ec8cc8",
+      "sha256": "4c29cb685d4d208846f3d5f04ac6952017ca000fa4f0e87ad5bf8f6d4c07e0ec"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-command-attribution-20261130/attribute.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "d276d3c0884aaa2fc482ea1f4c4862423cf2f9a8",
+      "sha256": "f5c9266f6f52c402364bec9fbce841e0d9eff41e398f2b6af2b149e8b5292e12"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-command-attribution-20261130/plan.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "88cfa2a404813df383e747b412bb9ecfb7f998b4",
+      "sha256": "c4cf052addd6fba7ea4ffa3226c4add995938caebba9815a368ffc74b64dff85"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-causal-eight-step-response-20261130/model.py": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "bfb109deefbd81b82b827611efbe525e44b38c0a",
+      "sha256": "c1eece6e92a654572094d2f85c9b93d0a180a142e83d1a72d24bb4c42b01a6e1"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-causal-eight-step-response-20261130/plan.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "4259679a929b4fd62128e97677223cb8bb1b457e",
+      "sha256": "5f565200b4604a9f37ee4c6475863f7a904c61a017aeca78014a28c9f70232b5"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-causal-eight-step-response-20261130/reference-registration.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "52ffe95b3e3465eac3ed9e53b631e4caf8287add",
+      "sha256": "a640fc11c2ea70ff26badda176290ac892dac09213002804d49e30ca71650fa8"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-causal-eight-step-response-20261130/coefficients.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "4f97cdac815e181c680a5222b7909f85efc93c60",
+      "sha256": "502c096fb70793fa4d461d5cf235a85bf24414deaba8f89290a7bb7144528a28"
+    },
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-v2-held-command-response-20261130/plan.json": {
+      "commit": "4dadac8ccb51a09a3236ae146c1c128f137e0057",
+      "git_blob": "8889c53ecd0fbf58b7c9dc29fe34484c9404c250",
+      "sha256": "c101f8bd780de0a3a010fea7b542f8fbbf38c3c5a4d39ea9b843d5001d233bc8"
+    }
+  },
+  "verified_relative_input_counts": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-static-dynamics-20261130/plan.json": 5,
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-eight-step-command-attribution-20261130/plan.json": 10,
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-causal-eight-step-response-20261130/plan.json": 7,
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-g1-v2-held-command-response-20261130/plan.json": 20
+  },
+  "commands": [
+    "ROOT=\"/home/ningyd/文档/ChatGPT/BIGsmall\"",
+    "CAND=\"$ROOT/cache/worktrees/harness-candidate-v10-phase2-20261121\"",
+    "OLD=\"$ROOT/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-qualification-20261130\"",
+    "NEW=\"$ROOT/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-cwd-20261201\"",
+    "cd \"$CAND\" || exit 1",
+    "PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" \"$OLD/analyze.py\" --git-root \"$ROOT\" --candidate-inputs . --plan \"$OLD/plan.json\" --output \"$NEW/primary.json\" >\"$NEW/primary.log\" 2>&1",
+    "PYTHONDONTWRITEBYTECODE=1 \"$ROOT/.venv/bin/python\" \"$OLD/analyze.py\" --git-root \"$ROOT\" --candidate-inputs . --plan \"$OLD/plan.json\" --output \"$NEW/cold.json\" >\"$NEW/cold.log\" 2>&1",
+    "cmp \"$NEW/primary.json\" \"$NEW/cold.json\""
+  ],
+  "plan_actual_runs": 0
+}

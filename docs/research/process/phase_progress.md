@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 G1 离散制动筛查与测试环境复验。** 两处摆放的 5 条原发令均未满足预测减速条件。预注册离散制动的 5 条预测窗及两组摆放配对均通过，两次独立复算字节一致，继续核对原生训练门与配方签发。前端 OpenAPI 从现有模型重生成并通过一致性校验。加密存储/R223 分别复验 56/9 项通过，R413 无渲染仿真诊断 1 项通过，原基线错误证据保留。[G1 筛查](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-discrete-motion-cwd-20261201/step-report.md) · [Python 环境复验](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-environment-20261130/step-report.md) · [OpenAPI 复验](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-dashboard-openapi-20261130/step-report.md)
+
 **2026-11-30 开题指标核对与 GPT‑6.2 Sol 名义角色实测。** 当前角色配置实发四次双图请求，四次均解析、尺度落地并命中物块及放置区，原始请求和帧独立读回通过。B0 四周期干运行保留 480 条，基础先导保留 120 条，功效先导保留 120 个组，均未执行。前端格式检查已修复，54 项单测通过。Python 全量已收集 5,119 个节点，仍在运行，正式研究验收保留 `false`。[角色实测与指标矩阵](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-all-tests-sol62-entry-20261130/step-report.md)
 
 **2026-11-30 10 秒云回复窗口复验。** GPT‑6.2 Sol 在同一 MuJoCo 开发回合给出 `CONTINUE`，首次动作准入时回复年龄为 5.824 秒。本地新帧复核后，原 SafetyShield 放行七项抓放技能。4,775 个物理样本经独立复算，确认方块完整处于目标区并稳定 2.163 模拟秒。此次云窗口为 10 秒，本地 RGB‑D 新帧窗口为 5 秒，`formal_accepted=false`。[实跑与独立复核](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-one-live-cloud-recovery-sol62-ttl10-20261130/step-report.md)

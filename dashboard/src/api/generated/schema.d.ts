@@ -1872,6 +1872,7 @@ export interface components {
        * @default
        */
       error: string;
+      publication?: components["schemas"]["PublicationStatusView"] | null;
       /** Result */
       result: string;
       /**
@@ -2056,6 +2057,11 @@ export interface components {
       blocked: number;
       /** Cancelled */
       cancelled: number;
+      /**
+       * Confirmed Succeeded
+       * @default 0
+       */
+      confirmed_succeeded: number;
       /** Failed */
       failed: number;
       /**
@@ -2078,6 +2084,11 @@ export interface components {
       timed_out: number;
       /** Total */
       total: number;
+      /**
+       * Unconfirmed Terminal
+       * @default 0
+       */
+      unconfirmed_terminal: number;
     };
     /**
      * BatchRecord
@@ -2099,6 +2110,12 @@ export interface components {
       hardware_write_operations?: string[];
       manifest: components["schemas"]["ExperimentManifest"];
       progress: components["schemas"]["BatchProgress"];
+      /**
+       * Publication State
+       * @default NOT_APPLICABLE
+       * @enum {string}
+       */
+      publication_state: "NOT_APPLICABLE" | "COMPLETE" | "INCOMPLETE";
       /** Run Ids */
       run_ids: string[];
       status: components["schemas"]["SimulationRunStatus"];
@@ -4012,6 +4029,59 @@ export interface components {
       /** Model Name */
       model_name?: string | null;
     };
+    /**
+     * PublicationStatusView
+     * @description Strict detached publication audit, separate from recorded SQL outcomes.
+     */
+    PublicationStatusView: {
+      /**
+       * Accepted
+       * @default false
+       */
+      accepted: boolean;
+      /** Artifact Manifest Sha256 */
+      artifact_manifest_sha256?: string | null;
+      /** Attempt */
+      attempt?: number | null;
+      /**
+       * Confirmation State
+       * @enum {string}
+       */
+      confirmation_state:
+        | "NOT_APPLICABLE"
+        | "PENDING"
+        | "CONFIRMED"
+        | "UNCONFIRMED"
+        | "UNKNOWN";
+      /** Confirmed Artifact Paths */
+      confirmed_artifact_paths?: {
+        [key: string]: string;
+      };
+      /** Epoch */
+      epoch?: string | null;
+      /** Event Receipt Hash */
+      event_receipt_hash?: string | null;
+      /** Generation */
+      generation?: number | null;
+      /** Historical Artifact Paths */
+      historical_artifact_paths?: {
+        [key: string]: string;
+      };
+      /** Job Receipt Hash */
+      job_receipt_hash?: string | null;
+      /** Operation Id */
+      operation_id?: string | null;
+      /** Reasons */
+      reasons?: string[];
+      /** Recorded Sql Status */
+      recorded_sql_status: string;
+      /**
+       * Schema Version
+       * @default simulation.publication-status.v1
+       * @constant
+       */
+      schema_version: "simulation.publication-status.v1";
+    };
     /** QueueStatusResponse */
     QueueStatusResponse: {
       /** Blocked */
@@ -4977,6 +5047,7 @@ export interface components {
       artifacts: {
         [key: string]: string;
       };
+      publication?: components["schemas"]["PublicationStatusView"] | null;
     };
     /**
      * SimulationBackend
@@ -5026,6 +5097,7 @@ export interface components {
     SimulationEventsResponse: {
       /** Events */
       events: components["schemas"]["TimelineEvent"][];
+      publication?: components["schemas"]["PublicationStatusView"] | null;
     };
     /**
      * SimulationMetric
@@ -5068,6 +5140,7 @@ export interface components {
     SimulationMetricsResponse: {
       /** Metrics */
       metrics: components["schemas"]["SimulationMetric"][];
+      publication?: components["schemas"]["PublicationStatusView"] | null;
     };
     /**
      * SimulationRunListResponse
@@ -5142,6 +5215,7 @@ export interface components {
       provenance?: {
         [key: string]: unknown;
       };
+      publication?: components["schemas"]["PublicationStatusView"] | null;
       /**
        * Queue Position
        * @default 0
@@ -5747,6 +5821,10 @@ export interface components {
     TimelineEvent: {
       /** Event Type */
       event_type: string;
+      /** Historical Payload */
+      historical_payload?: {
+        [key: string]: unknown;
+      } | null;
       /** Payload */
       payload?: {
         [key: string]: unknown;
