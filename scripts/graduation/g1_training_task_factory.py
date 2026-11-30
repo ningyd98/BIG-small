@@ -23,6 +23,10 @@ class PreparedTrainingTask:
     protocol_path: object
     handoff: object
 
+    def verify_current_signing_source(self, app):
+        from scripts.graduation.g1_training_signing_source import verify_native_source
+        return verify_native_source(self, app)
+
     def compile_task(self,issued_at,deadline_at):
         return compile_registered_task(json.loads(self.protocol_bytes),issued_at,deadline_at)
 
