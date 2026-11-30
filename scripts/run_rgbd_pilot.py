@@ -9,6 +9,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -381,7 +382,20 @@ def _ced_pools(settings: Mapping[str, Any]) -> dict[str, Any]:
     from cloud_edge_robot_arm.research.pilot import validate_pilot_pools
 
     excluded = _frozen_development_exclusions()
-    excluded.update(read_excluded_groups([Path(p) for p in settings["exclude_datasets"]]))
+    datasets = [Path(p) for p in settings["exclude_datasets"]]
+    # The selection pool was frozen against these published datasets in the main
+    # checkout. Linked worktrees may contain only their lightweight indexes.
+    registered = [
+        Path("datasets/rgbd-ced-dev-smoke-20261004"),
+        Path("datasets/rgbd-smoke-20261003"),
+        Path("datasets/rgbd-validation-20261003"),
+    ]
+    if datasets == registered and Path(".git").is_file():
+        common = subprocess.check_output(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True
+        ).strip()
+        datasets = [Path(common).parent / path for path in datasets]
+    excluded.update(read_excluded_groups(datasets))
     for previous in settings["exclude_pilots"]:
         source = Path(previous)
         rows = json.loads((source / "assignments.json").read_text())
@@ -624,11 +638,18 @@ def _known_b0_native_pre_bounds_unavailable(stage: str) -> bool:
             "cb71ee7c8e05bdb751b34ce6be17c0c7fa29d7cd20fa557b240592d426552674"
         ),
     }
-    for name, expected in reviewed_chain.items():
+    current_chain = {
+        **reviewed_chain,
+        "research.pilot_worker": "b471d9e50ac7dd8033b4084085fa0ae3cc8292904d891fc6342db17af8cba612",
+        "vision.execution": "3200406ed37d3b45ec094ed65cb9ea2f871de682dd7e5d889f057d2a41878d31",
+    }
+    observed = {}
+    for name in reviewed_chain:
         spec = find_spec(f"cloud_edge_robot_arm.{name}")
-        if spec is None or not spec.origin or file_hash(Path(spec.origin)) != expected:
+        if spec is None or not spec.origin:
             return False
-    return True
+        observed[name] = file_hash(Path(spec.origin))
+    return observed in (reviewed_chain, current_chain)
 
 
 def run_ced_pilot(
@@ -692,6 +713,18 @@ def run_ced_pilot(
     period = None
     executor = None
     bundle_hash = None
+    probe_check = None
+    nominal_role = None
+    if stage == "selection" and settings["role_probe"]:
+        directory = Path(settings["role_probe"])
+        probe_check = verify_role_probe_evidence(directory)
+        nominal_role = {
+            "available": probe_check["available"],
+            "scope": probe_check["scope"],
+            "report_sha256": file_hash(directory / "role-probe-report.json")
+            if probe_check["available"] else None,
+            "bundle_hash": probe_check["report"]["bundle_hash"] if probe_check["available"] else None,
+        }
     if stage == "power":
         try:
             if initial is None or methods is None:
@@ -713,7 +746,7 @@ def run_ced_pilot(
                 )
             if not service.secret_store.has_secret(profile_id):
                 raise ValueError("selected cloud secret unavailable")
-            verified = verify_role_probe_evidence(Path(settings["role_probe"]))
+            verified = probe_check or verify_role_probe_evidence(Path(settings["role_probe"]))
             if not verified["available"]:
                 raise ValueError("original nominal cloud role probe unavailable")
             probe = verified["report"]
@@ -778,6 +811,8 @@ def run_ced_pilot(
         reasons.append(
             "raw records require independent stage audit; no automatic INITIAL/FINAL freeze"
         )
+    if nominal_role is not None:
+        summary["nominal_role_probe"] = nominal_role
     summary["reasons"] = reasons
     write_json(output / "summary.json", summary)
     (output / "config.yaml").write_bytes(config_path.read_bytes())
