@@ -119,10 +119,44 @@ def compare():
                 return dict(minimum=float(gap[j,k]),part=str(cert.motion.names[j]),direction=cert.axes[k].tolist(),control_index=idx,steps=len(pos)-1)
             rows.append(dict(path=p.name,spatial_m=worst(upper,curve),rate_m_s=worst(cert.half_tick['APPROACH']*480,rates)))
         assert len(rows)==28
-        return dict(reference_match=locate(sample,cert.domain_states["APPROACH"]),candidate_sha256=sha(candidate_file),original=result,candidate=new,bodies=list(cert.motion.names),directions=len(cert.axes),paths=rows)
-if __name__=='__main__':
+        return dict(expected_reference=len(pool),reference_match=locate(sample,cert.domain_states["APPROACH"]),candidate_sha256=sha(candidate_file),original=result,candidate=new,bodies=list(cert.motion.names),directions=len(cert.axes),paths=rows)
+def offline_decision(result):
+    import math
+    def finite(value):
+        return type(value) in (float,int) and math.isfinite(value)
+    try:
+        c=result['candidate']
+        index=result['expected_reference']
+        paths=result['paths']
+        labels=['retained','accepted-1256','proposed-1264']
+        expected={'immediate-0.npz',*(f'{name}-{i}.npz' for name in labels for i in [*range(1,9),'prefix'])}
+        bodies=result['bodies']
+        views=c['views']
+        return (
+            type(index) is int and index>=0
+            and all(type(value) is int and value==index for value in
+                    (result['reference_match'],c['directional_domain_reference']))
+            and c['reason'] is None
+            and finite(c['minimum_gap_m']) and c['minimum_gap_m']>0
+            and len(set(bodies))==len(bodies)==16 and result['directions']==98
+            and set(views)==set(bodies)
+            and all(view in ('panel-primary','panel-start') for view in views.values())
+            and len(paths)==28 and {row['path'] for row in paths}==expected
+            and all(finite(row[key]['minimum']) and row[key]['minimum']>=0
+                    for row in paths for key in ('spatial_m','rate_m_s'))
+        )
+    except (KeyError,TypeError,ValueError,AttributeError,OverflowError):
+        return False
+
+def main():
     result=compare()
-    result['offline_qualified']=bool(result['reference_match'] is not None and result['candidate'].get('minimum_gap_m',-1)>0 and all(min(r['spatial_m']['minimum'],r['rate_m_s']['minimum'])>=0 for r in result['paths']))
+    result['offline_qualified']=offline_decision(result)
+    result['scope']='archived short-motion and braking-envelope development qualification'
+    result['normal_entry_accepted']=False
     report=TOP/'experiments/results/g1-independent-approach-fit-20261130/validation.json'
     with report.open('x') as stream: json.dump(result,stream,indent=2,allow_nan=False)
     print('offline qualification',result['offline_qualified'])
+    return 0 if result['offline_qualified'] else 1
+
+if __name__=='__main__':
+    raise SystemExit(main())
