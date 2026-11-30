@@ -73,7 +73,18 @@ def select_native_resources(job, recipe, *, application_id, output):
     p = decode_parent(protocol_bytes, entry["sha256"])
     allocation_bytes = (private/"batches/train-supervised-fit"/slot/"allocation.json").read_bytes()
     allocation = decode_parent(allocation_bytes, p["allocation_sha256"])
-    commitments = bind_commitments(protocol_bytes, entry["sha256"], allocation_bytes, recipe)
+    expected_protocol_sha = entry["sha256"]
+    if "registered_training_execution_request" in settings:
+        from scripts.graduation.g1_training_execution_contract import request_for_slot
+        prepared, p, commitments, _ = request_for_slot(
+            tree, candidate_receipt, settings["registered_training_optical_batch"], slot)
+        if settings["registered_training_execution_request"] != commitments.protocol_sha256:
+            raise ValueError("training execution request digest differs")
+        commitments.check_recipe(recipe)
+        allocation = decode_parent(prepared.handoff.allocation_bytes, commitments.allocation_sha256)
+        expected_protocol_sha = commitments.protocol_sha256
+    else:
+        commitments = bind_commitments(protocol_bytes, expected_protocol_sha, allocation_bytes, recipe)
     generation = p["runtime_build_sha256"]
     if candidate_receipt is None:
         expected_tree = private / "builds" / generation / "runtime-source"
@@ -86,7 +97,7 @@ def select_native_resources(job, recipe, *, application_id, output):
     fixed = p["fixed"]
     if (tree != expected_tree or p["case"] != slot or p["action_scope"] != "APPROACH"
             or (job.run_id,job.scenario_id,job.seed,job.backend,job.manifest_id,job.reproducibility_hash) !=
-            (fixed["run_id"],fixed["scene_id"],fixed["seed"],"MUJOCO",entry["sha256"],p["allocation_sha256"])):
+            (fixed["run_id"],fixed["scene_id"],fixed["seed"],"MUJOCO",expected_protocol_sha,p["allocation_sha256"])):
         raise ValueError("fixed training job or runtime differs")
     geo = allocation["geometry"]
     asset = tree / geo["asset_path"]

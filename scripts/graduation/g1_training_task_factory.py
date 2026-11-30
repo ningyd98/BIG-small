@@ -23,6 +23,11 @@ class PreparedTrainingTask:
     protocol_path: object
     handoff: object
     measurement_sha256: str | None = None
+    execution_protocol_bytes: bytes | None = None
+
+    @property
+    def job_protocol_bytes(self):
+        return self.protocol_bytes if self.execution_protocol_bytes is None else self.execution_protocol_bytes
 
     def for_measurement(self, expected_sha):
         from cloud_edge_robot_arm.research.training_measurement_contract import descriptor, measurement_digest

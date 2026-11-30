@@ -41,8 +41,14 @@ class TrainingStartupTarget:
 
 
 def target_from_prepared(prepared):
-    protocol = json.loads(prepared.protocol_bytes)
-    checksum = hashlib.sha256(prepared.protocol_bytes).hexdigest()
+    job_bytes = prepared.job_protocol_bytes
+    protocol = json.loads(job_bytes)
+    checksum = hashlib.sha256(job_bytes).hexdigest()
+    if prepared.execution_protocol_bytes is not None and (
+            protocol["schema"] != "g1.training.measurement-execution-request.v1"
+            or protocol["optical_protocol_sha256"] != hashlib.sha256(prepared.protocol_bytes).hexdigest()
+            or protocol["optical_measurement_sha256"] != prepared.measurement_sha256):
+        raise ValueError("prospective job protocol does not bind compiled optical task")
     allocation_sha = hashlib.sha256(prepared.handoff.allocation_bytes).hexdigest()
     fixed = protocol["fixed"]
     if (prepared.protocol_path.read_bytes() != prepared.protocol_bytes

@@ -52,7 +52,7 @@ class TrainingSlotMeter:
             raise ValueError("registered runtime root missing")
         identity = dict(slot=slot, allocation_sha256=job.reproducibility_hash,
                         protocol_sha256=job.manifest_id, runtime_generation=tree.parent.name,
-                        parent_generation=protocol["runtime_build_sha256"],
+                        parent_generation=protocol.get("parent_runtime_build_sha256",protocol["runtime_build_sha256"]),
                         derivation=settings.get("registered_training_derivation"),
                         job=job.job_id, run=job.run_id, worker=worker.worker_id,
                         lease=job.lease_id, attempt=1, acquired_at=str(fencing[5]))

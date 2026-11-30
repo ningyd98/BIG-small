@@ -66,7 +66,7 @@ def verify_native_source(prepared, app):
         raise ValueError("compiler acquisition advanced during source check")
     # Check the exact fields selected by the native signing caller, before accepting its source.
     from cloud_edge_robot_arm.research.training_contract_digests import bind_commitments
-    commitments = bind_commitments(prepared.protocol_bytes, job.manifest_id,
+    commitments = bind_commitments(prepared.job_protocol_bytes, job.manifest_id,
                                    prepared.handoff.allocation_bytes, app.protocol)
     if (live.startup_resources is None or live.startup_resources.training_protocol != protocol
             or live.startup_resources.task_id != fixed["task_id"] or live.startup_resources.plan_id != fixed["plan_id"]

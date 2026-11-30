@@ -1074,6 +1074,9 @@ class NativeCollectionApplication:
             raise ValueError("prepare-only marker family has no execution release")
         if assignment_id != registration["settings"]["released_assignment"]:
             raise ValueError("only the first preregistered assignment is released")
+        if "registered_training_execution_request" in registration["settings"]:
+            from scripts.graduation.g1_training_execution_contract import preflight_before_claim
+            preflight_before_claim(registration, output)
         claim = protocol / "claims" / (assignment_id + ".json")
         if claim.exists():
             raise RuntimeError("assignment already claimed; no retry or restart")
@@ -1226,6 +1229,10 @@ class NativeCollectionApplication:
             )
         if canonical(protocol) != live.protocol_json:
             raise ValueError("original preregistration changed")
+        training_job = None
+        if "registered_training_execution_request" in protocol["settings"]:
+            from scripts.graduation.g1_training_execution_contract import preflight_before_claim
+            training_job = preflight_before_claim(protocol, live.output)
         save_exclusive(claim_path, claim)
         live.owner = open_operational_clock()
         live.origin_token = live.owner.begin_event("COLLECTION_TASK_ORIGIN")
@@ -1238,26 +1245,27 @@ class NativeCollectionApplication:
         )
         live.issued_at = datetime.now(UTC)
         assignment = next(
-            row for row in protocol["assignments"] if row["assignment_id"] == live.assignment_id
+            row for row in protocol["assignments"] if (row["id"] if training_job else row["assignment_id"]) == live.assignment_id
         )
         draft = dict(
             input_mode="RGBD",
             execution_scope="VISION_CLOSED_LOOP",
             backend="MUJOCO",
-            scenarios=["S01_NORMAL_STATIC"],
+            scenarios=[training_job.scenario_id if training_job else "S01_NORMAL_STATIC"],
             control_modes=["PCSC"],
             seeds=[assignment["seed"]],
-            user_instruction=protocol["role"]["instruction"],
+            user_instruction=("Measure the first near-target eight-step training window." if training_job
+                              else protocol["role"]["instruction"]),
         )
         job = live.repository.create_job(
-            run_id="native-collection-" + uuid4().hex,
+            run_id=training_job.run_id if training_job else "native-collection-" + uuid4().hex,
             batch_id="",
             backend="MUJOCO",
-            scenario_id="S01_NORMAL_STATIC",
+            scenario_id=training_job.scenario_id if training_job else "S01_NORMAL_STATIC",
             control_mode="PCSC",
             seed=assignment["seed"],
-            manifest_id=protocol["schema_version"] if diagnostic is None else diagnostic.schema,
-            reproducibility_hash=digest(assignment),
+            manifest_id=training_job.manifest_id if training_job else (protocol["schema_version"] if diagnostic is None else diagnostic.schema),
+            reproducibility_hash=training_job.reproducibility_hash if training_job else digest(assignment),
             draft=draft,
             timeout_seconds=self.policy["task_timeout_s"],
             max_attempts=1,
@@ -2761,8 +2769,12 @@ class NativeCollectionApplication:
 
                 tree = next(parent for parent in Path(config.model_path).resolve().parents
                             if parent.name == "runtime-source")
-                prepared = prepare_candidate(tree, self.policy["registered_training_derivation"],
-                                             self.policy["registered_training_slot"])
+                if "registered_training_execution_request" in self.policy:
+                    from scripts.graduation.g1_training_execution_contract import prospective_job
+                    _, prepared, _ = prospective_job(tree, self.policy)
+                else:
+                    prepared = prepare_candidate(tree, self.policy["registered_training_derivation"],
+                                                 self.policy["registered_training_slot"])
                 prepared.verify_job(job)
                 prepared = prepared.for_measurement(self.policy["training_measurement_sha256"])
                 from scripts.graduation.g1_training_clearance_factory import clearance_sources

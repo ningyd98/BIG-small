@@ -461,3 +461,31 @@ def dispatch_worker_approach(robot, app, prepared, *, object_id, resolved_target
             evidence["trace"] = dict(identity=trace.identity,states=trace.states,commands=trace.commands,
                                      feedback=trace.feedback,terminal=trace.terminal,errors=trace.evidence_errors)
         live.progress["training_approach_result"] = evidence
+
+
+def verified_v2_robot(backend, role, case, episode_id, session, read_exposure):
+    """A native V2 entry can borrow only this active, released collection session."""
+    from scripts.graduation import g1_dual_trials
+    from cloud_edge_robot_arm.research.native_collection_resources import NativeResources
+    bridge = getattr(read_exposure, "__self__", None)
+    require(type(backend) is g1_dual_trials.RegisteredAssemblyBackend and type(bridge) is _Feedback
+            and getattr(read_exposure,"__func__",None) is _Feedback.exposure,
+            "training owner not registered for physical dispatch")
+    app, episode = bridge.app, bridge.episode
+    robot = episode.robot
+    prepared = robot._training_approach_context[1]
+    live = _owner(prepared.handoff,app,episode)
+    require(bridge.check() is backend and bridge.live is live and live.recorder._optical_episode is episode
+            and live.recorder._action_stack and episode.owner._prepared is prepared
+            and live.robot is robot and robot._visual_servo_session is session
+            and session.sample == bridge.sample and role == "train" and backend._episode_id == episode_id
+            and backend._training_slot_meter.slot == case and type(live.startup_resources) is NativeResources,
+            "foreign training V2 owner, action or optical source")
+    job=live.repository.get_job(live.job_id)
+    prepared.verify_job(job)
+    live.startup_resources.require_execution_release(app.protocol)
+    meter=backend._training_slot_meter
+    require(meter._journal is not None and meter._batch and meter._measurement_skill=="APPROACH"
+            and meter._stages.phase=="approach" and not meter.stop_reason, "active durable action meter required")
+    meter.check()
+    return robot

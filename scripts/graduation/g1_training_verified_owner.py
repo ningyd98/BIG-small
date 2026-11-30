@@ -44,7 +44,7 @@ def borrow_registered_owner(prepared, app, *, issuer_template, placement_registr
     job = live.repository.get_job(live.job_id)
     ctx = original.resolve_task_context(prepared.handoff, issuer_template=issuer_template,
                                        placement_registration=placement_registration)
-    commitments = bind_commitments(prepared.protocol_bytes, job.manifest_id,
+    commitments = bind_commitments(prepared.job_protocol_bytes, job.manifest_id,
                                    prepared.handoff.allocation_bytes, app.protocol)
     original.require(live.startup_resources is not None and
                      live.startup_resources.commitments == commitments and

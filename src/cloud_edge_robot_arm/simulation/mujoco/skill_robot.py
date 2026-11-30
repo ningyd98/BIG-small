@@ -416,6 +416,7 @@ class MuJoCoSkillRobot:
         orientation: tuple[float, float, float, float] = _DOWNWARD,
         details: dict[str, object] | None = None,
         state_guard: Callable[[], None] | None = None,
+        servo_controller: MuJoCoVisualServoController | None = None,
     ) -> ActionResult:
         before = self._snapshot()
         started = datetime.now(UTC)
@@ -437,7 +438,8 @@ class MuJoCoSkillRobot:
             ):
                 guard = self._motion_guard(action_type, target)
             if self._visual_servo_session is not None:
-                outcome = self._servo_controller(action_type).move_tcp(
+                controller = self._servo_controller(action_type) if servo_controller is None else servo_controller
+                outcome = controller.move_tcp(
                     MotionTarget(position=target, orientation_wxyz=orientation),
                     timeout_s=(timeout_ms if timeout_ms is not None else 8000) / 1000.0,
                     max_joint_velocity_rad_s=velocity,
