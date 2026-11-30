@@ -66,6 +66,13 @@ class MuJoCoVisualServoController:
     def _approach_reference(self):
         return None
 
+    def _check_reference_endpoint(self, reference, position, initial):
+        if not np.array_equal(position, initial):
+            raise ValueError("Cartesian reference endpoint changed")
+
+    def _update_approach_reference(self, reference, position, elapsed, command, velocity):
+        pass
+
     @staticmethod
     def _validate_target(target: MotionTarget) -> np.ndarray:
         values = np.array([target.position.x, target.position.y, target.position.z])
@@ -246,14 +253,16 @@ class MuJoCoVisualServoController:
                             target=current.position.model_dump(),
                             minimum_height_m=path.minimum_height_m,
                         )
-                    elif reference is not None and not np.array_equal(position, initial):
-                        raise ValueError("Cartesian reference endpoint changed")
+                    elif reference is not None:
+                        self._check_reference_endpoint(reference, position, initial)
                     if np.linalg.norm(position - previous) > session.config.max_frame_delta_m:
                         raise ValueError("visual servo target jump")
                     if np.linalg.norm(position - initial) > session.config.max_correction_m:
                         raise ValueError("visual servo correction envelope exceeded")
                     if current.orientation_wxyz != target.orientation_wxyz:
                         raise ValueError("visual servo orientation changes are unsupported")
+                    if reference is not None and path is None and not keep_cartesian_attitude:
+                        self._update_approach_reference(reference, position, elapsed, command, velocity)
                     solved = goal if reference is not None else self.kinematics._inverse_kinematics(
                         position, np.asarray(current.orientation_wxyz), site,
                     )
