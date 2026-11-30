@@ -89,6 +89,15 @@ class _Feedback:
         return b
 
     def sample(self,target):
+        meter = getattr(self.live.backend, "_training_slot_meter", None)
+        try:
+            return self._sample(target)
+        except BaseException:
+            if meter is not None:
+                meter.stop("original training feedback rejected")
+            raise
+
+    def _sample(self,target):
         b=self.check()
         step,stamp=b.total_physics_steps,b.get_sim_time()
         require(step==self.clock.origin+self.count*8,"wrong training feedback grid")
@@ -103,6 +112,13 @@ class _Feedback:
         receipt=_event(rows[0],"FEEDBACK",step,stamp)
         require(receipt["frame_id"] not in self.seen and self.clock.last_feedback==step,
                 "replayed frame or missing original Shield clock")
+        meter = getattr(b, "_training_slot_meter", None)
+        if meter is not None:
+            from math import dist
+            tcp = b.get_tcp_pose()
+            position = result.position
+            distance = dist((tcp.x, tcp.y, tcp.z), (position.x, position.y, position.z))
+            meter.feedback(step, distance)
         self.seen.add(receipt["frame_id"])
         self.latest=dict(receipt,episode_id=b._episode_id)
         self.count+=1

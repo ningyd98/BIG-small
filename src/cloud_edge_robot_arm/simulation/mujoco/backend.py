@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .training_slot_meter import metered
+
 import hashlib
 import math
 import threading
@@ -546,6 +548,9 @@ class MuJoCoPhysicsBackend:
         self, primary: BaseException | None, *, phase: str = "backend", explicit: bool = False,
         finishing: bool = False,
     ) -> BaseException | None:
+        meter = getattr(self, "_training_slot_meter", None)
+        if meter is not None:
+            meter.stop("training execution guard closed")
         with self._guard_close_lock:
             bound = self._guard_brake_state != "UNBOUND"
             if self._guard_writer is not None and finishing:
@@ -1009,6 +1014,7 @@ class MuJoCoPhysicsBackend:
         self._actuator_delay_steps = int(round(delay_ms / 1000.0 / config.physics_dt_s))
 
     @_observed_operation("RESET")
+    @metered("reset")
     def reset(self, scenario: PhysicalScenarioConfig) -> None:
         self._require_not_in_observer_callback()
         self._require_guard_lifecycle_mutable()
@@ -1113,6 +1119,7 @@ class MuJoCoPhysicsBackend:
             self._after_step_capture = None
             raise
 
+    @metered("physics")
     def _advance_unobserved_physics_step(self) -> None:
         self._require_not_in_observer_callback()
         assert self._mujoco is not None and self._model is not None and self._data is not None
@@ -1307,6 +1314,8 @@ class MuJoCoPhysicsBackend:
                 depth_source=self._config.depth_source,
                 height=self._config.camera_height,
             )
+            if getattr(self, "_training_slot_meter", None) is not None:
+                self._camera._training_slot_meter = self._training_slot_meter
         return self._camera.capture_with_instances(
             self._data,
             rng=self._rng,
@@ -1400,6 +1409,9 @@ class MuJoCoPhysicsBackend:
 
     @_observed_operation("COMMAND")
     def apply_joint_targets(self, targets: JointCommand) -> None:
+        meter = getattr(self, "_training_slot_meter", None)
+        if meter is not None:
+            meter.check_motion()
         self._require_not_in_observer_callback()
         if self._estop_engaged:
             self._record_command(
@@ -1434,6 +1446,11 @@ class MuJoCoPhysicsBackend:
 
     @_observed_operation("COMMAND")
     def apply_gripper_command(self, command: GripperCommand) -> None:
+        meter = getattr(self, "_training_slot_meter", None)
+        if meter is not None:
+            meter.check_motion()
+            if not command.open:
+                meter.reject("gripper closure outside training prefix")
         self._require_not_in_observer_callback()
         if self._estop_engaged:
             self._record_command(
@@ -1680,6 +1697,9 @@ class MuJoCoPhysicsBackend:
 
     @_observed_operation("CONTROL")
     def _apply_control(self) -> None:
+        meter = getattr(self, "_training_slot_meter", None)
+        if meter is not None and not getattr(self._guard_stop_context, "control_active", False):
+            meter.check_motion()
         assert self._data is not None and self._model is not None
         self._apply_target_motion()
         while (
@@ -1806,6 +1826,8 @@ class MuJoCoPhysicsBackend:
                     depth_source=self._config.depth_source,
                     height=self._config.camera_height,
                 )
+                if getattr(self, "_training_slot_meter", None) is not None:
+                    self._camera._training_slot_meter = self._training_slot_meter
             self._sensor_frame = self._camera.capture(
                 self._data,
                 rng=self._rng,
@@ -1846,6 +1868,8 @@ class MuJoCoPhysicsBackend:
                 depth_source=self._config.depth_source,
                 height=self._config.camera_height,
             )
+            if getattr(self, "_training_slot_meter", None) is not None:
+                self._camera._training_slot_meter = self._training_slot_meter
         return self._camera._capture(
             self._data,
             rng=self._rng,

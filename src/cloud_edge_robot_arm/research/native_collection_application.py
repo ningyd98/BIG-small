@@ -2723,6 +2723,16 @@ class NativeCollectionApplication:
             live.config_json = canonical(config.model_dump(mode="json"))
             live.backend = resources.backend
             resources.require_execution_release(self.protocol)
+            if resources.training_protocol is not None:
+                from cloud_edge_robot_arm.simulation.mujoco.training_slot_meter import TrainingSlotMeter
+
+                # Only an issued execution protocol can supply these limits. Existing
+                # registrations always fail require_execution_release above.
+                live.backend._training_slot_meter = TrainingSlotMeter(
+                    self.policy["registered_training_slot"],
+                    resources.training_protocol["training_resource_limits"],
+                    self.check_active,
+                )
             live.robot = MuJoCoSkillRobot(live.backend)
             live.executor = SkillExecutor(robot=live.robot, registry=SkillRegistry.default())
             png_level = self.policy.get("png_compress_level", 6)
@@ -2881,6 +2891,9 @@ class NativeCollectionApplication:
                         self.protocol["schema_version"] == REGISTERED_TEACHER_V10_SCHEMA
                     )
                     for index in range(8 if diagnostic is None else 1):
+                        meter = getattr(live.backend, "_training_slot_meter", None)
+                        if meter is not None and index >= 2:
+                            meter.reject("training prefix ended before next skill grounding")
                         _check_protocol_sources(self.protocol)
                         contract, step, binding, _, _ = _collect_grounded_step(
                             live,
@@ -2889,6 +2902,8 @@ class NativeCollectionApplication:
                             self.protocol,
                             consume_capture=self._consume_capture,
                         )
+                        if meter is not None:
+                            meter.enter_skill(step.skill.value)
                         params = dict(step.parameters)
                         if diagnostic is not None:
                             action_started_ns = time.monotonic_ns()
@@ -3054,6 +3069,10 @@ class NativeCollectionApplication:
             if recorder is not None:
                 recorder.record_failure(phase, error)
         finally:
+            meter = getattr(live.backend, "_training_slot_meter", None)
+            if meter is not None:
+                meter.stop("training worker exited" if primary is None else "training worker rejected")
+                live.progress["training_resource_receipt"] = meter.receipt()
             mark_timing("action_exit")
             primary = _settle_body_guard(live, primary)
             guard_pending = live.progress.get("guard_stop_pending", False)

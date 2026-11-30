@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .training_slot_meter import metered
+
 import hashlib
 import math
 import struct
@@ -123,6 +125,7 @@ class MuJoCoRGBDCamera:
         return digest.hexdigest()
 
     @timed_call("camera")
+    @metered("capture")
     def _capture(
         self,
         data: Any,
@@ -163,7 +166,7 @@ class MuJoCoRGBDCamera:
         check_calibration()
         pass_hashes: list[str] = []
         with timed("render_rgb_return"):
-            rgb_buffer = self._renderer.render()
+            rgb_buffer = self._render_pass()
         with timed("camera_copy"):
             rgb = rgb_buffer.copy()
             del rgb_buffer
@@ -176,7 +179,7 @@ class MuJoCoRGBDCamera:
                 depth_buffer = read_color_depth(self._mujoco, self._model, self._renderer)
             else:
                 self._renderer.enable_depth_rendering()
-                depth_buffer = self._renderer.render()
+                depth_buffer = self._render_pass()
         with timed("camera_copy"):
             depth = depth_buffer.copy()
             del depth_buffer
@@ -190,7 +193,7 @@ class MuJoCoRGBDCamera:
         if include_instances:
             self._renderer.enable_segmentation_rendering()
             with timed("render_instance_return"):
-                segmentation_buffer = self._renderer.render()
+                segmentation_buffer = self._render_pass()
             with timed("camera_copy"):
                 segmentation = segmentation_buffer.copy()
                 del segmentation_buffer
@@ -250,6 +253,10 @@ class MuJoCoRGBDCamera:
             instance_labels,
             tuple(pass_hashes),
         )
+
+    @metered("render")
+    def _render_pass(self):
+        return self._renderer.render()
 
     def close(self) -> None:
         self._renderer.close()
