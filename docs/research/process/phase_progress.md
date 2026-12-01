@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 B0 静态候选排重。** 种子 984561 因可比最大轴差 1.988 mm 未达到 2 mm 判据而拒绝。种子 984562 的 4,824 个静态对比全部通过，最近参考差 2.439 mm。实际复位与付费限额仍待核验。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-admission-20261202/step-report.md)
+
 **2026-12-02 B0 旧 G3 与名义场景来源核验。** 核对八份 MOVE_ABOVE 和四份 MOVE_TCP 初始物理记录。按实际角色绑定重建 S01 初始场景，四帧原件属于同一回合和物理状态。新候选尚未运行，零新增请求。[来源读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-nominal-role-reset-provenance-20261202/step-report.md)
 
 **2026-12-02 B0 历史摆放与测试宿主崩溃。** 找回五份 G1 原件并精确匹配历史摘要，两组 G1、四条 G3 和两条 G4 的实际初始摆放已独立读回。另定位到一项冻结闭包的崩溃线程在 CPython 原生转储路径，五项历史无结论保留。[摆放证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-admission-20261202/step-report.md) · [宿主读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-native-watchdog-20261202/step-report.md)
