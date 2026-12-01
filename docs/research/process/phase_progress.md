@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 Phase 8 同种子事件复现。** 实验模式切换身份已稳定，两项原失败和相邻回归共 53 项通过。两组并发复验分别得到 34、38 条一致的完整事件，四份 SQLite 事务、审计和双摘要读回通过。原冻结结果独立保留。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-phase8-transition-id-fix-20261201/step-report.md)
+
 **2026-12-01 Python 冻结队列终态与两份测试交付。** 5,119 个节点全部有调度历史，汇总为 5,090 通过、16 失败、8 跳过、5 个无结论。后继分配与租约交接的测试修订在根工作区 8 项定向复验通过，原冻结结果单独保留。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-successor-allocation-20261201/step-report.md)
 
 **2026-12-01 G3 平移机位开发配对。** t01-translated 的即时试次完成 MOVE_ABOVE，终点误差 3.148 mm，原门拒绝过期试次并保持零派发。两个独立读回器确认 1 个有效和 1 个无效机会。B3 决定为 VALID、INVALID，JOINT 为 UNKNOWN、INVALID。58 项软件验证通过；新旧开发分母分开记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-translated-marker-pair-20261201/step-report.md)

@@ -35,6 +35,7 @@ class ModeTransitionService:
         | None = None,
         require_verified_boundary: bool = False,
         mode_switch_policy: ModeSwitchPolicySnapshot | None = None,
+        transition_id_factory: Callable[[AutoModeTransitionRequest], str] | None = None,
     ) -> None:
         self._clock = clock or _utc_now
         self._legacy_local = repository is None and not require_verified_boundary
@@ -43,6 +44,7 @@ class ModeTransitionService:
         )
         self._commit_guard = commit_guard
         self._require_verified_boundary = require_verified_boundary
+        self._transition_id_factory = transition_id_factory
         self._mode_switch_policy = (
             ModeSwitchPolicySnapshot.model_validate(mode_switch_policy.model_dump())
             if mode_switch_policy is not None
@@ -65,8 +67,13 @@ class ModeTransitionService:
         canonical = json.dumps(
             request.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
         )
+        transition_id = (
+            f"transition-{uuid4().hex}"
+            if self._transition_id_factory is None
+            else self._transition_id_factory(request)
+        )
         record = AutoModeTransitionRecord(
-            transition_id=f"transition-{uuid4().hex}",
+            transition_id=transition_id,
             task_id=request.task_id,
             from_mode=request.from_mode,
             to_mode=request.to_mode,

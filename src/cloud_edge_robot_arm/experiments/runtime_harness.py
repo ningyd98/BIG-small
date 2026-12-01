@@ -51,7 +51,7 @@ from cloud_edge_robot_arm.edge.safety.providers import (
 from cloud_edge_robot_arm.edge.safety.shield import SafetyShield
 from cloud_edge_robot_arm.errors import StructuredError
 from cloud_edge_robot_arm.experiments.models import ExperimentConfig, ExperimentMode
-from cloud_edge_robot_arm.experiments.reproducibility import stable_hash
+from cloud_edge_robot_arm.experiments.reproducibility import config_hash, stable_hash
 from cloud_edge_robot_arm.repositories.event_autonomy.sqlite import SQLiteEventAutonomyRepository
 from cloud_edge_robot_arm.repositories.memory import InMemoryRepository
 from cloud_edge_robot_arm.repositories.models import (
@@ -560,6 +560,17 @@ class RuntimeExperimentHarness:
         self.skill_cache_repo.close()
         self.supervision_repo.close()
 
+    def _transition_id(self, request: AutoModeTransitionRequest) -> str:
+        digest = stable_hash(
+            {
+                "namespace": "phase8-runtime-transition-v1",
+                "config_hash": config_hash(self.config),
+                "task_id": request.task_id,
+                "idempotency_key": request.idempotency_key,
+            }
+        )
+        return f"transition-{digest[:32]}"
+
     def _build_runtime(self) -> None:
         self.scene = MockScene.with_default_pick_place_scene()
         self.robot = MockRobotAdapter(
@@ -602,7 +613,9 @@ class RuntimeExperimentHarness:
             clock=self.clock_adapter,
         )
         self.transition_service = ModeTransitionService(
-            clock=self.clock_adapter.now, repository=self.auto_repo
+            clock=self.clock_adapter.now,
+            repository=self.auto_repo,
+            transition_id_factory=self._transition_id,
         )
         self.apply_service = ReplanApplyService(
             repository=self.event_repo, dispatcher=None, clock=self.clock_adapter.now

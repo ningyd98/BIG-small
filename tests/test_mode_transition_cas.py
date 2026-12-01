@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from importlib import import_module
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
@@ -46,6 +47,26 @@ def initialize(repo):
             updated_at=NOW,
         )
     )
+
+
+def test_default_service_transition_ids_are_independent_uuid4_values(tmp_path: Path):
+    transitions = []
+    for name in ("first.db", "second.db"):
+        repo = SQLiteAutoModeRepository(tmp_path / name)
+        try:
+            initialize(repo)
+            transition = ModeTransitionService(repository=repo, clock=lambda: NOW).prepare(
+                request()
+            )
+            transitions.append(transition.transition_id)
+        finally:
+            repo.close()
+
+    assert transitions[0] != transitions[1]
+    for transition_id in transitions:
+        prefix, value = transition_id.split("-", 1)
+        assert prefix == "transition"
+        assert UUID(hex=value).version == 4
 
 
 @pytest.mark.parametrize("sqlite", [False, True])
