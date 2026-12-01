@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 原闭包 SIGSEGV 节点复验通过。** 在关闭 pytest 定时全线程转储、保留外部监督和原业务断言的条件下，原 memory writer 单节点 140.347 秒退出 0，未超限且无遗留进程。历史无结论及其余四节点分开记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-native-watchdog-20261202/step-report.md)
+
 **2026-12-02 F20 SQLite 恢复探针交付。** Phase 12 完整模块 52 项通过，Phase 11 原 42 项及新增 7 项通过。根工作区八项定向复验通过，独立重算完整验证入口的 18 份 SQLite 回执摘要。原相机阻断和正式资格按既有判据记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-f20-runtime-mode-20261201/step-report.md)
 
 **2026-12-02 B0 静态候选排重。** 种子 984561 因可比最大轴差 1.988 mm 未达到 2 mm 判据而拒绝。种子 984562 的 4,824 个静态对比全部通过，最近参考差 2.439 mm。实际复位与付费限额仍待核验。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-admission-20261202/step-report.md)
