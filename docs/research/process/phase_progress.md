@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 Python 全量测试分片续跑。** 原调度失去宿主进程后，逐节点确认 259 个优先项通过，保留未完成的长耗时阶段标识。从其余 3,406 个优先节点继续分片，另保留故障模块和文档复验。见 [续跑记录](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-interrupted-host-20261201/step-report.md)。
+
 **2026-12-01 G1 训练 worker 制动发令回归。** 两份独立构建使用正常训练入口和记录后端复验五种条件。发令及应用目标均逐步匹配独立计算，保留七类拒绝及原终止持位。两个未签槽位的源与资源检查通过，生产授权拒绝，现场训练与硬件均为零。见 [步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-worker-brake-activation-20261201/step-report.md)。
 
 **2026-12-01 G3 四次固定动作开发读回。** 当前根树重算了四个独立复位机会及完整判据，与冻结结果一致，有效和无效各两次。两种方法的可比分母仍为零。见 [开发证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-source-readback-20261201/step-report.md)。
