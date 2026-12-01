@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 G1 训练 worker 制动发令回归。** 两份独立构建使用正常训练入口和记录后端复验五种条件。发令及应用目标均逐步匹配独立计算，保留七类拒绝及原终止持位。两个未签槽位的源与资源检查通过，生产授权拒绝，现场训练与硬件均为零。见 [步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-worker-brake-activation-20261201/step-report.md)。
+
 **2026-12-01 G3 四次固定动作开发读回。** 当前根树重算了四个独立复位机会及完整判据，与冻结结果一致，有效和无效各两次。两种方法的可比分母仍为零。见 [开发证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-source-readback-20261201/step-report.md)。
 
 **2026-12-01 G1 MuJoCo 制动对照。** 两处登记摆放各做一条有、无制动的原生开发积分，共 6,808 个干预步。两条制动轨迹和跨摆放比较都通过，两个对照均未满足严格减速，无禁碰。正式训练与硬件仍为零次。见 [四条对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-continuous-cpu-branches-20261201/step-report.md)。
