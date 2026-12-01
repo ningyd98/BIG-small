@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 Python 定向复验。** 后继协议完整模块在隔离源码中通过 155 项，历史首次实跑的 18 个证据摘要重新匹配。租约交接及相邻模块在一次隔离复跑中通过 68 项，原五个失败节点另有三轮全过。T2 用新命令独立完成一次 CPU 软件轮询，281 个资源全部观察到清理。冻结基线的失败与未结节点保留。[后继协议](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-successor-allocation-20261201/step-report.md) · [租约交接](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-lease-handoff-20261201/step-report.md) · [T2 构造器](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-t2-resources-20261201/step-report.md)
+
 **2026-12-01 F20 SQLite 恢复探针。** 隔离候选通过 50 项定向测试。两次同运行 ID 实际软件重跑使用独立 SQLite，分别复核 69 个原生工件、4 次租约释放和 1 次竞争获胜执行。默认相机门保留，完整模块尚待续跑。[独立读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-f20-readback-default-20261201/step-report.md)
 
 **2026-12-01 G3 同候选运行预检。** 冻结旁支运行清单、实际导入、注册摆放、相机配置与 MuJoCo 资产校验完成。即时与过期的两次开发采集尚未运行。[预检报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-common-method-development-20261201/step-report-preflight.md)
