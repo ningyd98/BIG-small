@@ -37,6 +37,7 @@ class Phase12RunContext:
     output_root: Path
     planner_provider: str = ""
     model_name: str = ""
+    f20_sqlite_recovery_probe: bool = False
 
 
 @dataclass(frozen=True)

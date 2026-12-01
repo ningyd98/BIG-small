@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 F20 SQLite 恢复探针交付。** Phase 12 完整模块 52 项通过，Phase 11 原 42 项及新增 7 项通过。根工作区八项定向复验通过，独立重算完整验证入口的 18 份 SQLite 回执摘要。原相机阻断和正式资格按既有判据记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-f20-runtime-mode-20261201/step-report.md)
+
 **2026-12-02 B0 静态候选排重。** 种子 984561 因可比最大轴差 1.988 mm 未达到 2 mm 判据而拒绝。种子 984562 的 4,824 个静态对比全部通过，最近参考差 2.439 mm。实际复位与付费限额仍待核验。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-admission-20261202/step-report.md)
 
 **2026-12-02 B0 旧 G3 与名义场景来源核验。** 核对八份 MOVE_ABOVE 和四份 MOVE_TCP 初始物理记录。按实际角色绑定重建 S01 初始场景，四帧原件属于同一回合和物理状态。新候选尚未运行，零新增请求。[来源读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-nominal-role-reset-provenance-20261202/step-report.md)

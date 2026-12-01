@@ -1419,6 +1419,7 @@ def test_phase11_runtime_adapter_rerun_uses_fresh_sqlite_repository(tmp_path: Pa
         seed=0,
         repetition=0,
         output_root=tmp_path,
+        f20_sqlite_recovery_probe=True,
     )
     adapter = Phase11RuntimeAdapter()
 

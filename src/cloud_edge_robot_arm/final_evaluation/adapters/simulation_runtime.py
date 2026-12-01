@@ -31,6 +31,7 @@ from cloud_edge_robot_arm.final_evaluation.models import (
     ExecutionSource,
     MetricProvenance,
     MetricSource,
+    Phase12Backend,
     Phase12RunStatus,
 )
 from cloud_edge_robot_arm.simulation_runtime.models import RuntimeJobStatus, SimulationJobLease
@@ -722,7 +723,7 @@ def _runtime_outcome(
 
 
 def _draft(context: Phase12RunContext, *, runtime_delay_ms: int = 0) -> dict[str, Any]:
-    return {
+    draft = {
         "backend": "MOCK",
         "run_type": "SINGLE",
         "scenarios": [context.scenario_id],
@@ -750,6 +751,15 @@ def _draft(context: Phase12RunContext, *, runtime_delay_ms: int = 0) -> dict[str
         "tags": ["phase12-2-validation"],
         "description": "phase12 runtime authenticity validation",
     }
+    # 仅显式 SQLite 恢复探针使用 Mock 支持的软件输入。
+    if (
+        context.f20_sqlite_recovery_probe is True
+        and context.experiment_id == "F20_STRESS_AND_RECOVERY"
+        and context.scenario_id == "S15_SQLITE_RESTART_DURING_RUN"
+        and context.backend == Phase12Backend.MOCK
+    ):
+        draft["input_mode"] = "LEGACY_PIPELINE"
+    return draft
 
 
 def _sqlite_summary(database_path: Path, *, output_root: Path) -> dict[str, Any]:

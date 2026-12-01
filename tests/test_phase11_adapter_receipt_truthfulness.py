@@ -645,6 +645,32 @@ def test_current_rgbd_mock_blocker_propagates_from_native_receipts(tmp_path):
     assert audit["run_sqlite_fds"] == audit["heartbeat_threads"] == []
 
 
+@pytest.mark.parametrize(
+    ("overrides", "expected_input"),
+    [
+        ({}, None),
+        ({"f20_sqlite_recovery_probe": True}, "LEGACY_PIPELINE"),
+        ({"f20_sqlite_recovery_probe": True, "scenario_id": "S01_NORMAL_STATIC"}, None),
+        ({"f20_sqlite_recovery_probe": True, "backend": Phase12Backend.MUJOCO}, None),
+        *[
+            ({"f20_sqlite_recovery_probe": True, "experiment_id": experiment_id}, None)
+            for experiment_id in (
+                "F04_NETWORK_LATENCY",
+                "F05_NETWORK_JITTER",
+                "F06_PACKET_LOSS",
+            )
+        ],
+    ],
+)
+def test_sqlite_recovery_draft_requires_explicit_matching_context(
+    tmp_path, overrides, expected_input
+):
+    context = replace(_context(tmp_path), **overrides)
+    draft = adapter._draft(context)
+    assert draft.get("input_mode") == expected_input
+    assert draft.get("execution_scope", "VISUAL_PLANNING") == "VISUAL_PLANNING"
+
+
 def test_explicit_legacy_input_uses_native_receipts_without_formal_acceptance(
     monkeypatch, tmp_path
 ):

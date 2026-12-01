@@ -99,6 +99,13 @@ def run_phase12_experiments(profile: Phase12Profile, output_root: Path) -> dict[
                                     model_name=_model_name_for(
                                         experiment.experiment_id, seed, repetition, mode
                                     ),
+                                    f20_sqlite_recovery_probe=(
+                                        profile == Phase12Profile.VALIDATION
+                                        and experiment.experiment_id == "F20_STRESS_AND_RECOVERY"
+                                        and experiment.runner_kind == "PHASE11_SIMULATION_RUNTIME"
+                                        and scenario_id == "S15_SQLITE_RESTART_DURING_RUN"
+                                        and backend == Phase12Backend.MOCK
+                                    ),
                                 )
                                 adapter = adapters[
                                     _runner_kind_for(experiment.runner_kind, backend)
