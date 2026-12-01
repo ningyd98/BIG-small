@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 G3 平移机位开发配对。** t01-translated 的即时试次完成 MOVE_ABOVE，终点误差 3.148 mm，原门拒绝过期试次并保持零派发。两个独立读回器确认 1 个有效和 1 个无效机会。B3 决定为 VALID、INVALID，JOINT 为 UNKNOWN、INVALID。58 项软件验证通过；新旧开发分母分开记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-translated-marker-pair-20261201/step-report.md)
+
 **2026-12-01 G3 同候选双门实跑。** t01-nominal 两次独立复位均取得 B3 与 JOINT 判定。即时动作由视觉伺服停机，过期试次在帧龄 5.250 秒处零派发。两次独立真值均为 UNKNOWN，开发可评分分母为零。过期试次确认 RGB-D 参考逐字节一致，深度残差 3.383 mm 超过实跑前固定的 2 mm 判据。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-common-method-development-20261201/step-report.md)
 
 **2026-12-01 Python 定向复验。** 后继协议完整模块在隔离源码中通过 155 项，历史首次实跑的 18 个证据摘要重新匹配。租约交接及相邻模块在一次隔离复跑中通过 68 项，原五个失败节点另有三轮全过。T2 用新命令独立完成一次 CPU 软件轮询，281 个资源全部观察到清理。冻结基线的失败与未结节点保留。[后继协议](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-successor-allocation-20261201/step-report.md) · [租约交接](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-lease-handoff-20261201/step-report.md) · [T2 构造器](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-t2-resources-20261201/step-report.md)
