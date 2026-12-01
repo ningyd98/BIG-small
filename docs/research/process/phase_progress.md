@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-01 F20 SQLite 恢复探针。** 隔离候选通过 50 项定向测试。两次同运行 ID 实际软件重跑使用独立 SQLite，分别复核 69 个原生工件、4 次租约释放和 1 次竞争获胜执行。默认相机门保留，完整模块尚待续跑。[独立读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-f20-readback-default-20261201/step-report.md)
+
+**2026-12-01 G3 同候选运行预检。** 冻结旁支运行清单、实际导入、注册摆放、相机配置与 MuJoCo 资产校验完成。即时与过期的两次开发采集尚未运行。[预检报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-common-method-development-20261201/step-report-preflight.md)
+
 **2026-12-01 G4 同故障成对开发实跑。** 两臂均真实触发约 19.51 mm 目标移动，各获一次 GPT‑6.2 Sol 修复意图。局部 3 步窗口与完整 7 步窗口均通过本地复核，各完成七项技能，物块稳定放置。独立读回确认两臂 5,379 样本、无物理安全违规，正式计数为零。见 [配对报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-paired-development-20261201/step-report.md)。
 
 **2026-12-01 Python 全量测试分片续跑。** 原调度失去宿主进程后，逐节点确认 259 个优先项通过，保留未完成的长耗时阶段标识。从其余 3,406 个优先节点继续分片，另保留故障模块和文档复验。见 [续跑记录](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-interrupted-host-20261201/step-report.md)。
