@@ -34,7 +34,9 @@ _FILE_FLAGS = os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 
 
 class EncryptedFileSecretStore:
-    """One versioned encrypted map; every operation opens and validates fresh FDs."""
+    """按模型配置维护版本化加密映射，每次操作重新打开并核验文件描述符。
+
+    One versioned encrypted map; every operation opens and validates fresh FDs."""
 
     kind = SecretStoreKind.ENCRYPTED_FILE
 
@@ -43,15 +45,19 @@ class EncryptedFileSecretStore:
         self._directory = directory.absolute()
 
     def set_secret(self, profile_id: str, value: str) -> None:
+        """在持有存储锁时新增或替换指定配置的凭据。"""
         self._access(profile_id, action="set", value=value)
 
     def get_secret(self, profile_id: str) -> str | None:
+        """读取指定配置的凭据，找不到该配置时返回空值。"""
         return self._access(profile_id, action="get")
 
     def delete_secret(self, profile_id: str) -> None:
+        """从加密映射删除指定凭据，已不存在时直接返回。"""
         self._access(profile_id, action="delete")
 
     def has_secret(self, profile_id: str) -> bool:
+        """通过正常解密读取路径判断指定配置有无凭据。"""
         return self.get_secret(profile_id) is not None
 
     def _access(self, profile_id: str, *, action: str, value: str | None = None) -> str | None:

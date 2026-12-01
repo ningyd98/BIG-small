@@ -298,6 +298,7 @@ class PeriodicPolicy(_BaselinePolicy):
         """在所有业务事件上复核安全和证据，在独立tick上请求云端。"""
 
         def choose() -> DecisionAction:
+            """安全复核通过后，在定时监督事件请求云端，其余事件选择继续。"""
             guarded = self._guard(context)
             if guarded is not None:
                 return guarded
@@ -328,6 +329,7 @@ class ThresholdPolicy(_BaselinePolicy):
         """每个运行中事件都重新判断，规则分数和自报confidence不作概率。"""
 
         def choose() -> DecisionAction:
+            """对照校准失败概率阈值决定继续或求助，风险未知时先重观测。"""
             guarded = self._guard(context)
             if guarded is not None:
                 return guarded
@@ -399,6 +401,7 @@ class FrozenRuleAutoPolicy(_BaselinePolicy):
         """先过共同安全证据门，再把原AUTO决策映射到同一动作词汇。"""
 
         def choose() -> DecisionAction:
+            """将已冻结的模式规则结果映射为动作，再复核动作是否可用。"""
             guarded = self._guard(context)
             if guarded is not None:
                 return guarded

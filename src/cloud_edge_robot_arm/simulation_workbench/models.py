@@ -266,7 +266,9 @@ class ExperimentManifest(BaseModel):
 
 
 class PublicationStatusView(BaseModel):
-    """Strict detached publication audit, separate from recorded SQL outcomes."""
+    """分别记录 SQL 终态和发布确认所用的回执与工件证据。
+
+    Strict detached publication audit, separate from recorded SQL outcomes."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
     schema_version: Literal["simulation.publication-status.v1"] = "simulation.publication-status.v1"
@@ -286,6 +288,7 @@ class PublicationStatusView(BaseModel):
 
     @model_validator(mode="after")
     def confirmation_is_separate(self) -> PublicationStatusView:
+        """要求发布确认与接受标志一致，已确认结果须附完整操作、回执摘要和工件路径。"""
         if (self.confirmation_state == "CONFIRMED") is not self.accepted:
             raise ValueError("confirmed archival status and accepted flag must agree")
         if self.accepted:

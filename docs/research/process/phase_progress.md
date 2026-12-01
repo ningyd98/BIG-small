@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 中文公共 API 文档与审计覆盖。** 47 处文档补充、中文审计模块 38 项和十项独立目录对照通过。Dashboard 的 103 个接口路径结构一致，42 项常规浏览器检查通过，原可选项跳过。规范全仓中文说明扫描仍有 2,714 项缺少说明。[中文审计](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-chinese-audit-nonrepo-discovery-20261202/step-report.md) · [生成与浏览器](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-docstrings-openapi-description-20261202/step-report.md)
+
 **2026-12-02 原闭包 SIGSEGV 节点复验通过。** 在关闭 pytest 定时全线程转储、保留外部监督和原业务断言的条件下，原 memory writer 单节点 140.347 秒退出 0，未超限且无遗留进程。历史无结论及其余四节点分开记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-native-watchdog-20261202/step-report.md)
 
 **2026-12-02 F20 SQLite 恢复探针交付。** Phase 12 完整模块 52 项通过，Phase 11 原 42 项及新增 7 项通过。根工作区八项定向复验通过，独立重算完整验证入口的 18 份 SQLite 回执摘要。原相机阻断和正式资格按既有判据记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-f20-runtime-mode-20261201/step-report.md)

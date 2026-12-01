@@ -53,6 +53,7 @@ def _weights(values: Mapping[str, float]) -> Mapping[str, float]:
 
 @dataclass(frozen=True)
 class ActionCostEstimate:
+    """记录候选动作的失败概率、损失和成本，未知分量保留空值。"""
     action: DecisionAction
     failure_probability: float | None
     failure_loss: float
@@ -76,7 +77,9 @@ class ActionCostEstimate:
 def estimate_action_costs(
     context: DecisionContext, measured_costs: CostSnapshot, weights: Mapping[str, float]
 ) -> list[ActionCostEstimate]:
-    """Use mean measured cost per sent attempt, never provider RTT as inference time.
+    """用已发送请求的实测均值估算各动作成本，未知推理耗时保留空值。
+
+    Use mean measured cost per sent attempt, never provider RTT as inference time.
 
     Timing aggregates have no per-action or per-role attribution, so this heuristic
     explicitly uses the aggregate mean for REQUEST_CLOUD. Unknown inference stays
@@ -126,7 +129,9 @@ def estimate_action_costs(
 def score_actions(
     context: DecisionContext, estimates: Sequence[ActionCostEstimate]
 ) -> Mapping[DecisionAction, float]:
-    """Compute finite expected costs; missing probability/cost remains unranked."""
+    """计算可定量比较的候选期望成本，缺少概率或成本的动作不参与排序。
+
+    Compute finite expected costs; missing probability/cost remains unranked."""
     scores: dict[DecisionAction, float] = {}
     seen: set[DecisionAction] = set()
     for row in estimates:
@@ -155,7 +160,9 @@ def score_actions(
 
 @dataclass(frozen=True)
 class JointPolicyAdmission:
-    """Future source-bound admission request, never an acceptance flag.
+    """描述联合策略的来源准入请求，绑定校准证据、初始协议和候选权重。
+
+    Future source-bound admission request, never an acceptance flag.
 
     T12a does not authorize an ordinary research decision from this object. A
     future source verifier must reconstruct INITIAL, calibrated provenance and
@@ -189,7 +196,9 @@ AdmissionProvider = Callable[[DecisionContext], JointPolicyAdmission | None]
 
 
 def joint_policy_source_hashes() -> Mapping[str, str]:
-    """Bind rule, candidate, risk estimator and evidence validator actual sources."""
+    """对候选、裁决、运行事件、校准和证据校验的实际源码计算摘要。
+
+    Bind rule, candidate, risk estimator and evidence validator actual sources."""
     import hashlib
 
     from cloud_edge_robot_arm.edge.evidence import validator
@@ -310,7 +319,9 @@ def _envelope_expiry(
 
 
 class JsonDecisionTraceSink:
-    """Atomically archive an immutable hashed decision; conflicting IDs never overwrite."""
+    """按决策身份原子归档带摘要的记录，并拒绝同身份内容冲突。
+
+    Atomically archive an immutable hashed decision; conflicting IDs never overwrite."""
 
     def __init__(self, directory: Path | str) -> None:
         self.directory = Path(directory)
@@ -354,7 +365,9 @@ class JsonDecisionTraceSink:
 
 
 class JointEvidencePolicy:
-    """T12a SOFTWARE_ONLY math with actual adaptive admission explicitly closed.
+    """在软件范围结合校准风险和实测成本裁决，并生成可审计的轨迹。
+
+    T12a SOFTWARE_ONLY math with actual adaptive admission explicitly closed.
 
     This object produces audit decisions only. Hardware dispatch and commit must
     remain in the existing executor. Rule/provider latency is recorded separately;
@@ -407,7 +420,9 @@ class JointEvidencePolicy:
 
     @property
     def traces(self) -> tuple[DecisionTrace, ...]:
-        """Immutable audit records; durable storage can be supplied as trace_sink."""
+        """返回已记录决策轨迹的只读序列。
+
+        Immutable audit records; durable storage can be supplied as trace_sink."""
         return tuple(self._traces)
 
     def _clock_after(self, previous: datetime, boundary: str) -> datetime:
@@ -561,7 +576,9 @@ class JointEvidencePolicy:
         )
 
     def decide(self, context: DecisionContext) -> DecisionAction:
-        """Read the live T8 ledger, filter, judge, validate and audit; never dispatch."""
+        """读取当前成本账本，筛选和裁决候选，复核输出后记录结果。
+
+        Read the live T8 ledger, filter, judge, validate and audit; never dispatch."""
         now = self.clock()
         if now.tzinfo is None or now.utcoffset() is None:
             raise ValueError("decision clock must be timezone-aware")

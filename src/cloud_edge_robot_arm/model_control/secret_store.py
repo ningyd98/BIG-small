@@ -11,7 +11,9 @@ from cloud_edge_robot_arm.model_control.models import SecretStoreKind
 
 
 class SecretStoreError(ValueError):
-    """Public failures carry no paths, OS errors or credential contents."""
+    """用统一公开错误表示凭据存储不可用，保持内部故障信息私有。
+
+    Public failures carry no paths, OS errors or credential contents."""
 
     def __init__(self) -> None:
         super().__init__("model_secret_store_unavailable")
@@ -69,7 +71,9 @@ class InMemorySecretStore:
 
 
 def create_secret_store(database_path: Path) -> SecretStore:
-    """Use stable private user data, with a separate namespace for each DB path."""
+    """按配置构造会话或加密存储，默认按数据库绝对路径隔离存储命名空间。
+
+    Use stable private user data, with a separate namespace for each DB path."""
 
     mode = os.environ.get("MODEL_CONTROL_SECRET_STORE", "ENCRYPTED_FILE")
     if mode == SecretStoreKind.SESSION_ONLY:

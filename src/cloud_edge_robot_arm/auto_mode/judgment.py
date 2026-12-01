@@ -25,6 +25,7 @@ def _finite(value: object) -> bool:
 
 @dataclass(frozen=True)
 class JudgmentResult:
+    """记录候选裁决状态、规则分数、可用概率、提供方版本和耗时。"""
     selected_candidate_id: str | None
     rule_scores: Mapping[str, float]
     candidate_probabilities: Mapping[str, float] | None
@@ -75,6 +76,7 @@ class JudgmentResult:
 
 @dataclass(frozen=True)
 class DecisionTrace:
+    """将决策包络、候选、成本和证据身份绑定为一条审计记录。"""
     envelope: DecisionEnvelope
     candidates: CandidateSet
     judgment: JudgmentResult
@@ -117,16 +119,21 @@ def _freeze(value: Mapping[str, object]) -> Mapping[str, object]:
 
 
 class DecisionJudge(Protocol):
+    """约定裁决器如何根据当前证据和成本评估动作候选。"""
     def choose(
         self,
         context: DecisionContext,
         candidates: CandidateSet,
         estimates: Sequence[ActionCostEstimate],
-    ) -> JudgmentResult: ...
+    ) -> JudgmentResult:
+        """从候选和成本估计生成带状态的裁决结果。"""
+        ...
 
 
 class CostDecisionJudge:
-    """Deterministic minimum known cost over already legal candidates, then ID tie-break."""
+    """从合法且成本可算的候选中选择最低成本项，同分按候选身份排序。
+
+    Deterministic minimum known cost over already legal candidates, then ID tie-break."""
 
     provider_version = (
         "cost-decision-rule.v1:" + hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
@@ -142,6 +149,7 @@ class CostDecisionJudge:
         candidates: CandidateSet,
         estimates: Sequence[ActionCostEstimate],
     ) -> JudgmentResult:
+        """计算可执行候选成本，返回最低成本的候选或明确弃权。"""
         from cloud_edge_robot_arm.auto_mode.joint_policy import score_actions
 
         started = perf_counter()

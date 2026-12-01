@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 
 
 class DecisionAction(StrEnum):
+    """枚举协同决策可以返回的五类候选动作。"""
     CONTINUE = "CONTINUE"
     REOBSERVE = "REOBSERVE"
     LOCAL_RECOVER = "LOCAL_RECOVER"
@@ -34,6 +35,7 @@ class DecisionAction(StrEnum):
 
 
 class DecisionEventKind(StrEnum):
+    """枚举触发新一轮决策的运行事件。"""
     SKILL_BOUNDARY = "SKILL_BOUNDARY"
     EVIDENCE_INVALIDATED = "EVIDENCE_INVALIDATED"
     ANOMALY = "ANOMALY"
@@ -45,6 +47,7 @@ class DecisionEventKind(StrEnum):
 
 @dataclass(frozen=True)
 class DecisionEvent:
+    """绑定触发事件、观测身份、发生时间和当前原子动作状态。"""
     event_id: str
     kind: DecisionEventKind
     occurred_at: datetime

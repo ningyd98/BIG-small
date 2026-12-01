@@ -4,6 +4,7 @@ import ast
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import scripts.check_chinese_comments as chinese_comments
 from scripts.check_chinese_comments import DEFAULT_AUDIT_PATHS, _audit_file, _collect_files
@@ -483,6 +484,27 @@ def test_default_paths_collect_dashboard_root_configs() -> None:
     assert "simulation/README.md" in collected
     assert "experiments/baselines/phase8_1/run_manifest.json" in collected
     assert "experiments/baselines/phase9/phase9_smoke_mujoco/config.json" in collected
+
+
+def test_default_paths_fall_back_with_an_empty_git_marker() -> None:
+    script = Path("scripts/check_chinese_comments.py").resolve()
+    with TemporaryDirectory(prefix="bigsmall-audit-placeholder-") as directory:
+        root = Path(directory)
+        (root / ".git").mkdir()
+        source = root / "src" / "example.py"
+        source.parent.mkdir()
+        source.write_text('"""记录临时目录审计用例。"""\n', encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(script)],
+            cwd=root,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    assert result.returncode == 0, result.stderr
+    assert "OK src/example.py" in result.stdout
+    assert "固定目录审计" in result.stderr
 
 
 def test_default_paths_cover_all_tracked_code_files() -> None:

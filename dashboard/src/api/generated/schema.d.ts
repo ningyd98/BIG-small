@@ -4031,7 +4031,9 @@ export interface components {
     };
     /**
      * PublicationStatusView
-     * @description Strict detached publication audit, separate from recorded SQL outcomes.
+     * @description 分别记录 SQL 终态和发布确认所用的回执与工件证据。
+     *
+     *     Strict detached publication audit, separate from recorded SQL outcomes.
      */
     PublicationStatusView: {
       /**

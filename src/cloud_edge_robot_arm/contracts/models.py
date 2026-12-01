@@ -578,7 +578,9 @@ class ExecutionCheckpoint(BaseModel):
 
 
 def replan_payload_hash(value: BaseModel | dict[str, Any]) -> str:
-    """Canonical complete content hash; callers cannot substitute a declared digest."""
+    """用规范 JSON 对完整重规划载荷计算 SHA256。
+
+    Canonical complete content hash; callers cannot substitute a declared digest."""
     payload = value.model_dump(mode="json") if isinstance(value, BaseModel) else value
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, default=str, separators=(",", ":")).encode()
@@ -586,7 +588,9 @@ def replan_payload_hash(value: BaseModel | dict[str, Any]) -> str:
 
 
 class ReplanExecutionReceipt(BaseModel):
-    """Actual edge start notification, distinct from a resume acknowledgement."""
+    """记录边侧实际执行开始的事件、候选身份和时间证据。
+
+    Actual edge start notification, distinct from a resume acknowledgement."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
     repair_id: str = Field(min_length=1)
@@ -601,13 +605,16 @@ class ReplanExecutionReceipt(BaseModel):
     @field_validator("started_at")
     @classmethod
     def aware_start(cls, value: datetime) -> datetime:
+        """校验执行开始时间携带可用时区。"""
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("execution receipt requires an acquisition clock")
         return value
 
 
 class ReplanApplyRecord(BaseModel):
-    """Durable candidate identity and monotonic stage/activation/start evidence."""
+    """保存重规划候选身份及分阶段接受、激活与执行开始的持久证据。
+
+    Durable candidate identity and monotonic stage/activation/start evidence."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     apply_id: str = Field(min_length=1)
@@ -647,11 +654,13 @@ class ReplanApplyRecord(BaseModel):
     start_receipt: ReplanExecutionReceipt | None = None
 
     def content_hash(self) -> str:
+        """排除自引用摘要字段后计算完整记录摘要。"""
         payload = self.model_dump(mode="json")
         payload["apply_hash"] = ""
         return replan_payload_hash(payload)
 
     def identity_hash(self) -> str:
+        """排除可变阶段和边侧回执字段，计算重规划候选的稳定身份。"""
         payload = self.model_dump(mode="json")
         for key in (
             "status",
@@ -678,6 +687,7 @@ class ReplanApplyRecord(BaseModel):
         token: str | None = None,
         require_acceptance: bool = True,
     ) -> None:
+        """校验阶段或恢复回执的候选身份、激活令牌、接受状态和时间顺序。"""
         if (
             type(ack.accepted) is not bool
             or (require_acceptance and (not ack.accepted or ack.status != "ACCEPTED"))
@@ -701,6 +711,7 @@ class ReplanApplyRecord(BaseModel):
 
     @model_validator(mode="after")
     def verify_candidate_and_evidence(self) -> ReplanApplyRecord:
+        """根据当前状态校验候选合同绑定及所需的边侧执行证据。"""
         if self.status not in {status.value for status in ReplanApplyStatus}:
             raise ValueError("unsupported replan status")
         if self.apply_hash and self.apply_hash != self.content_hash():
@@ -790,6 +801,7 @@ class ReplanApplyRecord(BaseModel):
         return self
 
     def validate_transition(self, previous: ReplanApplyRecord, *, activation: bool = False) -> None:
+        """校验状态只能沿许可顺序推进，并保留候选身份及已持久化回执。"""
         if self.identity_hash() != previous.identity_hash():
             raise ValueError("immutable candidate identity changed")
         for key in (

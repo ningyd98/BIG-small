@@ -70,7 +70,9 @@ def _aware(now: datetime) -> bool:
 
 @dataclass(frozen=True)
 class RuntimeCompositionSnapshot:
-    """Complete owner-thread inputs; checkpoint truth maps never enter the policy."""
+    """绑定所有者线程采集的在线观测、控制身份和预算快照。
+
+    Complete owner-thread inputs; checkpoint truth maps never enter the policy."""
 
     active_contract: TaskContract
     checkpoint: ExecutionCheckpoint
@@ -187,7 +189,9 @@ def compose_decision_context(
     *,
     risk_model: RiskModelArtifact | None = None,
 ) -> DecisionContext:
-    """Derive online features and canonical verdicts; missing calibration is UNKNOWN."""
+    """从在线快照构造风险特征和证据判定，缺少校准时保留未知。
+
+    Derive online features and canonical verdicts; missing calibration is UNKNOWN."""
     snap = cast(RuntimeCompositionSnapshot, _isolated(snapshot))
     _check_identity(snap, event, now)
     online = snap.online_evidence
@@ -242,6 +246,7 @@ def compose_decision_context(
 
 @dataclass(frozen=True)
 class RuntimeCompositionResult:
+    """携带组合决策动作、授权范围、原因和可取得的证据状态。"""
     action: DecisionAction
     scope: Literal["SOFTWARE_ONLY", "NOT_ADMITTED"]
     reasons: tuple[str, ...]
@@ -253,7 +258,9 @@ class RuntimeCompositionResult:
 
 
 class RuntimeCompositionAdapter:
-    """No admission flags, dispatch, mode mutations or persistent budget transaction."""
+    """读取并复核运行时快照，为既有控制流程生成决策证据。
+
+    No admission flags, dispatch, mode mutations or persistent budget transaction."""
 
     def __init__(
         self,
@@ -301,6 +308,7 @@ class RuntimeCompositionAdapter:
         return EvidenceVerdict("VALID", ("runtime_source_callback_completed",))
 
     def evaluate(self, event: DecisionEvent) -> RuntimeCompositionResult:
+        """核对当前事件和运行快照，在准入范围内生成候选与裁决结果。"""
         scope: Literal["SOFTWARE_ONLY", "NOT_ADMITTED"] = (
             "SOFTWARE_ONLY" if self.software_only else "NOT_ADMITTED"
         )
@@ -310,6 +318,7 @@ class RuntimeCompositionAdapter:
         source = EvidenceVerdict("UNKNOWN", ("source_binding_missing",))
 
         def stop(*reasons: str) -> RuntimeCompositionResult:
+            """保留已取得的上下文和来源判定，返回带原因的停止结果。"""
             return RuntimeCompositionResult(
                 DecisionAction.STOP, scope, tuple(reasons), now, context, candidates, None, source
             )
@@ -329,6 +338,7 @@ class RuntimeCompositionAdapter:
         digest = content_hash((snap, event))
 
         def fresh() -> RuntimeCompositionSnapshot:
+            """重新读取快照并检查时钟与事件身份的连续性。"""
             nonlocal now
             now = self._clock(now)
             try:
@@ -455,7 +465,9 @@ class RuntimeCompositionAdapter:
         return cast(RuntimeCompositionResult, _isolated(result))
 
     def validate_for_existing_submission(self, result: RuntimeCompositionResult) -> EvidenceVerdict:
-        """Read-only revalidation, always closed until a real admission verifier exists."""
+        """按当前来源和控制状态只读复核已有提交证据，未满足准入则保留拒绝。
+
+        Read-only revalidation, always closed until a real admission verifier exists."""
         if (
             self.software_only
             or result.scope == "SOFTWARE_ONLY"

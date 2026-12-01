@@ -9,8 +9,12 @@ from __future__ import annotations
 import argparse
 import ast
 import io
+import os
+import stat
+import subprocess
+import sys
 import tokenize
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -77,7 +81,7 @@ PLACEHOLDER_EXPLANATION_MARKERS = (
     "文件说明：补充中文说明",
     "测试说明：覆盖该阶段关键业务约束",
 )
-DEFAULT_AUDIT_PATHS = [
+_DEFAULT_ROOTS = (
     "README.md",
     "CONTRIBUTING.md",
     "src",
@@ -108,7 +112,56 @@ DEFAULT_AUDIT_PATHS = [
     "thesis",
     "tests",
     "ros2_ws/src",
-]
+)
+
+
+class _DefaultAuditPaths:
+    """每次遍历时发现固定目录与 Git 跟踪文件。"""
+
+    def __iter__(self) -> Iterator[Path]:
+        cwd = Path.cwd()
+        root = _git_worktree_root(cwd)
+        if root is None:
+            print("当前目录不在 Git 工作树中，运行固定目录审计。", file=sys.stderr)
+            yield from sorted(set(_collect_files([Path(name) for name in _DEFAULT_ROOTS])))
+            return
+
+        paths = set(_collect_files([root / name for name in _DEFAULT_ROOTS]))
+        tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
+        for name in tracked.split(b"\0"):
+            if not name:
+                continue
+            path = Path(os.fsdecode(name))
+            if path.parts[0] == "artifacts" or path.parts[:2] in {
+                ("dashboard", "node_modules"),
+                ("dashboard", "dist"),
+            }:
+                continue
+            candidate = root / path
+            if candidate not in paths and _is_audited_file(candidate):
+                paths.add(candidate)
+        yield from sorted(path.relative_to(cwd, walk_up=True) for path in paths)
+
+
+def _git_worktree_root(cwd: Path) -> Path | None:
+    """核验实际工作树，允许沙箱挂载的空占位目录。"""
+    for parent in (cwd, *cwd.parents):
+        marker = parent / ".git"
+        try:
+            mode = marker.lstat().st_mode
+        except FileNotFoundError:
+            continue
+        if stat.S_ISDIR(mode) and not any(marker.iterdir()):
+            continue
+        path = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], cwd=parent)
+        root = Path(os.fsdecode(path.removesuffix(b"\n")))
+        if root != parent:
+            raise OSError("Git 工作树根与本地标记不一致")
+        return root
+    return None
+
+
+DEFAULT_AUDIT_PATHS = _DefaultAuditPaths()
 
 
 @dataclass(frozen=True)
@@ -123,12 +176,18 @@ def main() -> int:
     parser.add_argument(
         "paths",
         nargs="*",
-        default=DEFAULT_AUDIT_PATHS,
         help="需要审计的文件或目录。",
     )
     args = parser.parse_args()
 
-    files = _collect_files([Path(value) for value in args.paths])
+    try:
+        files = (
+            _collect_files([Path(value) for value in args.paths])
+            if args.paths
+            else list(DEFAULT_AUDIT_PATHS)
+        )
+    except (OSError, subprocess.CalledProcessError):
+        parser.error("无法读取当前工作树的 Git 跟踪清单。")
     results = [_audit_file(path) for path in files]
     missing = [result.path for result in results if not result.has_chinese]
     english_only = [
