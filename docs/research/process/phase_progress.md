@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 G3 同候选双门实跑。** t01-nominal 两次独立复位均取得 B3 与 JOINT 判定。即时动作由视觉伺服停机，过期试次在帧龄 5.250 秒处零派发。两次独立真值均为 UNKNOWN，开发可评分分母为零。过期试次确认 RGB-D 参考逐字节一致，深度残差 3.383 mm 超过实跑前固定的 2 mm 判据。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-common-method-development-20261201/step-report.md)
+
 **2026-12-01 Python 定向复验。** 后继协议完整模块在隔离源码中通过 155 项，历史首次实跑的 18 个证据摘要重新匹配。租约交接及相邻模块在一次隔离复跑中通过 68 项，原五个失败节点另有三轮全过。T2 用新命令独立完成一次 CPU 软件轮询，281 个资源全部观察到清理。冻结基线的失败与未结节点保留。[后继协议](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-successor-allocation-20261201/step-report.md) · [租约交接](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-lease-handoff-20261201/step-report.md) · [T2 构造器](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-t2-resources-20261201/step-report.md)
 
 **2026-12-01 F20 SQLite 恢复探针。** 隔离候选通过 50 项定向测试。两次同运行 ID 实际软件重跑使用独立 SQLite，分别复核 69 个原生工件、4 次租约释放和 1 次竞争获胜执行。默认相机门保留，完整模块尚待续跑。[独立读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-f20-readback-default-20261201/step-report.md)
