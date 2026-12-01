@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 G4 同故障成对开发实跑。** 两臂均真实触发约 19.51 mm 目标移动，各获一次 GPT‑6.2 Sol 修复意图。局部 3 步窗口与完整 7 步窗口均通过本地复核，各完成七项技能，物块稳定放置。独立读回确认两臂 5,379 样本、无物理安全违规，正式计数为零。见 [配对报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-paired-development-20261201/step-report.md)。
+
 **2026-12-01 Python 全量测试分片续跑。** 原调度失去宿主进程后，逐节点确认 259 个优先项通过，保留未完成的长耗时阶段标识。从其余 3,406 个优先节点继续分片，另保留故障模块和文档复验。见 [续跑记录](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-interrupted-host-20261201/step-report.md)。
 
 **2026-12-01 G1 训练 worker 制动发令回归。** 两份独立构建使用正常训练入口和记录后端复验五种条件。发令及应用目标均逐步匹配独立计算，保留七类拒绝及原终止持位。两个未签槽位的源与资源检查通过，生产授权拒绝，现场训练与硬件均为零。见 [步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-worker-brake-activation-20261201/step-report.md)。
