@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-01 Python 冻结队列终态与两份测试交付。** 5,119 个节点全部有调度历史，汇总为 5,090 通过、16 失败、8 跳过、5 个无结论。后继分配与租约交接的测试修订在根工作区 8 项定向复验通过，原冻结结果单独保留。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-successor-allocation-20261201/step-report.md)
+
 **2026-12-01 G3 平移机位开发配对。** t01-translated 的即时试次完成 MOVE_ABOVE，终点误差 3.148 mm，原门拒绝过期试次并保持零派发。两个独立读回器确认 1 个有效和 1 个无效机会。B3 决定为 VALID、INVALID，JOINT 为 UNKNOWN、INVALID。58 项软件验证通过；新旧开发分母分开记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-translated-marker-pair-20261201/step-report.md)
 
 **2026-12-01 G3 同候选双门实跑。** t01-nominal 两次独立复位均取得 B3 与 JOINT 判定。即时动作由视觉伺服停机，过期试次在帧龄 5.250 秒处零派发。两次独立真值均为 UNKNOWN，开发可评分分母为零。过期试次确认 RGB-D 参考逐字节一致，深度残差 3.383 mm 超过实跑前固定的 2 mm 判据。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-common-method-development-20261201/step-report.md)

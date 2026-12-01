@@ -2,6 +2,7 @@
 
 import importlib
 import json
+from hashlib import file_digest
 from pathlib import Path
 
 import pytest
@@ -709,30 +710,99 @@ def test_successor_accounts_new_cpu_failure_in_shared_200_denominator(tmp_path, 
         api().preflight_generation(output, "recovery-0002", 1)
 
 
-def test_successor_pins_immutable_first_actual_without_relabeling(tmp_path):
-    root = Path(__file__).resolve().parents[1]
-    predecessor = root / (
-        "artifacts/research/process/20261004-ced-development/"
-        "astra-repair-execution/R07/producer/protocol-final"
+def test_successor_rejects_foreign_epoch_allocation_before_overlay_creation(tmp_path):
+    predecessor, reviewed_hash = cpu_predecessor(tmp_path)
+    allocations = predecessor / "allocations"
+    first = json.loads((allocations / "recovery-0001-attempt-1.json").read_text())
+    (allocations / "recovery-0002-attempt-1.json").write_text(
+        json.dumps(
+            {
+                **first,
+                "assignment_id": "recovery-0002",
+                "protocol_hash": "a" * 64,
+                "output": str(tmp_path / "foreign-allocation"),
+            }
+        )
     )
+
+    overlay = tmp_path / "foreign-overlay"
+    with pytest.raises(ValueError, match="canonical allocation identity/version mismatch"):
+        api().prepare_successor_generation(
+            predecessor, overlay, expected_predecessor_hash=reviewed_hash
+        )
+    assert not overlay.exists()
+
+
+def test_successor_rejects_retry_after_proven_fixture(tmp_path):
+    predecessor, reviewed_hash = cpu_predecessor(tmp_path)
+    result = tmp_path / "failed-cpu-allocation/result.json"
+    result.write_text(json.dumps({"status": "PROVEN", "fixture": "CPU_PREFLIGHT_ONLY"}))
+    overlay = tmp_path / "successor"
+    api().prepare_successor_generation(
+        predecessor, overlay, expected_predecessor_hash=reviewed_hash
+    )
+
+    with pytest.raises(ValueError, match="already consumed"):
+        api().preflight_generation(overlay, "recovery-0001", 1)
+    with pytest.raises(ValueError, match="already PROVEN"):
+        api().preflight_generation(overlay, "recovery-0001", 2)
+
+
+def test_successor_pins_immutable_first_actual_without_relabeling():
+    root = Path(__file__).resolve().parents[1]
+    producer = root / (
+        "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer"
+    )
+    predecessor = producer / "protocol-final"
     if not predecessor.is_dir():
         pytest.skip("requires immutable first R07 actual predecessor")
-    api().prepare_successor_generation(
-        predecessor,
-        tmp_path / "actual-successor",
-        expected_predecessor_hash="66570b912ba08e0924e4cbe31098be9df7f1f02ed43548b131f65b2695ded724",
-    )
-    plan = api().preflight_generation(tmp_path / "actual-successor", "recovery-0002")
-    assert plan["attempted"] == 1 and plan["unattempted"] == 199
-    assert any(
-        path.endswith("attempt-1/result.json") for path in plan["predecessor_evidence_hashes"]
-    )
-    with pytest.raises(ValueError, match="consumed|PROVEN"):
-        api().preflight_generation(tmp_path / "actual-successor", "recovery-0001", 1)
-    with pytest.raises(ValueError, match="PROVEN"):
-        api().preflight_generation(tmp_path / "actual-successor", "recovery-0001", 2)
-    with pytest.raises(ValueError, match="source"):
-        api().preflight_generation(predecessor, "recovery-0002")
+
+    generation = predecessor / "generation.json"
+    prior = json.loads(generation.read_text())
+    successor = producer / "duration-fix/successor"
+    overlay = json.loads((successor / "protocol/generation.json").read_text())
+    prepared = json.loads((successor / "prepare-report.json").read_text())
+    preflight = json.loads((successor / "next-preflight.json").read_text())
+
+    prior_hash = "66570b912ba08e0924e4cbe31098be9df7f1f02ed43548b131f65b2695ded724"
+    overlay_hash = "4944004b4804cf2b9f403be1981b6ca1228889b53a6c434f39b60f50a2515db8"
+    assert api().content_digest(prior) == overlay["predecessor_protocol_hash"] == prior_hash
+    assert api().content_digest(overlay) == overlay_hash
+    with generation.open("rb") as original:
+        assert file_digest(original, "sha256").hexdigest() == overlay["predecessor_manifest_sha256"]
+    assert overlay["schema_version"] == "ced.recovery-generation.v2"
+    assert overlay["payload_hashes"] == prior["payload_hashes"]
+    assert preflight["row"]["assignment_id"] == "recovery-0002"
+    assert preflight["attempt"] == 1
+    for report in (prepared, preflight):
+        assert report["protocol_hash"] == overlay_hash
+        assert report["predecessor_protocol_hash"] == prior_hash
+        assert (report["denominator"], report["attempted"], report["unattempted"]) == (200, 1, 199)
+        assert report["actual_calls"] == 0
+
+    historical_predecessor = Path(overlay["predecessor_directory"])
+    assert historical_predecessor == Path(prior["protocol_directory"])
+    assert Path(overlay["allocation_directory"]) == historical_predecessor / "allocations"
+    actual = Path("raw/recovery-0001/attempt-1")
+    first_allocation = Path("protocol-final/allocations/recovery-0001-attempt-1.json")
+    result_path = actual / "result.json"
+    archived_pins = {
+        Path(name).relative_to(historical_predecessor.parent): digest
+        for name, digest in overlay["predecessor_evidence_hashes"].items()
+    }
+    assert preflight["predecessor_evidence_hashes"] == overlay["predecessor_evidence_hashes"]
+    assert first_allocation in archived_pins and result_path in archived_pins
+    for relative, expected in archived_pins.items():
+        with (producer / relative).open("rb") as source:
+            assert file_digest(source, "sha256").hexdigest() == expected
+
+    allocation = json.loads((producer / first_allocation).read_text())
+    result = json.loads((producer / result_path).read_text())
+    assert allocation["assignment_id"] == result["assignment_id"] == "recovery-0001"
+    assert allocation["attempt"] == result["attempt"] == 1
+    assert allocation["protocol_hash"] == prior_hash
+    assert Path(allocation["output"]) == historical_predecessor.parent / actual
+    assert result["status"] == "PROVEN"
 
 
 def test_successor_cli_freezes_overlay_and_default_preflight_is_cpu_only(tmp_path):

@@ -147,15 +147,19 @@ def test_old_worker_does_not_release_or_overwrite_new_owner(
     )
 
 
-def _competing_guard_process(database, queue):
+def _competing_guard_process(database, queue, begin):
     from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import (
         SQLiteSimulationJobRepository,
     )
 
     repo = SQLiteSimulationJobRepository(database)
-    queue.put("waiting")
+    queue.put("ready")
+    if not begin.wait(timeout=5):
+        raise TimeoutError("parent did not begin publication guard check")
+    queue.put("attempting")
     with repo.publication_guard():
         queue.put("acquired")
+    queue.put("released")
 
 
 def test_publication_guard_is_cross_process_and_repository_reentrant(tmp_path):
@@ -171,21 +175,27 @@ def test_publication_guard_is_cross_process_and_repository_reentrant(tmp_path):
     second = SQLiteSimulationJobRepository(database)
     context = multiprocessing.get_context("spawn")
     queue = context.Queue()
-    process = context.Process(target=_competing_guard_process, args=(database, queue))
+    begin = context.Event()
+    process = context.Process(target=_competing_guard_process, args=(database, queue, begin))
     try:
+        process.start()
+        assert queue.get(timeout=5) == "ready"
         with first.publication_guard(), second.publication_guard():
-            process.start()
-            assert queue.get(timeout=5) == "waiting"
+            begin.set()
+            assert queue.get(timeout=5) == "attempting"
             with pytest.raises(Empty):
                 queue.get(timeout=0.1)
         assert queue.get(timeout=5) == "acquired"
+        assert queue.get(timeout=5) == "released"
         process.join(timeout=5)
         assert process.exitcode == 0
     finally:
+        begin.set()
         if process.pid is not None and process.is_alive():
             process.terminate()
             process.join(timeout=5)
         queue.close()
+        queue.join_thread()
 
 
 def test_new_owner_waits_until_old_terminal_publication_finishes(tmp_path):
@@ -461,77 +471,158 @@ def test_worker_conjoins_terminal_semantics_without_overwriting_task_result(
     assert current.status == ("SUCCEEDED" if want_success else "FAILED")
 
 
+def _commit_competing_handoff(repo, job, worker, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import (
+        SQLiteSimulationJobRepository,
+    )
+
+    competing = SQLiteSimulationJobRepository(repo.database_path)
+    attempting = Event()
+    committed = Event()
+
+    def replace_owner():
+        attempting.set()
+        lease = _handoff(competing, job, worker, tmp_path)
+        committed.set()
+        return lease
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with repo.publication_guard():
+            replacement = pool.submit(replace_owner)
+            assert attempting.wait(timeout=5)
+            assert not committed.wait(timeout=0.1)
+        return replacement.result(timeout=5)
+
+
 def test_expiry_scan_cannot_interrupt_a_replacement_lease(tmp_path):
+    from datetime import UTC, datetime
+
     from tests.test_rgbd_lease_control import invalidate, running_job
 
     repo, job, worker = running_job(tmp_path)
     invalidate(repo, job, "expired")
-    original_cas = repo.update_status_cas
-    replacement = []
+    expired = repo.get_job(job.job_id)
+    cutoff = datetime.now(UTC)
+    assert expired.lease_expires_at <= cutoff
 
-    def race(*args, **kwargs):
-        if kwargs.get("reason_code") == "lease_expired" and not replacement:
-            replacement.append(_handoff(repo, job, worker, tmp_path))
-        return original_cas(*args, **kwargs)
-
-    repo.update_status_cas = race
+    replacement = _commit_competing_handoff(repo, job, worker, tmp_path)
+    assert replacement.expires_at > cutoff
+    assert (
+        repo.update_status_cas(
+            job.job_id,
+            expected=RuntimeJobStatus.RUNNING,
+            next_status=RuntimeJobStatus.INTERRUPTED,
+            reason_code="lease_expired",
+            worker_id="",
+            lease_id="",
+            expected_worker_id=expired.worker_id,
+            expected_lease_id=expired.lease_id,
+            lease_expired_before=cutoff,
+        )
+        is None
+    )
     assert repo.expire_leases() == []
     current = repo.get_job(job.job_id)
     assert current.status == "RUNNING"
-    assert current.lease_id == replacement[0].lease_id
+    assert current.lease_id == replacement.lease_id
     assert current.worker_id == "new-worker"
+    assert not any(event.reason_code == "lease_expired" for event in repo.list_events(job.run_id))
 
 
-def test_expiry_scan_rechecks_current_expiration_in_atomic_update(tmp_path):
-    import sqlite3
+def test_expiry_scan_rechecks_current_expiration_in_atomic_update(tmp_path, monkeypatch):
     from datetime import UTC, datetime, timedelta
 
-    from tests.test_rgbd_lease_control import invalidate, running_job
+    from cloud_edge_robot_arm.simulation_runtime import sqlite_repository
+    from tests.test_rgbd_lease_control import running_job
 
-    repo, job, _ = running_job(tmp_path)
-    invalidate(repo, job, "expired")
-    original_cas = repo.update_status_cas
+    clock = [datetime.now(UTC)]
+    monkeypatch.setattr(sqlite_repository, "_now", lambda: clock[0])
+    repo, job, _ = running_job(tmp_path / "refreshed")
+    control, old, _ = running_job(tmp_path / "unrefreshed")
+    original_expiry = job.lease_expires_at
+    assert original_expiry is not None
+    clock[0] += timedelta(seconds=30)
+    assert clock[0] < original_expiry
+    repo.heartbeat_lease(job.lease_id, lease_ttl_seconds=120)
+    refreshed = repo.get_job(job.job_id)
+    assert refreshed.lease_expires_at == repo.list_leases(job.run_id)[0].expires_at
 
-    def refresh_before_cas(*args, **kwargs):
-        if kwargs.get("reason_code") == "lease_expired":
-            # Model a heartbeat committed after the scan snapshot, before expiry CAS.
-            future = (datetime.now(UTC) + timedelta(seconds=60)).isoformat()
-            with sqlite3.connect(repo.database_path) as connection:
-                connection.execute(
-                    "UPDATE simulation_jobs SET lease_expires_at=? WHERE job_id=?",
-                    (future, job.job_id),
-                )
-                connection.execute(
-                    "UPDATE simulation_job_leases SET expires_at=? WHERE lease_id=?",
-                    (future, job.lease_id),
-                )
-        return original_cas(*args, **kwargs)
-
-    repo.update_status_cas = refresh_before_cas
+    clock[0] = original_expiry
+    assert clock[0] < refreshed.lease_expires_at
+    assert (
+        repo.update_status_cas(
+            job.job_id,
+            expected=RuntimeJobStatus.RUNNING,
+            next_status=RuntimeJobStatus.INTERRUPTED,
+            reason_code="lease_expired",
+            worker_id="",
+            lease_id="",
+            expected_worker_id=job.worker_id,
+            expected_lease_id=job.lease_id,
+            lease_expired_before=original_expiry,
+        )
+        is None
+    )
     assert repo.expire_leases() == []
     assert repo.get_job(job.job_id).status == "RUNNING"
+
+    with pytest.raises(RuntimeError, match="lease is expired"):
+        control.heartbeat_lease(old.lease_id, lease_ttl_seconds=120)
+    assert control.expire_leases() == [old.job_id]
+    assert control.expire_leases() == []
+    assert control.get_job(old.job_id).status == "INTERRUPTED"
+    assert (
+        sum(event.reason_code == "lease_expired" for event in control.list_events(old.run_id)) == 1
+    )
 
 
 def test_cancel_racing_handoff_cancels_current_job_without_restoring_old_owner(tmp_path):
     from tests.test_rgbd_lease_control import running_job
 
     repo, job, worker = running_job(tmp_path)
-    original_cas = repo.update_status_cas
-    replacement = []
+    replacement = _commit_competing_handoff(repo, job, worker, tmp_path)
+    before_cancel = repo.get_job(job.job_id)
+    assert before_cancel.status == "RUNNING"
+    assert before_cancel.worker_id == replacement.worker_id == "new-worker"
+    assert before_cancel.lease_id == replacement.lease_id
+    assert before_cancel.worker_id != job.worker_id
+    assert before_cancel.lease_id != job.lease_id
 
-    def race(*args, **kwargs):
-        if kwargs.get("reason_code") == "operator_cancel" and not replacement:
-            replacement.append(_handoff(repo, job, worker, tmp_path))
-        return original_cas(*args, **kwargs)
-
-    repo.update_status_cas = race
     returned = repo.request_cancel(job.job_id)
     current = repo.get_job(job.job_id)
     assert returned == current
     assert current.status == "CANCEL_REQUESTED"
     assert current.cancel_requested
-    assert current.lease_id == replacement[0].lease_id
-    assert current.worker_id == "new-worker"
+    assert current.worker_id == before_cancel.worker_id
+    assert current.lease_id == before_cancel.lease_id
+
+    events = [event for event in repo.list_events(job.run_id) if event.job_id == job.job_id]
+    (handoff,) = (
+        event
+        for event in events
+        if event.reason_code == "new_owner" and event.next_status == "RUNNING"
+    )
+    (request,) = (
+        event
+        for event in events
+        if event.reason_code == "operator_cancel"
+        and not event.previous_status
+        and not event.next_status
+    )
+    (cancelled,) = (
+        event
+        for event in events
+        if event.reason_code == "operator_cancel"
+        and event.previous_status == "RUNNING"
+        and event.next_status == "CANCEL_REQUESTED"
+    )
+    assert handoff.payload["lease_id"] == replacement.lease_id
+    assert handoff.payload["worker_id"] == replacement.worker_id
+    assert handoff.sequence < request.sequence < cancelled.sequence
+    assert cancelled.payload == {"status": "CANCEL_REQUESTED", "lease_id": "", "worker_id": ""}
 
 
 def test_recovery_scan_cannot_finish_new_owner_attempt(tmp_path):
@@ -562,23 +653,20 @@ def test_stale_retry_snapshot_cannot_requeue_new_owner(tmp_path):
 
     repo, job, worker = running_job(tmp_path)
     invalidate(repo, job, "interrupted")
-    original_get = repo.get_job
-    injected = False
-
-    def race(job_id):
-        nonlocal injected
-        snapshot = original_get(job_id)
-        if not injected:
-            injected = True
-            _handoff(repo, job, worker, tmp_path)
-        return snapshot
-
-    repo.get_job = race
+    assert repo.get_job(job.job_id).status == "INTERRUPTED"
+    replacement = _commit_competing_handoff(repo, job, worker, tmp_path)
     with pytest.raises(ValueError, match="job_not_retryable"):
         repo.retry_job(job.job_id)
-    current = original_get(job.job_id)
+
+    current = repo.get_job(job.job_id)
     assert current.status == "RUNNING"
+    assert current.lease_id == replacement.lease_id
     assert current.worker_id == "new-worker"
+    active_attempt = repo.list_attempts(job.run_id)[-1]
+    assert active_attempt.worker_id == current.worker_id
+    assert active_attempt.ended_at is None
+    assert active_attempt.result == "RUNNING"
+    assert not any(event.event_type == "job_retried" for event in repo.list_events(job.run_id))
 
 
 def test_expired_starting_lease_can_be_interrupted(tmp_path):
