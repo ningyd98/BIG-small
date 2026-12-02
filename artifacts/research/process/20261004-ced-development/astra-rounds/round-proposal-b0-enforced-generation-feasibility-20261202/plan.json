@@ -1,0 +1,42 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "base": "f381e5354a2f1a5b1a80c4dd9d638638b5fdd239",
+  "steps": [
+    "范围。固定 f381e5354a2f1a5b1a80c4dd9d638638b5fdd239。原契约在可写路径上每个检查点重新读、哈希 53 份文件并核实租约，单独的被封印对象不能检测原路径已换名。建立独立软件实验目录，仅使用无权进程、临时文件、匿名 memfd、socketpair/管道与现有原始时标；不挂载、不调用模型/硬件/渲染器、不打开实际生产执行入口作实验，不重写 H5、权限或来源合同。记录 uname、Python/kernel 能力与容器实际 errno；存在头文件不能证明系统调用已获准。",
+    "威胁与命题分层。A 检查特定 Linux 对象完成内核封印后的字节不变；B 检查授权执行/读取所用的每个字节来自该 generation；C 检查版本撤销、租约、硬安全与最后一次不可逆提交有同一原子顺序；D 判断整批 1:1。A 不能推出 B/C/D。可信边界仅限正常内核、受控 broker、实验进程与受保护的 IPC/接收器；不防内核/管理员更改执行环境、调试同 UID 任意进程、替换解释器/动态库或物理系统故障。普通权限不能证明真实系统中 broker 独占所有输出口与重启 fencing，不能以目录只读、签名、inotify、mtime、FD 仍有效或“通常很快”升级结论。",
+    "先做无权限三进程受控试验。P=发布者/唯一实验仲裁与零动作计数器接收端；W=请求/消费方，只能发事件、接收只读测试 FD，无设备；R=独立并发变更/撤销方，通过单独 IPC 发送变更或经独立测试 DB 连接实施 lease 更换。每个进程自己记录 PID、单调 ns、boot identifier、预期 epoch、seq、FD fstat、描述符使用与消息号；协调脚本只编排启动和读回。限定新建私有子目录、普通 pipe/socketpair，禁 TCP、网络、特权命令。先真实调用 os.memfd_create(MFD_ALLOW_SEALING|MFD_CLOEXEC) 写入明确的非机密版本 A/B 定长测试数据；在没有可写 shared mmap 后用 F_ADD_SEALS 一次设置 WRITE|GROW|SHRINK|SEAL，通过 F_GET_SEALS 逐侧验证。封印后才从 FD 实际读并绑定长度、SHA、文件身份、版本和 cohort。用 fork 继承的既有可写 FD 或 SCM_RIGHTS 分发复制 FD；多对象须先全部验证再通过唯一 generation 切换点发布，包括逻辑路径→FD 的绑定，发布过程中遇漏项必须拒绝整版。不得把 FUTURE_WRITE 单独当 WRITE。系统不支持 SCM_RIGHTS 或 seals 时记录实际错误；仍可做归档时序与进口反例，封印结果记不可验证。",
+    "A 的三进程正负控：R 持有封印前复制的 FD，在 P 封印后尝试普通 write/pwrite、truncate 缩/扩、新建可写共享映射；要求操作实际失败、W 经封印 FD 取得原字节且内核 seals 完整。另用独立新 memfd 先持有可写共享映射，完整写封印应被内核拒绝，P 必须拒绝发布；未封印/仅 FUTURE_WRITE 的版本作真实负控。若 MAP_PRIVATE 写成功，只能影响私有拷贝，分别验证其与共享原件字节。检测 FD 号复用、跨版本混搭、替换 manifest 顺序、旧 FD 仍可读；由身份/epoch/清单约束防止其作为新版输入。对两个版本池重复。内核或阈值与预期不符时不绕过，保留实际 errno 和失败。",
+    "B 的关键反例先实做。在临时目录放入 harmless 普通 Python 模块，封印A并检查其摘要后 R 将同路径替换为仅返回公开常量 B 的普通模块。在新的 -I -B 子进程（明确临时模块路径，避免 sys.modules/pyc 影响）通过普通路径导入，记录 origin、实际常量与字节；同时 W 从 sealed FD 仍读 A。同一 generation 已验证而正常执行可得 B，即可判现行 Python 运行入口未端到端绑定；旧可写路径契约此时应在其真实核验点发现字节变化，二者必须分列。正控只在封印 FD 取回的无害源码以限制命名空间运行固定示例，禁止装载不受信任代码。盘点真实 53 份与实际 imported-project.json 的差集，以及 assets/model XML、Python 标准库、解释器、扩展模块、依赖的 ELF/loader/渲染栈；报告路径/运行对象/覆盖证据。无需自行构造 ELF 加载器或动态库，缺覆盖即 B 未证。",
+    "C 的一级正控仅针对本地实验计数器。P 独占 Commit(generation,boot_epoch,seq) 与 Revoke/切换队列，以同一串行状态机判定并写接收回执（幂等 seq）；撤销 ACK 只在其线性化点后返回。在两个屏障顺序做 revoke-before-commit 和 commit-before-revoke，并发顺序只按 P 的事件日志评价；拒绝旧版、重复 seq、错版本、分区/断连、丢失通知后旧授权、重启旧 boot_epoch、时钟期限到达。有效期使用同一进程 monotonic，明确采样与 commit 边界，不借客户端时间。另跑“先问后提交”的无害反例：W 在检查后暂停，R 切换/撤销，W 再到模拟接收点；记录陈旧许可可被使用或被接收端复核拒绝。P 退出/重启由独立测试 supervisor 管理，无法证明无重放时新进程拒绝全部旧请求。R 经现有本地测试库独立连接按原 API 改变或释放 lease，始终保留原读取检查；若实验 broker 未参与 DB 写事务/硬安全变更的同一提交域，特意在二者之间停顿展示竞态，不宣称已可替换真实守卫。真实机器人安全位或 actuator 不能用受控标量冒充；同样列出独立硬停信号与最后一步之间需证明的外部能力。",
+    "D 的时序在 984568/984569 原始 owner spans 和帧/操作账本上纯读复算，按包含关系取独占 wall/CPU 和关键路径，分开每步 deadline、8步33.333333ms、帧/模型/租约时钟。984569 总394.090901 ms，source 185.765006，lease_owner 81.269535，other_guard 52.014145；三者全部算术扣减后仍有75.042215ms。同一份轨迹 physics_control 3.531141 + recorder_observer 33.277799 + rgbd 27.628053 =64.436993ms（均为独占组，不能再次把27.338ms CAPTURE END 加上）。保留原 5s本地帧、10s云、每步硬安全与控制、固定顶视/OpenCV、帧更新频次/标定/完整字节、异常和可持久化条件。时间重叠只在有原始证据或标为假设时展示。不得把完全删除某项或将同步成本挪出测量窗口算作达标。",
+    "可立即执行的剩余成本实验：使用真实私有测试 SQLite/lease 构造器独立测获取/撤销/消费的 wall和CPU、往返/失败时延，并记录 broker 在保留真实 lease 查询前后的实际延时；仅 IPC 空计数器是单独的下限。使用既有真实 320×240 帧原件与基线转换器构造有界软件队列生产/消费对照，测不可变 frame 拷贝与身份、保序、PNG/深度/掩码和全部 SHA、队列达到上限时的 backpressure、消费者退出/重启/丢帧、提交到 durable ACK、队列清空时间。EOF、丢帧或错误必须失败，此实验不得改变实际 recorder。用八步 240Hz 的真实采帧相位加上重复周期的持续生产重放；报告长程吞吐、最大积压、尾部时延、ACK前不得产生依赖帧的断言。只在可保原安全/监测/落盘完成条件的可证调度图上计算 slack；若改为异步会变更原通知/可用性或终态证明，单列拟议新合同。普通 Python/Linux 测量只能给出观测范围，不能给出硬实时 WCET。",
+    "退出判据：每个命题给 PASS/反例/无权限或证据不足及原始依据；两次全新三进程运行、独立冷读，保留全部失败、信号/errno、操作次序、实际执行来源、各层计数及预算表，禁止盲目重试。若 A 成立而 B/C 或物理关键路径不成立，明确封印只验证特定对象、现行 B0 没有新的 1:1 准入。后续系统条件包括可证的封闭载入链、可信版本发布/回滚和多主体撤销/租约/硬停纳入最终执行端的 fencing、持续受界的采集与记录。特权挂载、外部平台认证或正式合同替换只列为未来研究条件。本轮零物理、零运动、零云、正式新增零。"
+  ],
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-owner-source-audit-20261202/plan.json": "064ec13b45a175731644834e79a6e67043256b790fb38f133cad91b0eb27ae4c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-owner-source-audit-20261202/step-report.md": "8599b0b7bbea40429d952396188d0a4002598e0b9132ac61fc331f976b481feb",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-owner-source-audit-20261202/attribution.public.json": "e1742a440bcfb2924d23ed3d8f7d4fd42d2685534b16ee7e4bb326f1c37b5b32",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-owner-source-audit-20261202/read_role_cost.py": "a388088fc49dc37d9f9a759e119178edd6e59c6c16c99d93b2223aea3e43d2e8",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-owner-source-audit-20261202/measure_role_cost.py": "efaf6db1a5520a1228b77efd29b886cbbd61f926996e4e573debcc2286e40c91",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/cold-a.json": "e704efc4bcc7f1b5904707a927395073440b70d54a0604b80786e289f17fb930",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/cold-b.json": "e704efc4bcc7f1b5904707a927395073440b70d54a0604b80786e289f17fb930",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/native/native-timing.json": "5a23a1f284a5107006e694fdad88af3ba79d1eac4730643f01352dfaaebebb48",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/native/actual-worker-sources.json": "65e97559f8da914dc01ec2dc625d554a86c5eb13185c91fae96a9c72a7a7b7ad",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/native/imported-project.json": "e7351238bdd8ca13dc866f18f11dd6e825979472ed091219c1a8e00f5d4c0d9d",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/native/case/raw_episode_v3/allocation-ledger.json": "ade3a12751de9359f50967f5f699deedd701ccdd222d79bc61e7115ce9e9295d",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/native/case/raw_episode_v3/raw-artifacts.json": "62b01eb009e68aa994f9d3ea92faa9e3076c2985f627aed7ea0b1fb6ef3b2db6",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-bootstrap-exact-row-native-01/native-timing.json": "30386db6e5378cca81311923cf44842947ee17c51664b44307e070fb2ed05b98",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-fresh-read-20261202/link-recovery.public.json": "552ac83eebfbb208329241ba37efb717a61dfba1a6fa4e3d094421c916805ec0",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-fresh-read-20261202/link-window.public.json": "42989e7c727c9c793fc7ea5688c33a95c5fbf30e76103cb3b40db2aab8c0d530",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-lexical-open-20261202/open-reopen.public.json": "6f70c010b90c0b546b14c9c5bbabe39e2f738389b5e609a552a09ac5fa7f646a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-worker-ancestor-reuse-20261202/comparison.public.json": "9bc5672b78e40fa2f39992cd63f7f96f6c4a5002ab0e5caf62fd43f7cbb44fe8",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/candidate/src/cloud_edge_robot_arm/vision/worker_owner.py": "de95ed7cdf6b960e00598cde4b4a157ba7276040cd9d60980b5348b063ff359b",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/candidate/src/cloud_edge_robot_arm/vision/worker_runtime.py": "77ceeecfe3b3133c5ec36bbc3a7b60ad53b24cd35ced2cbdd8cce26b6d565c80",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/candidate/src/cloud_edge_robot_arm/vision/raw_recorder_v3.py": "4eabd3bf9cdf15b3942c4a740781a95c22ea684f410853c853d0336952d7a303",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/candidate/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "f82a389d72842d35d3350d229076e766310cefe4436023a43564759a3ee23f53",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/candidate/src/cloud_edge_robot_arm/research/pilot_worker.py": "81dd1d02e4b264adba731eec07d6921042f933b795af4e68726e29f03b7ee3e2",
+    "/usr/include/linux/fcntl.h": "ae5234007eb7755459bcd1c44846e9b1b4a3a2cea65afa4442aaf48fd8987c6f",
+    "/usr/include/linux/memfd.h": "d06dd37df2ad2df29391c38239c1af6944efef8dc4040ed41833169cd4c4a3c9"
+  }
+}
