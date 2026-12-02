@@ -1,0 +1,23 @@
+{
+  "planner": "gpt-6.2-astra",
+  "problem": "独立 CPU 诊断因误导入 MuJoCoCamera 退出 1。源码第59行定义 MuJoCoRGBDCamera。",
+  "scope": "只修正临时诊断。生产源码和 fixtures 零修改，无实际渲染、物理、登记或正式研究。",
+  "cwd": "/home/ningyd/文档/ChatGPT/BIGsmall/cache/worktrees/harness-candidate-v10-phase2-20261121",
+  "python": "/home/ningyd/文档/ChatGPT/BIGsmall/.venv/bin/python",
+  "inputs": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-current-v4-source-readiness-20261202/plan.md": "4478a624b46ac1c79cf48affef609220d3ead4eb4a4efd68f6f4fb2c1ee7b7d3",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-current-v4-source-readiness-20261202/plan.json": "73679cde7bcf43a5fdb42e90faaae216c31e45192040f66cf7d1c983b15ffcd5",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-current-successor-preflight-01/dispatch-import-red.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-current-successor-preflight-01/dispatch-import-red.stderr": "ec737b6749ce34153ebe7df75a0a53954bc7ba6ab5dcc2e3657ea5759922cc6f",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-current-successor-preflight-01/dispatch-import-red.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/worktrees/harness-candidate-v10-phase2-20261121/src/cloud_edge_robot_arm/simulation/mujoco/camera.py": "af1d6659ea616b112326582a956fc2a929644a9a74af5d35538fcb897fffe4b2",
+    "cache/worktrees/harness-candidate-v10-phase2-20261121/src/cloud_edge_robot_arm/simulation/mujoco/skill_robot.py": "447bab05a8d70f8515e96e7752e05ea5d587bbf7f8a10e2be504531eae51d5b4",
+    "cache/worktrees/harness-candidate-v10-phase2-20261121/src/cloud_edge_robot_arm/simulation/mujoco/training_slot_meter.py": "f78e1d58542c7c453edcc2b0855c586f795eebfd87f0be9d18b39f01ebdedfba"
+  },
+  "steps": [
+    "固定原 worktree、根 .venv/bin/python 及父计划 PYTHONPATH，重新核对输入散列。",
+    "仅在临时诊断中改用 MuJoCoRGBDCamera 与 MuJoCoSkillRobot。通过 CPU 替身调用原 _render_pass，无 meter 时成功分支只调用一次替身 render 并返回同一标记对象；异常分支只调用一次并传播相同异常实例。",
+    "无 _training_approach_context 的 approach 须按源码调用 _move 一次，核对动作名与所有实参、返回身份；在新进程核实 G1 runner 调用前后均未加载。保存诊断脚本、stdout、stderr、exit。"
+  ],
+  "acceptance": "上述 CPU 转发断言全部通过并保留 RED；父计划正常登记可独立继续。新失败留证另行规划。"
+}
