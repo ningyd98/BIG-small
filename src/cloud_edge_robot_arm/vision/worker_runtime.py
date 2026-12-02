@@ -1602,15 +1602,34 @@ class VisualWorkerRuntime:
         ).status != "VALID":
             raise RuntimeError("original operational task/verification window unavailable")
         record = self.bootstrap
-        self._validate_role_sources(record.definition.verification_limits, local_definition=self._local_mode)
+        definition = record.definition
+        self._validate_role_sources(
+            definition.verification_limits, local_definition=self._local_mode
+        )
         if type(robot_state) is not RobotState or (
             not robot_state.connected or robot_state.estop_engaged or robot_state.collision_detected
         ):
             raise RuntimeError("current robot hard safety source prevents work")
-        state = self.verification_state
-        if record.terminal_reason not in (None, "original_adopted") or state.exhausted_reason:
+        if self._local_mode:
+            state = self.verification_state
+            terminal_reason = record.terminal_reason
+        else:
+            # Use the same new, validated record for adoption and its bootstrap budget.
+            # The role check can span a concurrent update to this record.
+            record = self.bootstrap
+            if record.definition.digest() != definition.digest():
+                raise RuntimeError("visual bootstrap original definition changed during role checks")
+            terminal_reason = record.terminal_reason
+            state = (
+                self.supervision_source_publication.verification_budget.state
+                if terminal_reason == "original_adopted"
+                else record.verification_state
+            )
+        if terminal_reason not in (None, "original_adopted") or state.exhausted_reason:
             raise RuntimeError("durable visual worker already stopped")
-        if not self._local_mode and datetime.now(UTC) >= min(record.task_deadline_at, state.deadline_at):
+        if not self._local_mode and datetime.now(UTC) >= min(
+            definition.task_deadline_at, state.deadline_at
+        ):
             raise RuntimeError("original worker deadline exhausted")
         return lease
 

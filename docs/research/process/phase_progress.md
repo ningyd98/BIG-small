@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 B0 两项软件修复和内存 UTC 最后边界。** 未采纳计划的完整来源读取从三次减至两次，两个 SQLite 软件夹具的墙钟中位数均下降约 21%。WAIT 增量通过可信原生计数核算，226 个不同软件节点通过。内存 UTC 的独立观测证明曾进入监督计划收尾调用，900.016 秒外部终止，节点仍无通过终态。[B0 软件验证](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-active-snapshot-wait-accounting-20261202/step-report.md) · [内存 UTC 最后边界](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-memory-final-boundary-20261202/step-report.md)
+
 **2026-12-02 SQLite UTC 冷读归因。** 两次完整冷副本一致，任务库和事件库共同的 13 条操作回执逐条匹配，最后一条为首次监督规划保留。两项 UTC 闭包仍无通过终态，内存节点正在执行唯一低频函数观测。[SQLite 冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-sqlite-cold-attribution-20261202/step-report.md) · [内存函数观测](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-supervision-observation-20261202/step-report.md)
 
 **2026-12-02 B0 同步等待与闭包 SQLite 终态。** 离线 15 次对照核实同步 WAIT 会阻止已就绪结果交付。两份真实 SQLite 软件夹具的单次来源检查中位耗时约 29.6 毫秒，超过 4.167 毫秒的单步实时预算。SQLite UTC 原节点 900.023 秒外部超时，未取得 JUnit。[B0 离线对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-wait-delivery-source-cost-offline-20261202/step-report.md) · [SQLite UTC 采样](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-sqlite-live-metadata-20261202/step-report.md)

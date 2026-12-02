@@ -54,6 +54,7 @@ from cloud_edge_robot_arm.edge.safety.policy import OperationalSafetyPolicy, mer
 from cloud_edge_robot_arm.edge.safety.shield import SafetyConfig, SafetyShield, _policy_hash
 from cloud_edge_robot_arm.research.clock import ExperimentClock
 from cloud_edge_robot_arm.research.supervision import PeriodicSupervision
+from cloud_edge_robot_arm.simulation.mujoco.backend import MuJoCoPhysicsBackend
 from cloud_edge_robot_arm.simulation.mujoco.episode_evaluator import (
     CompletionCriteria,
     PhysicalSample,
@@ -641,9 +642,16 @@ class _VisualEpisode:
         if not matches_calibrated_gripper(self.backend._model, snapshot.grasp_profile):
             raise ValueError("loaded gripper geometry differs from calibrated upright-box profile")
         if policy.advance_physics_during_wait:
+            # This worker and its recorder exclusively own the same native reset and step loop.
+            owned_native_wait = (
+                self.worker_runtime is not None
+                and policy.raw_recorder is not None
+                and type(self.backend) is MuJoCoPhysicsBackend
+            )
             self.wait_clock = ExperimentClock(
                 config.physics_dt_s,
                 self._advance_wait_steps if self.worker_runtime is not None else self.backend.step,
+                read_progress=self._wait_progress if owned_native_wait else None,
             )
         if policy.supervision_period_s is not None:
             self.supervision = PeriodicSupervision(
@@ -1769,6 +1777,9 @@ class _VisualEpisode:
                 observation, self.policy.output_dir / "supervision-frames" / observation.frame_id
             )
         return frame
+
+    def _wait_progress(self) -> tuple[str | None, int]:
+        return self.backend._episode_id, self.backend.total_physics_steps
 
     def _advance_wait_steps(self, steps: int) -> None:
         """Advance the existing passive wait only under its owned planning claim."""
