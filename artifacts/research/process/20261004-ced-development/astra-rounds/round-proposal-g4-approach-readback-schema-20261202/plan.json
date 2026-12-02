@@ -1,0 +1,45 @@
+{
+  "author_model": "gpt-6.2-astra",
+  "sections": {
+    "问题与证据": "首次冷读在处理成功对照0003时于 derive 第54行拒绝整行动作。冻结 source 的 APPROACH 记录有9个顶层字段；action-events 有6个。其共有的六个字段及完整嵌套 result 均相等。source 额外带 action_id、action_type、source。此处失败没有提供物理根因证据。",
+    "限定修改": "仅改前轮 read_approach.py 的动作表示一致性检查。显式要求并严格比较两侧 episode_id、start_step、end_step、command_seq_start、command_seq_end、完整 result（含全部子字段），核对 source 顶层 action_id 和 action_type 与事件 result 中对应值一致且本动作确为 APPROACH，并以来源定义校验 source 标签。保留原有派发 begin/end、命令区间、episode、物理步、校验和及其他全部断言。拒绝缺键；禁止无条件按两边键集合交集比较，禁止空默认或删减 result 子字段。 同一解析器内同时修正命令包装比较：已逐条核验三组原始十字段命令等于 source/commands.json 同位置记录的 backend_record。先断言数组长度及必需字段，再逐条全值比较，核对 source 包装 action_id 与派发归属、command_seq、episode、物理步和原始顺序；不得丢弃原命令子字段。保持其余数值与FK断言。",
+    "红绿与反例": "先核验固定 SHA 和原始 AssertionError。用临时内存副本验证已知合法两种包装通过，分别对 episode、边界步/命令序号、嵌套动作 ID/类型、结果细节及缺少必需字段变异，验证全部拒绝。原始数据只读。用原解释器正常断言模式在独立冷进程重跑读取脚本到新的私有派生目录；复查0003、0004、0005均保持原有来源、终态和账本，继续前轮只读轨迹与FK诊断。在新断言失败时完整保留证据，先制定下一轮计划。 加入命令重排、截短、backend_record 漂移、错派发归属及缺字段负对照。",
+    "验收边界": "本轮不启动模拟、渲染、生产者或云服务，不消耗新序号，不改原数据、判据、物理行为或冻结 H5。修复仅恢复不同表示之间的严格核验。不得据此认定 APPROACH 根因或恢复0006/0007执行。"
+  },
+  "required_equal": [
+    "command_seq_end",
+    "command_seq_start",
+    "end_step",
+    "episode_id",
+    "result",
+    "start_step"
+  ],
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-approach-timeout-20261202/read_approach.py": "54fb21331343afffb9b32306f8dd8f14502e728c5c20c3c436d776a2ebf7f5c7",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-approach-timeout-20261202/plan.json": "7443a879bb4935ddbd98543274869cbd8618cdea0f63395e7b828a14dceb386d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-approach-timeout-20261202/plan.md": "98ed3b58d5e3c3c1564f9bbd6e72924a5e2e28b137d8e530e3d509a923207c5c",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-approach-timeout-diagnostic-01/readback.stderr": "aa5fc7f54e2f24de16928d6735dc5e30f63c289fc2e1e2a66eb4715f1e531e21",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-approach-timeout-diagnostic-01/readback.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/raw-attempt-1/source/teacher-actions.json": "bf6e459b13d329727d6710b323228faaebad3d21a90e3b52e533759d4f2ed844",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/raw-attempt-1/action-events.json": "eab588f61e62b1cc247c944e3aff8ba0cc7b9e0d397d79323b1c85dd1b054bf5",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/raw-attempt-1/teacher-dispatch-02-begin.json": "0ab0da22fd69722d981f836c4e4240ef3f7c5cae19e99db4d7c33fc5379fd311",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/raw-attempt-1/teacher-dispatch-02-end.json": "2d47dfe864e7aad9c1ee4c467c179b58b4a847380676c759767dd93a4b30ac53",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/raw-attempt-1/result.json": "6b939d0eeb1edcc6d90aa26b6a4c3ede6aadbbbf9f2665b685311119410991df",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0004/raw/source/teacher-actions.json": "a9a75624d2515210acace7712c09e8c053b3c9c73931f2d0cc7c004a1ea62c54",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0004/raw/action-events.json": "c9e4f90756cc0cd76926a8ccb25dc48cfbb18c76a50003d9114c0c44fb2d5d4b",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0004/raw/teacher-dispatch-02-begin.json": "8e7e084089a86c0d6c72574c94a78387440d6f2afa4ca6e31fd6f9c79e98af21",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0004/raw/teacher-dispatch-02-end.json": "d4c6fc1468307889587d65122adf2409c29333496a3614248e15661e4cb3f9e1",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0004/raw/result.json": "33b7366c5be263f6991c44f104be790b85474795bb332be2a36ffe9b1259a6ad",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0005/raw/source/teacher-actions.json": "7ad200d595edaec2edee585fe47533ba8056b6972a9f25c2dfe7ca5bb19e92bc",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0005/raw/action-events.json": "ff9b4a6c7971a4d2e226e6ef346e12f771a2f7304cd5beb9b787be2abc7541de",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0005/raw/teacher-dispatch-02-begin.json": "53c19aa2791a8b0d98c18ccb3b8210440d806791026dd5e6d0bdba0383830328",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0005/raw/teacher-dispatch-02-end.json": "c3843b4b321d4d15096d128aac5c17d39b880a7f76fadd6646a6565ae53f3c3c",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0005/raw/result.json": "0afd16561eb949c77e281066f54b4df62766f296c10e4792714b381f1d3a98c6",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/raw-attempt-1/source/commands.json": "8652f2541e4aa0eb28f6564641518689ff6d582f01bd29e00df149521d0c7b53",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/raw-attempt-1/backend-commands.json": "95eae6079a7aecd4ccd5c504b437098bfb4bb11d35d47012f062b6eaa58e0760",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0004/raw/source/commands.json": "c478a64a372d287478c02ca35605b3bfce26c0ce1d235bd76605ddb3da5ba424",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0004/raw/backend-commands.json": "dcaf4cbb039c50576a05eb8389df0fc7a54eaff104650a9a2e386f20aaa24fa8",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0005/raw/source/commands.json": "a36773b98c59c50d29efc76e280253a5b1931a7cd9d4f128c172a22c41deb14e",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-01/recovery-0005/raw/backend-commands.json": "5d707dd05e5fe43e2f2ff29a7527685e2cfbe5f11922461545689295e46c54db"
+  }
+}

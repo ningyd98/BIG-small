@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G4 0005 超时原件复算。** 两次冷读一致。0005 的接近目标与登记坐标相符，冻结模型有静态逆运动学解。实际轨迹末尾一秒持续指尖接触，第二关节跟踪残差为 0.158 弧度；接触力和动态 FK 时刻仍未判定。原池五条分配和原件核验一致。[只读对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-approach-timeout-20261202/step-report.md)
+
 **2026-12-02 G4 原池首批离线实跑。** 0004 在负 Y 目标移动故障后 34.282 秒内完成，释放后放稳 2.167 模拟秒。0005 在 `APPROACH` 技能处超时，未完成放置，按批次规则停止。两组各有两次一致的独立读回。原池累计三次开发成功、两次失败、195 槽未分配，正式在线 G4 样本新增零。[首批运行与证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-batch-20261202/step-report.md)
 
 **2026-12-02 G4 原池 0003 验证最终放置。** v5 在原池运行一次目标移动故障。九个教师动作完成，采集 6,488 个连续物理样本。故障至终态墙钟上界 41.009 秒，释放后在目标区稳定 2.158 模拟秒。两次独立冷读逐字节一致，33 件历史证据与原六份池输入散列一致。离线原池累计两次开发成功、一次失败，剩余 197 槽，正式在线 G4 样本新增零。[运行与核验](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-v5-recovery-owner-20261202/step-report.md)
