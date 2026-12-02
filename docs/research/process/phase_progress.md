@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-03 B0 采帧冻结候选的原生八步。** 当前候选真实 GPT‑6.2 Sol 名义复验四次均命中物块和目标区，双读一致。新种子 984576 在 4,848 项几何中通过排重，经原 worker 实跑八步一次。整批 347.308 毫秒，批末采帧结束通知 8.249 毫秒，整批仍超出 33.333 毫秒门。原生时段零云和零动作，正式 B0 无新增。[实跑、读回与三次预检失败](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sensor-frame-freeze-native-20261203/step-report.md)
+
 **2026-12-02 G3 带标记被动积分。** 当前后端逐步完成 1,200 步，模拟 5.000 秒，实际 21.413 秒，未达到 1:1 实时。21 帧均识别 ID7，物块最大偏移 0.109 毫米，零外部命令、零云，逐步无硬安全事件。两个冷读一致，正式 G3 无新增。[原生采集与逐步复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-family-collection-entry-20261202/step-report.md)
 
 **2026-12-02 当前 Python 增量与 SQLite 夹具。** 当前树收集 5,191 项，74 项新增或重新参数化节点首次有三个投影夹具收集错误。修正后正反序各 12 项通过，增量为 68 通过、6 个后端跳过，六项对应 SQLite 均通过。显式数据根的两个真实 RGB-D 节点仍缺完整部署。[测试与数据回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-projection-fixture-root-fix-20261202/step-report.md)
