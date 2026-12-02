@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 冻结失败逐项复验对账。** 原 16 个失败节点均有后续通过的 JUnit，原五个无结论节点已有两个 writer 复验通过。原 5,119 项队列终态保留，另三个闭包节点继续验证。[逐项回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-remaining-20261202/step-report.md)
+
 **2026-12-02 中文公共 API 文档与审计覆盖。** 47 处文档补充、中文审计模块 38 项和十项独立目录对照通过。Dashboard 的 103 个接口路径结构一致，42 项常规浏览器检查通过，原可选项跳过。规范全仓中文说明扫描仍有 2,714 项缺少说明。[中文审计](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-chinese-audit-nonrepo-discovery-20261202/step-report.md) · [生成与浏览器](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-docstrings-openapi-description-20261202/step-report.md)
 
 **2026-12-02 原闭包 SIGSEGV 节点复验通过。** 在关闭 pytest 定时全线程转储、保留外部监督和原业务断言的条件下，原 memory writer 单节点 140.347 秒退出 0，未超限且无遗留进程。历史无结论及其余四节点分开记录。[步骤报告](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-native-watchdog-20261202/step-report.md)
