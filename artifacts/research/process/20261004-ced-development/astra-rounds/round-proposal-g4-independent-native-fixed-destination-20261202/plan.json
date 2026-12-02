@@ -1,0 +1,70 @@
+{
+  "planner": "gpt-6.2-astra",
+  "round": "round-proposal-g4-independent-native-fixed-destination-20261202",
+  "evidence": {
+    "assignment_id": "recovery-0001",
+    "canonical_pool_sha256": "4eb5f7653b5b7a89fe82e459c2613070ef969fb6821dc2f9d5ecb7d81d29d212",
+    "canonical_recovery_destination_xy_values": [
+      [
+        0.2,
+        0.25
+      ]
+    ],
+    "destination_xy": [
+      0.2,
+      0.25
+    ],
+    "destination_xy_difference_m": 0.0,
+    "independent_pool_sha256": "e66288fda1867d64eb21ef07d166d25417e3f96dd0667b50ab91db293a50435b",
+    "independent_recovery_destination_xy_values": [
+      [
+        0.2,
+        0.25
+      ]
+    ],
+    "paired_destination_xy": [
+      0.2,
+      0.25
+    ],
+    "paired_geometry_sha256": "4d75fd891ae7d3bc3af6749f335bf184aee35e328d1b10cad6a33b64ce238c93",
+    "paired_target": [
+      0.45,
+      0.0,
+      0.035
+    ],
+    "row_scene_hash": "d565b7bb03e249c990f4022635e791c36e5e7e6fa67df091bdc465d852a8a73a",
+    "target": [
+      0.385804951591701,
+      -0.02737285967058225,
+      0.04162160371061541
+    ],
+    "target_difference_m": 0.07010080828627928
+  },
+  "steps": [
+    "原失败退出 1，断言要求候选的目标与目的地都不同。两个 recovery 池各 200 行的目的地 xy 均固定 [0.2, 0.25]，与两臂实测相同。这一额外条件会排除整个预登记池。原生 _physical_key 对 target、destination 和 distractors 的几何字段整体作摘要。目的地单字段相等不足以确定场景相同。",
+    "仅将首轮计划末尾“要求目标与目的地均可区别”及对应派生检查替换为下列判据。保持原开发 seed 2026120201、既有独立 v1 和冻结行序，以首个 eligible 的 recovery-0001 attempt 1 为唯一入选行，固定其 scene_hash；禁止另选场景、创建新谱系或改变原始输入。",
+    "从两臂各自 physics.json 第 0 步独立读取目标中心与目的地 xy，并检查各自来源 SHA。将所选场景注册起始目标与两臂同坐标系同单位的真实初始中心逐一比较。三维欧氏距离须为有限且大于零，按来源精度清楚可分。预期距离均为 0.07010080828627928 m，两臂目的地 xy 与注册值相同，公开注明这一受控条件。候选向量标为注册几何；若启动后留有原生初始状态再单列实测差值，不能以注册值替代实测。",
+    "复算六池全部独立与 canonical 行的 group_id、scene_hash、_physical_key 集合，以及 31 个原历史来源的对应完整身份；独立集合与既有可解析历史集合逐项交集必须为空。遇到缺失来源、别名未闭合或两臂共同字段不足以区别则停止。全身份检查与两臂实际目标对照须同时通过。保留本轮原失败和原计划，另存修正判据、两臂距离、各集合计数、零交集和源散列；确认首个 eligible 行和独立账本未被本次检查修改。",
+    "本轮仅纠正派生验证。归档补全继续按其专门计划进行，后续预检、renderer 独占、60 秒双限、1800 秒、空间、零模型调用、一次执行、T5 与独立墙钟复核及正式新增零均沿用已批准计划。新原因或输入变化另行 Astra 规划。"
+  ],
+  "input_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/scene-independence-condition.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/scene-independence-condition.stderr": "f796e2c6dd49e3340d76c0703ed867c3bde1355b61c44c35218bcb21bad9c068",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/scene-independence-condition.stdout": "7f686b501dc74df7e954827c3938525be5f79c01bc3d60b12627ca9ca769d63c",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/cloud-pair-geometry-exclusion.json": "4d75fd891ae7d3bc3af6749f335bf184aee35e328d1b10cad6a33b64ce238c93",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/history-catalog.json": "824a4320f024f16d8147148fd4b4247ae029325d02d83e5990f08443ebf5d984",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/runtime/src/cloud_edge_robot_arm/research/protocol_generation.py": "29c06a773555e6709c5c77c0f665aa3e618939ffa511413a51756018dd078823",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/v1/generation.json": "e44953e5f3032b5b850a6feac276669ec74113b64d5f5cf5a9af1835cfd8bd83",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/v1/pools.json": "e66288fda1867d64eb21ef07d166d25417e3f96dd0667b50ab91db293a50435b",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/v1/history.json": "78667e55b61e0377c142e445b4819dc8bd19260c52eb9e5b0a7256b11ad63d5b",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-native-independent-development-20261202-01/v1/schedules.json": "8ec1f2583cfc439b8f4097d42231497d8d76d36ab37289402848ee5cbbc3afc1",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/pools.json": "4eb5f7653b5b7a89fe82e459c2613070ef969fb6821dc2f9d5ecb7d81d29d212",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/history.json": "f9f74ce8009bffb45bd6291d608eae909f32016d9a11f214857d1672e3881cff",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-pair-live-sol62-02/LOCAL/physics.json": "f105e0cf5a2d6125ec836ac794ba89db96a1dda8ced576fdf80d6498efdf364c",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-pair-live-sol62-02/FULL_REMAINING/physics.json": "448e39efbeb44ebfecf44535a3adda77636f09c861b29536cf251440d1fb577a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-independent-native-wall-trial-20261202/plan.md": "ae3efad5768f8b20a9003bfa94c5cf4aa4033a7b53c739175761a04f7eda7d46",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-independent-native-wall-trial-20261202/plan.json": "fdd5fde25e500b17c42bb6e65e1f1fb0a176ec95cbab821758e581b3a4444f9d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-independent-native-archive-inputs-20261202/plan.md": "c7137d6cc32186d6ff24a791f10f18dbef1b794805d7ba1406904d96d1f67310",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-independent-native-archive-inputs-20261202/plan.json": "4f59db1174c78b6cc4e4dee4461faed4e5fde7dc889013f12f0a11ef55d60e78"
+  }
+}

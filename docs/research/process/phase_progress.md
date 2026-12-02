@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G4 独立开发故障墙钟实跑。** 单次正常原生执行取得 4,358 个连续物理样本。五个动作返回，第六次调度触发 60 秒保护中断，181 条中断命令的归属可独立复算。LIFT 的墙钟跨度上界为 22.012 秒。最终夹爪仍闭合，未取得完整放置证明。独立账本一槽失败，原账本仍两槽已消费，正式 G4 无新增。[实跑与时钟证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-independent-native-wall-trial-20261202/step-report.md)
+
 **2026-12-02 G4 当前源码的 0003 准备登记。** 旧 v4 因三份 MuJoCo 源码换版被实际入口拒绝。从原 v3 重建只读登记后，0003 的预检通过，普通执行入口在写分配前拒绝。33 件原证据一致，仍为两槽已消费、198 槽未分配。61 项 CPU 回归通过。实际冷导入确认训练计量模块缺少源码和归档绑定，本轮正式 G4 新增零。[登记、回归与依赖缺口](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-current-v4-source-readiness-20261202/step-report.md)
 
 **2026-12-02 B0 来源和 WAIT 复验。** 独立目录恢复对照发现无链接定位后的旧路径回退可以吞掉首次 `ELOOP`，来源候选已封存。WAIT 备用候选两树各 188 项通过、2 项后端不适用，真实 SQLite 中一次整行解析降为零。候选 WAIT 两组中位 64.435 和 63.991 毫秒，活动检查第一组未过计时门。该候选保留于试验树，正式 B0 仍无新增。[两类对照与计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-fresh-read-20261202/step-report.md)
