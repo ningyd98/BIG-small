@@ -1,0 +1,42 @@
+{
+  "author_model": "gpt-6.2-astra",
+  "sections": {
+    "失败、计数与先决条件": "真实原A已启动一个开发原生进程并取得minimal EGL回执，apply_scene已返回；读取空_camera时报AttributeError，精确位置早于patch mj_step、backend.step(120)、故障和run_teacher_episode。原dynamics空、无result/compiled.mjb，B目录不存在。空日志本身不足证明未执行；以完整栈、固定源控制流、目录/进程和12条账本校验累计自然前缀0、实际旧启动1且已退出；历史CPU/EGL使用和失败永久留存。确认无孤儿原生进程、锁归属无冲突且登记文件字节相同，否则不启动。禁止重新选seed、重写registration或修改旧A。",
+    "冻结调用路径": "vision.capture.MuJoCoCaptureSession.apply_scene委托datasets.rgbd.capture.apply_scene；设置实际模型相机参数和场景，reset/forward准备数据，不保证RGB-D相机对象已创建。原开发路径普通backend.step(120)结束调用_update_sensor_frame；在已启用RGB/深度、非on-demand及普通observer路径才懒建MuJoCoRGBDCamera并作原有缓存采集。在按需路径其返回时仍可为空；教师run_teacher_episode的首个_capture明确调用capture_sensor_frame_with_instances，完成后已有AFTER_CAPTURE，早于首个动作。无须假定apply_scene或首个物理观察已创建renderer，也不得把minimal EGL的身份当作实际相机上下文。",
+    "最小修复": "只允许调整私有开发驱动的上下文核验位置与阶段名字/目录映射。对A/B在相同已有边界做一次验真：优先在既有backend.step(120)返回且相机/renderer已存在时验证；若合法on-demand尚未创建，延至教师既有首次AFTER_CAPTURE且actions为空；必须在第一条动作派发前成功，用实际renderer上下文、真实GL vendor/renderer与资格回执一致，记录phase、原步数、帧/命令计数与原生库。该检查不调用capture、mj_step、mj_forward、额外渲染/预热，不改变原故障、动作或采样。无法取得匹配的实际上下文即保留失败停机。保持原节点/阈值/相机/可见标记/渲染参数和原计时预算。",
+    "恢复命名及阶段门": "用新排他目录 A-recovered、B-recovered，逻辑模式继续分别为A（原观察）和B（只读仪表），禁止将路径字符串作为模式导致A误开测力。B的依赖显式指向本次A-recovered真实成功回执，验证原登记场景、源、两动作/自然前缀、实际相机身份、frame/controls及上限；不使用旧失败A路径。日志分别新建，不覆盖A.exit等。最多再各启动一次；任一新启动无论失败位置均自行停止，不能自循环重试。最终计数原始失败A一进程+最多两次恢复启动，累计至多两个自然前缀，且原开发上限600秒总生产预算/4800步/2GiB须计入已实际耗用和剩余成本；无法证明剩余资源覆盖则报告停点。",
+    "验证及验收": "先用临时无原生对象覆盖延迟构造、现成renderer、错误fingerprint、教师首次AFTER_CAPTURE前后、未完成A拒绝B、路径冲突和仪表模式A/B负控；检查无额外步、帧、命令或模拟入口。再在B0/云开发共享EGL资源锁和原renderer锁按既有顺序独占，其他工作在运行时等候，不抢锁；核对磁盘和权限。每次保留实际进程、退出、EGL双身份、注册sha、钩子范围、动作/步/原件；按母计划独立双冷读力数据和A/B轨迹。任何意外新根因另订Astra，冻结12条原池分配、无真实硬件、云或正式G4。"
+  },
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-mechanism-20261202/plan.json": "9ec20c8d12119e21a418848753284f1107a9b55207a3c3ac8feb6dc9fafffd04",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-mechanism-20261202/plan.md": "c99b8c4bd1d85bd57fd38a882b0d3607dc6259e6552c813bbe7cc126a2605cc9",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-mechanism-20261202/run_finger_control.py": "e1fe48ee610aef4b8a31753aa307776f31236625b9cecbeb55d612e40060a96d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-mechanism-20261202/read_finger_history.py": "172ab0eb66b77210232d6d62a982c92e9e70b6644b75de521419755650ab9569",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/A.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/A.stderr": "b6f837a03a580a867ee7080cabe96c2ef5196f7db4d4bea4e1f7b42d2bb020e1",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/A.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/A/egl.json": "a4b9a71bb4d18a98384b9ce42778d83052c71145e6d0b0fbd6d65c34d8d79557",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/A/dynamics.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/registration.json": "0b3ffb7e01374ed91761aa881055f4c47ac9b90e2e7712d8ab9e9b23f41717b3",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/history.json": "3c96fd4979900fa802afffc9cb02ecf718b3e91e6b04e95d55df57477ec829dc",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/register.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/vision/capture.py": "12424f34802d1b08c32624c423e3f113760b26ad6302736df17e968b9216e5a7",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/datasets/rgbd/capture.py": "2b868e844a4f104aba4cf70af97955115db131ee75669bab574adaf527420363",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/datasets/rgbd/teacher.py": "6fa519758f71dcd11aa0ea1e4c86e64605edf18aac57aeb7a60d92c01666c07e",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "74f405dd26a96bee86d3f4cf7bb9bdb847877667ff40d57bb2f55a1f49eca2c7",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/v5/generation.json": "d687305121a4c3d1b9498cc3856e2c989fe5ccec3b3d09ffb79d36632a272d7e",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime.sha256.json": "a13ba82c60e986c060ddb9eff3c8af157de2bdd916b6cc6c1c3a99d49dc4809a",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0001-attempt-1.json": "03b2d58ba30c3d50c853627b3515dde6210386dc80e47e163640bbb05af975d6",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0009-attempt-1.json": "74da87c314f3df00f2dfa90558ae276d810e5fc96c6f68dd032c5be65b6d4e24",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0003-attempt-1.json": "aaa526646b57100478b5f786fb3bc6325f59bfabf7d1c38e48cb791dc6432d5f",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0011-attempt-1.json": "6dfaebdb8b74e00c678f5df81faa825d9c33ff66d12e898a4f2fd19cddc114c3",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0002-attempt-1.json": "86cb787c4238b0361bfc4b14d2e8355bb8801f367b8da591d76fe0ebe0f5d4ee",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0006-attempt-1.json": "2375fbd0c1bc90b71cfbada208ac719cd189afa95b4ffde8f9e35bc7186588fd",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0010-attempt-1.json": "01df834307928b6ceec1256544f5abf2c2281ce5a7f62b1092b15315776399a9",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0008-attempt-1.json": "94eaeb53b66cdf149cff1d66f4be1955f70719345a9c8d8a740154b841274525",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0012-attempt-1.json": "d20977eeacd6acb7bacb9eda4d48cfe0dec3bd26d48e4c2c64a3f4c1fb854fcc",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0005-attempt-1.json": "5857674ba869d0e0e247be5c48b7e9dfa20e5ea981c0352fb762486fa9719a3e",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0004-attempt-1.json": "13a8b030c4de0b072863e83221503f5fb32fee48e835af3e1164748699fda600",
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0007-attempt-1.json": "f3fc9e934565b4a05bdf36e9d96604f4e172e497ab0795582db2f58e6fc554a7"
+  }
+}

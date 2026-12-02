@@ -1,0 +1,23 @@
+{
+  "author_model": "gpt-6.2-astra",
+  "sections": {
+    "问题": "首轮普通 Ruff exit 1，read_truncated_prefix.py 第107及203行均为101字符。冷读器尚未执行。草案第160行另有可独立查实的枚举笔误：原A-recovered/fault-events.json 先记录 TARGET_MOTION_STARTED 步120，后记录 TARGET_MOTION_FINISHED 步360、原因为scheduled_end。",
+    "限定改动": "只改 read_truncated_prefix.py：将第107行 require 的参数列表换行，将第203行减法表达式在既有括号内换行，保持操作数和运算顺序；将第160行首个字面值改为 TARGET_MOTION_STARTED，维持两项的严格有序列表、次数和步号。保持原件、源散列、账本判定、阈值、负控和运行预算。保留初次Ruff真实文本/退出与本计划输入脚本预镜像，禁止编辑运行树和产品代码。",
+    "验证与验收": "复核当前输入SHA和实际事件顺序，检查diff仅含两处换行和一个枚举字面值。依次执行下列命令。专用派生目录须预先存在（可空目录新建），输出名不得已存在，记录真实stdout/stderr/退出码。Ruff 0、两个新-I -B冷读均0且回执逐字节相同。若冷读首次遇其他异常，保留原错、不宽松跳过，依AGENTS另订计划。杜绝MuJoCo启动/步进/云服务及新增分配，沿用上一轮十二项账本和raw核对。"
+  },
+  "commands": [
+    ".venv/bin/ruff check artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-finger-observer-bound-20261202/*.py artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-mechanism-20261202/run_finger_control.py artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-mechanism-20261202/read_finger_history.py artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-lazy-renderer-20261202/test_lazy_renderer.py",
+    ".venv/bin/python -I -B artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-finger-observer-bound-20261202/read_truncated_prefix.py cache/research/proposal-all-tests-sol62-20261130/g4-finger-observer-bound-readonly-01/cold-format-a.json",
+    ".venv/bin/python -I -B artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-finger-observer-bound-20261202/read_truncated_prefix.py cache/research/proposal-all-tests-sol62-20261130/g4-finger-observer-bound-readonly-01/cold-format-b.json",
+    "cmp cache/research/proposal-all-tests-sol62-20261130/g4-finger-observer-bound-readonly-01/cold-format-a.json cache/research/proposal-all-tests-sol62-20261130/g4-finger-observer-bound-readonly-01/cold-format-b.json"
+  ],
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-finger-observer-bound-20261202/plan.json": "e86fd5911e4a7d2f07d2370047715eb2c05bafd8e3b2e93c8a4465c85e80b917",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-finger-observer-bound-20261202/read_truncated_prefix.py": "2f6b15e1d458f21765b58db9b1c8a12f19ee9633de570c9ecfdebf41a7823f62",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-mechanism-20261202/run_finger_control.py": "8f3a484d1b29434be51f6dcdcd202c2bfb4534ea55e6f5c2fbc6c8b487e7eda6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-mechanism-20261202/read_finger_history.py": "172ab0eb66b77210232d6d62a982c92e9e70b6644b75de521419755650ab9569",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-right-finger-lazy-renderer-20261202/test_lazy_renderer.py": "b188ab8ab78f9973c1e47aa1fd5417e795906db14191f9a7f39b63aab33ae962",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/A-recovered/fault-events.json": "69927b8d68b81b96a95ca5142e522a12655701b1496dade4d8118e9a8f4bc990",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-right-finger-mechanism-dev-01/A-recovered/result.json": "7c5d83ba333dcd73e9f871b9b8f8bff4dc3735ef4a63218439b2e8bbbb2ea907"
+  }
+}

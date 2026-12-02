@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G4 接近段步数中断。** 首次开发 A 因诊断摄影机初始化时序退出，恢复后完成 `MOVE_ABOVE` 并进入 `APPROACH`。第 2401 步积分前触发 2400 步上限。双冷读确认部分接近段左指 220 步超限，右指零超限、零物块接触。B 未启动，历史右指越限原因待证，正式在线无新增。[原始中断与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-finger-observer-bound-20261202/step-report.md)
+
 **2026-12-02 B0 不可变来源与采帧队列。** 两组普通权限对照证实内核封印保护原件字节，普通 Python 导入仍可从替换路径读取新版。SQLite 撤销后的新查验均拒绝，私有接收器与租约仍缺共同提交顺序。48 帧落盘确认均超过 33.333 毫秒，原生仅物理、录制和 RGB-D 已耗时 64.437 毫秒。正式 B0 无新增。[原生分量与对照回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-enforced-generation-feasibility-20261202/step-report.md)
 
 **2026-12-02 GPT‑6.2 Sol 真实过期拒绝。** 实际发出一笔双图请求，回包时云帧年龄 6.865 秒。经停稳状态的受控等待与本地重拍，原门在云帧 10.826 秒、本地帧 0.318 秒时拒绝。两个独立冷读验证零后缀派发，物块仍由夹爪持稳且位于目标区外。首次付费开关缺失的启动无预算消耗，原失败保留。正式在线 G4 无新增。[真实请求与物理终态](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-one-live-sol62-expired-refusal-20261202/step-report.md)
