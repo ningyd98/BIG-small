@@ -1,6 +1,8 @@
 # 阶段进度
 
-**2026-12-02 B0 向量深度候选真实 Sol 复验。** 既有凭据和软件 EGL 单帧经过零网络复验。候选用 GPT‑6.2 Sol 实发四次同步双图请求，四次均命中物块与目标区，从帧采集到几何复核为 4.008–4.704 秒。双读一致，零动作。向量候选获得开发名义来源包，八步实时门尚未验证，正式 B0 无新增。[真实请求与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/step-report.md)
+**2026-12-02 B0 向量深度候选原生八步。** 新 Sol 名义来源经原 worker、SQLite 调度和租约核验 53 项。排重后种子 984572 完成八步一次，零云调用和零控制指令。批末采帧通知 16.396 毫秒，完整八步 364.621 毫秒，高于 33.333 毫秒实时门。双冷读一致，正式 B0 无新增。[原生测量与归因](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-worker-admission-20261202/step-report.md)
+
+**2026-12-02 B0 向量深度候选真实 Sol 复验。** 既有凭据和软件 EGL 单帧经过零网络复验。候选用 GPT‑6.2 Sol 实发四次同步双图请求，四次均命中物块与目标区，从帧采集到几何复核为 4.008–4.704 秒。双读一致，零动作。向量候选获得开发名义来源包，本次名义探针完成时八步实时门尚未验证。[真实请求与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/step-report.md)
 
 **2026-12-02 G4 原池 0013 实跑与停批。** 原回归在软件 EGL 下 120 项通过。实跑时教师接近动作执行 1,919 步后超时，末端位置误差 89.052 毫米。右指另有 225 步越限，末态物块距目标区中心 227.720 毫米。独立双读一致，0014、0015 未分配。原池 7 条 PROVEN、6 条 FAILED，187 条未分配，正式在线零。[原入口与实跑](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0013-20261202/step-report.md)
 
