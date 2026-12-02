@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 单节点通过和 B0 回复读回。** 终态发布确认超时原节点通过，原五项无结论已有三个后续通过结果。B0 回复离线重算得到有效抓放模板，实际 SQLite 未登记计划采纳，原帧至云适配器返回为 8.982 秒。内存 UTC 超时前最后一次持久发布为首段首次监督规划保留。[确认节点](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-remaining-20261202/step-report.md) · [B0 只读诊断](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-worker-timeout-readback-20261202/step-report.md) · [内存 UTC 只读定位](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-memory-cpu-20261202/step-report.md)
+
 **2026-12-02 B0 单次 MuJoCo 开发实跑。** 落稳后零指令复核通过，原 worker 向 GPT‑6.2 Sol 发出一条请求并收到响应。Worker 到达 120 秒上限后安全停机，未派发技能。独立复核 375 个物理样本，方块留在原位。七组离线请求限额对照通过，正式 B0 本次计入零组。[单次实跑](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-admission-20261202/step-report.md)
 
 **2026-12-02 内存 UTC 闭包复验。** 按固定方案复验在 900.015 秒达到外部上限，进程全部退出，节点仍为无结论。原 SIGSEGV、外部超时与两个已通过的 writer 节点分别保留。[逐项回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-remaining-20261202/step-report.md) · [Astra 诊断计划](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-memory-cpu-20261202/plan.md)
