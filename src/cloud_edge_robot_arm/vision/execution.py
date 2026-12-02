@@ -81,6 +81,7 @@ from cloud_edge_robot_arm.vision.top_grasp import (
 )
 
 if TYPE_CHECKING:
+    from cloud_edge_robot_arm.vision.native_commit_evidence import NativeCommitRecorder
     from cloud_edge_robot_arm.vision.tracking import OpenCVTargetTracker
     from cloud_edge_robot_arm.vision.worker_runtime import VisualWorkerRuntime
 
@@ -545,6 +546,7 @@ class _VisualEpisode:
     wait_clock: ExperimentClock | None = None
     _supervision_started = False
     worker_runtime: VisualWorkerRuntime | None = None
+    _commit_evidence_sink: NativeCommitRecorder | None = None
 
     def __init__(
         self,
@@ -552,7 +554,15 @@ class _VisualEpisode:
         robot: MuJoCoSkillRobot,
         capture: MuJoCoCaptureSession,
         policy: ExecutionPolicy,
+        *,
+        commit_evidence_sink: NativeCommitRecorder | None = None,
     ) -> None:
+        if commit_evidence_sink is not None:
+            from cloud_edge_robot_arm.vision.native_commit_evidence import NativeCommitRecorder
+
+            if type(commit_evidence_sink) is not NativeCommitRecorder:
+                raise TypeError("native commit evidence requires the bounded recorder")
+        self._commit_evidence_sink = commit_evidence_sink
         if capture._backend is not robot._backend:
             raise ValueError("capture and skills must share the same backend")
         if policy.scope != "VISION_CLOSED_LOOP":
@@ -1208,7 +1218,7 @@ class _VisualEpisode:
         self.require_native_action_evidence(contract, step, boundary="PRE_SAFETY")
         if self.worker_runtime is not None:
             contract, step = self.refresh_worker_grounding(contract, step)
-            self.worker_dispatch_guard(contract, step)
+            self.worker_dispatch_guard(contract, step, boundary="PRE_SAFETY")
         assert self.observation is not None
         before = self.observation
         state = self.robot.get_state()
@@ -1270,7 +1280,7 @@ class _VisualEpisode:
         self.require_native_action_evidence(contract, step, boundary="PRE_SKILL")
         if self.worker_runtime is not None:
             contract, step = self.refresh_worker_grounding(contract, step)
-            self.worker_dispatch_guard(contract, step)
+            self.worker_dispatch_guard(contract, step, boundary="PRE_SKILL")
         self.check_active()
         self.validate_role_boundary()
         start_step = self.backend.total_physics_steps
@@ -1475,7 +1485,16 @@ class _VisualEpisode:
             raise _EpisodeStopped("WORKER_ACTION_PAYLOAD_CHANGED_REQUIRES_RECOMPILATION")
         return current, grounded
 
-    def worker_dispatch_guard(self, contract: TaskContract, step: TaskStep) -> None:
+    def _native_gate_clock(self) -> tuple[int | None, datetime, int | None]:
+        if self._commit_evidence_sink is None:
+            return None, datetime.now(UTC), None
+        before = time.monotonic_ns()
+        now = datetime.now(UTC)
+        return before, now, time.monotonic_ns()
+
+    def worker_dispatch_guard(
+        self, contract: TaskContract, step: TaskStep, *, boundary: str = "UNKNOWN"
+    ) -> None:
         """Recheck the newly published binding and native evidence without clearing it."""
         from cloud_edge_robot_arm.edge.evidence.models import ActionEvidenceContract
         from cloud_edge_robot_arm.edge.evidence.validator import validate_evidence
@@ -1517,13 +1536,24 @@ class _VisualEpisode:
             contract.command_seq,
             online.context_hash,
         )
+        clock = self._native_gate_clock()
+        calibration_version = self.observation.calibration_version or ""
         verdict = validate_evidence(
-            action,
-            datetime.now(UTC),
-            online.context_hash,
-            self.observation.calibration_version or "",
-            online_evidence=online,
+            action, clock[1], online.context_hash, calibration_version, online_evidence=online,
         )
+        sink = self._commit_evidence_sink
+        if sink is not None:
+            source = self.worker_runtime.source
+            sink.record_gate(
+                phase="WORKER_DISPATCH_RECHECK", boundary=boundary, clock=clock, online=online,
+                action=action, result=verdict, calibration_version=calibration_version,
+                contract=contract, step=step, role_bundle_hash=original.role_bundle_hash,
+                physics_step=self.backend.total_physics_steps,
+                backend_episode_id=self.backend._episode_id,
+                worker={"job_id": source.job_id, "run_id": source.run_id,
+                        "checkpoint_hash": current.checkpoint.checkpoint_hash,
+                        "grounding_hash": cached.binding_hash},
+            )
         self.records.append(
             {
                 "layer": "WORKER_DISPATCH_NATIVE_RECHECK",
@@ -1582,14 +1612,22 @@ class _VisualEpisode:
                 action_context_hash,
             )
             action = native_action_contract(online, contract, step)
-            now = datetime.now(UTC)
+            clock = self._native_gate_clock()
+            calibration_version = self.observation.calibration_version or ""
             verdict = validate_evidence(
-                action,
-                now,
-                online.context_hash,
-                self.observation.calibration_version or "",
-                online_evidence=online,
+                action, clock[1], online.context_hash, calibration_version, online_evidence=online,
             )
+            sink = self._commit_evidence_sink
+            if sink is not None:
+                source = self.worker_runtime.source if self.worker_runtime is not None else None
+                sink.record_gate(
+                    phase="NATIVE_ACTION", boundary=boundary, clock=clock, online=online,
+                    action=action, result=verdict, calibration_version=calibration_version,
+                    contract=contract, step=step, role_bundle_hash=role_hash,
+                    physics_step=self.backend.total_physics_steps,
+                    backend_episode_id=self.backend._episode_id,
+                    worker={"job_id": source.job_id, "run_id": source.run_id} if source else None,
+                )
             self.records.append(
                 {
                     "layer": "ACTION_EVIDENCE_GATE",
@@ -2254,11 +2292,15 @@ def run_visual_episode(
     robot: MuJoCoSkillRobot,
     capture: MuJoCoCaptureSession,
     policy: ExecutionPolicy,
+    *,
+    commit_evidence_sink: NativeCommitRecorder | None = None,
 ) -> VisualEpisodeOutcome:
     """Run online decisions first, then the read-only independent physical verdict."""
     from cloud_edge_robot_arm.vision.request_control import ModelCallCancelled, ModelCallTimedOut
 
-    run = _VisualEpisode(planner, robot, capture, policy)
+    run = _VisualEpisode(
+        planner, robot, capture, policy, commit_evidence_sink=commit_evidence_sink
+    )
     criteria = CompletionCriteria(object_id="object", target_region_id="target_region")
     samples: list[PhysicalSample] = [
         sample_physical_observation(robot._backend.current_physics_observation(), criteria),

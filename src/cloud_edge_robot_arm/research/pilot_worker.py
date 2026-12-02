@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from cloud_edge_robot_arm.contracts import Pose
@@ -57,6 +57,10 @@ from cloud_edge_robot_arm.vision.worker_runtime import (
     VisualWorkerRuntime,
     WorkerRuntimeSource,
 )
+
+if TYPE_CHECKING:
+    from cloud_edge_robot_arm.vision.native_commit_evidence import NativeCommitRecorder
+
 
 PILOT_WORKER_SOURCE_PATHS = (
     REQUIRED_WORKER_RUNTIME_SOURCES
@@ -621,6 +625,7 @@ def run_pilot_visual_worker(
     runtime_directory: Path,
     timeout_s: float,
     capture_factory: Callable[..., MuJoCoCaptureSession],
+    commit_evidence_sink: NativeCommitRecorder | None = None,
 ) -> PilotVisualWorkerResult:
     """Preserve full assigned scenes and fixed periods through the real worker path."""
     owner = PilotWorkerAttempt(
@@ -721,7 +726,12 @@ def run_pilot_visual_worker(
                     raw_recorder=recorder,
                     cancelled=owner.cancelled,
                 )
-                outcome = run_visual_episode(planner, robot, capture, policy)
+                evidence_options = (
+                    {"commit_evidence_sink": commit_evidence_sink}
+                    if commit_evidence_sink is not None
+                    else {}
+                )
+                outcome = run_visual_episode(planner, robot, capture, policy, **evidence_options)
                 owner.check_active()
                 owner.record_outcome(outcome)
             # Detached labels and fault logs are published only after termination.

@@ -1,5 +1,6 @@
 """SOFTWARE_ONLY orchestration boundaries; spies never authenticate a worker."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -12,6 +13,7 @@ from cloud_edge_robot_arm.edge.recovery.verification_router import (
     VerificationBudgetState,
 )
 from cloud_edge_robot_arm.vision.execution import _EpisodeStopped, _VisualEpisode
+from cloud_edge_robot_arm.vision.native_commit_evidence import NativeCommitRecorder
 from tests.test_opencv_target_evidence import scene
 from tests.test_visual_worker_runtime import runtime_source as shared_runtime_source
 
@@ -243,9 +245,12 @@ def test_source_route_cannot_authorize_native_unknown_action(tmp_path, source_ro
     assert run.actions == 0
 
 
+@pytest.mark.parametrize("collect_evidence", [False, True])
 def test_real_repositories_are_used_by_capture_plan_adoption_and_native_stop(
     runtime_source,
     monkeypatch,
+    tmp_path,
+    collect_evidence,
 ):
     """Real durable joins, explicitly synthetic sensor/provider, zero physical actions."""
     from tests.test_visual_owner_registration import values
@@ -257,6 +262,8 @@ def test_real_repositories_are_used_by_capture_plan_adoption_and_native_stop(
     run.budget = owner.verification_state
     run.policy.role_binding = runtime_source["binding"]
     run.policy.device_pipeline = "OPENCV"
+    sink = NativeCommitRecorder() if collect_evidence else None
+    run._commit_evidence_sink = sink
     run.policy.instruction = "move the visible box"
     run.policy.model_snapshot_hash = "5" * 64
     index = 0
@@ -285,6 +292,7 @@ def test_real_repositories_are_used_by_capture_plan_adoption_and_native_stop(
     run.planner = SimpleNamespace(base_url="software-only://durable-integration", plan=plan)
     run.backend = SimpleNamespace(
         _episode_id=owner.episode_id,
+        total_physics_steps=0,
         step=lambda **_: calls.append("synthetic_physics_advance"),
     )
     monkeypatch.setattr(
@@ -310,6 +318,22 @@ def test_real_repositories_are_used_by_capture_plan_adoption_and_native_stop(
     assert current.retry_budget.task_retry_count == 0
     assert current.retry_budget.retry_count_used == 0
     assert run.calls == 1 and run.count == 3 and run.actions == 0
+    if sink is not None:
+        path = tmp_path / "durable-worker-private.json"
+        sink.seal(path)
+        packet = json.loads(path.read_bytes())
+        assert packet["available"]
+        records = [item["record"] for item in packet["records"]]
+        assert [record["boundary"] for record in records] == ["CLOUD_RETURN"] * 3
+        assert [record["ordinal"] for record in records] == [1, 2, 3]
+        assert [
+            record["online"]["observation"]["frame_id"] for record in records
+        ] == [f"software-integration-frame-{i}" for i in range(1, 4)]
+        assert all(record["result"]["status"] == "UNKNOWN" for record in records)
+        assert all(
+            record["worker"] == {"job_id": owner.source.job_id, "run_id": owner.source.run_id}
+            for record in records
+        )
 
 
 def test_dispatch_guard_rejects_cleared_source_binding_before_executor():

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import importlib.util
+import json
 import xml.etree.ElementTree as ET
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -601,3 +602,29 @@ def test_pilot_pipeline_cancel_during_settle_stops_before_cloud_or_controller(
     jobs, job = current_job()
     assert job.status == RuntimeJobStatus.CANCELLED
     assert jobs.list_attempts(job.run_id)[0].ended_at is not None
+
+
+def test_pilot_pipeline_passes_optional_private_native_commit_recorder(
+    monkeypatch, tmp_path, assignments
+):
+    from cloud_edge_robot_arm.vision.native_commit_evidence import NativeCommitRecorder
+
+    module, kwargs, calls, received, current_job = pipeline(monkeypatch, tmp_path, assignments)
+    keep = module.run_visual_episode
+    recorder = NativeCommitRecorder()
+    sinks = []
+
+    def observe(*args, commit_evidence_sink):
+        sinks.append(commit_evidence_sink)
+        return keep(*args)
+
+    monkeypatch.setattr(module, "run_visual_episode", observe)
+    outcome = module.run_pilot_visual_worker(**kwargs, commit_evidence_sink=recorder)
+    assert sinks == [recorder] and len(received) == 1
+    assert calls.count("episode") == 1
+    assert outcome.outcome.executed_actions == 0
+    repo, job = current_job()
+    assert repo.list_leases(job.run_id)[0].released_at is not None
+    evidence = tmp_path / "no-native-gate.json"
+    recorder.seal(evidence)
+    assert json.loads(evidence.read_bytes())["available"] is False
