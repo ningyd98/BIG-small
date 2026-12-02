@@ -1,0 +1,109 @@
+--- a/src/cloud_edge_robot_arm/research/protocol_generation.py
++++ b/src/cloud_edge_robot_arm/research/protocol_generation.py
+@@ -20,11 +20,11 @@
+ import signal
+ import stat
+ import threading
+ import time
+ from collections.abc import Callable, Iterator
+-from contextlib import ExitStack, contextmanager
++from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
+ from copy import deepcopy
+ from dataclasses import asdict
+ from pathlib import Path
+ from typing import Any, cast
+
+@@ -1824,10 +1824,51 @@
+         raise
+     terminal("RETURNED", action_id=result.action_id)
+     return result
+
+
++def _offline_teacher_capture_scope(
++    backend: Any, robot: Any, scene: Any, *, active_wall_owner: bool
++) -> AbstractContextManager[None]:
++    """Keep the offline teacher's explicit frames and skip its unread cache updates."""
++    if not active_wall_owner or scene.scene_parameters.get("depth_noise_m") != 0.0:
++        return nullcontext()
++
++    from cloud_edge_robot_arm.simulation.mujoco.backend import MuJoCoPhysicsBackend
++    from cloud_edge_robot_arm.simulation.mujoco.camera import MuJoCoRGBDCamera
++    from cloud_edge_robot_arm.simulation.mujoco.skill_robot import MuJoCoSkillRobot
++
++    if type(backend) is not MuJoCoPhysicsBackend or type(robot) is not MuJoCoSkillRobot:
++        return nullcontext()
++    if (
++        type(backend._camera) is not MuJoCoRGBDCamera
++        or backend._sensor_noise_std_m != 0.0
++        or backend._execution_guard_used
++        or backend._sensor_capture_on_demand
++        or backend._step_capture_active
++        or backend._operation_observer is not None
++        or backend._step_observer is not None
++        or backend._actuator_observer is None
++        or robot._visual_servo_session is not None
++        or getattr(robot, "_training_approach_context", None) is not None
++        or getattr(backend, "_training_slot_meter", None) is not None
++        or getattr(backend._camera, "_training_slot_meter", None) is not None
++    ):
++        return nullcontext()
++    frame = backend._sensor_frame
++    if (
++        frame is None
++        or not frame.rgb
++        or not frame.depth
++        or frame.captured_at is None
++        or frame.episode_id != backend._episode_id
++        or frame.sim_time_s != backend.get_sim_time()
++    ):
++        return nullcontext()
++    return backend.sensor_capture_on_demand()
++
++
+ def _collect_physical(
+     plan: dict,
+     output: Path,
+     *,
+     wall_lease: object | None = None,
+@@ -1989,22 +2030,30 @@
+                             "actual injected fault did not finish within locked duration"
+                         )
+                 # T5 installs the original sole observer; do not nest observers.
+                 recovery_start = backend.total_physics_steps
+                 recorder = EpisodeRecorder()
+-                outcome = run_teacher_episode(
++                robot = MuJoCoSkillRobot(backend)
++                with _offline_teacher_capture_scope(
++                    backend,
++                    robot,
+                     scene,
+-                    MuJoCoSkillRobot(backend),
+-                    recorder,
+-                    settle_steps=0,
+-                    physical_observer=record,
+-                    action_observer=lambda event: actions.append(dict(event)),
+-                    **(
+-                        {"execution_checkpoint": checkpoint, "dispatch_action": dispatch_action}
+-                        if owner is not None else {}
+-                    ),
+-                )
++                    active_wall_owner=owner is not None
++                    and plan.get("wall_contract") == _V3_WALL_CONTRACT,
++                ):
++                    outcome = run_teacher_episode(
++                        scene,
++                        robot,
++                        recorder,
++                        settle_steps=0,
++                        physical_observer=record,
++                        action_observer=lambda event: actions.append(dict(event)),
++                        **(
++                            {"execution_checkpoint": checkpoint, "dispatch_action": dispatch_action}
++                            if owner is not None else {}
++                        ),
++                    )
+             commands = backend.command_records
+             events = backend.fault_records
+     except BaseException as exc:
+         if wall_lease is None:
+             if not isinstance(exc, Exception):
