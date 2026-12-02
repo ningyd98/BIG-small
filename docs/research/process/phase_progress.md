@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 GPT‑6.2 Sol 真实过期拒绝。** 实际发出一笔双图请求，回包时云帧年龄 6.865 秒。经停稳状态的受控等待与本地重拍，原门在云帧 10.826 秒、本地帧 0.318 秒时拒绝。两个独立冷读验证零后缀派发，物块仍由夹爪持稳且位于目标区外。首次付费开关缺失的启动无预算消耗，原失败保留。正式在线 G4 无新增。[真实请求与物理终态](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-one-live-sol62-expired-refusal-20261202/step-report.md)
+
 **2026-12-02 B0 来源校验的实时余量。** 两个新 SQLite 软件作业实测活动检查每次重读并哈希 53 项来源，完整 WAIT 各 212 次。清单核验之外的角色计算只有 0.267–0.277 毫秒，纯内存候选未达试验门。原生 984569 即使按独占分量扣除全部来源开销，其余仍有 208.326 毫秒，原门为 33.333 毫秒。[实测与边界](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-owner-source-audit-20261202/step-report.md)
 
 **2026-12-02 G4 原池 0012 双判据拒绝。** 原实跑方向净位移 4.617 毫米低于 5 毫米。教师窗口另有右指滑动关节连续十步越界。两个独立冷读结果一致，0012 保留一次失败并按许可停批。原池七组通过、五组失败、188 未分配，正式在线零。[实跑及双判据物理复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0012-20261202/step-report.md)
