@@ -1,0 +1,63 @@
+--- a/src/cloud_edge_robot_arm/simulation/mujoco/backend.py
++++ b/src/cloud_edge_robot_arm/simulation/mujoco/backend.py
+@@ -11,0 +12 @@
++from datetime import UTC, datetime
+@@ -129,0 +131,43 @@
++def _capture_end_frame(frame: Any) -> Any:
++    if type(frame) is not SensorFrame or len(vars(frame)) != 16:
++        return _operation_detach(frame)
++    if (
++        type(frame.frame_id) is not str
++        or type(frame.sim_time_s) is not float
++        or type(frame.width) is not int
++        or type(frame.height) is not int
++        or type(frame.depth) is not tuple
++        or not frame.depth
++        or type(frame.object_detections) is not list
++        or frame.object_detections
++        or type(frame.latency_ms) is not float
++        or type(frame.ground_truth_used_for_control) is not bool
++        or any(value is not None and type(value) is not bytes for value in (frame.rgb, frame.valid_mask))
++        or any(
++            value is not None and type(value) is not str
++            for value in (frame.scene_id, frame.episode_id, frame.calibration_version)
++        )
++        or any(
++            type(values) is not tuple or any(type(value) is not float for value in values)
++            for values in (frame.intrinsics, frame.camera_to_world)
++        )
++        or (
++            frame.captured_at is not None
++            and (type(frame.captured_at) is not datetime or frame.captured_at.tzinfo is not UTC)
++        )
++    ):
++        return _operation_detach(frame)
++    depth = []
++    for value in frame.depth:
++        if type(value) is not float:
++            return _operation_detach(frame)
++        depth.append(value)
++    # Native depth leaves are immutable and the original operation keeps their identities.
++    # A private shell lets the ordinary conversion continue to detach all other fields.
++    shell = object.__new__(SensorFrame)
++    object.__setattr__(shell, "__dict__", vars(frame) | {"depth": ()})
++    payload = {name: _operation_detach(value) for name, value in asdict(shell).items()}
++    payload["depth"] = tuple(depth)
++    return MappingProxyType(payload)
++
++
+@@ -165 +209,13 @@
+-        object.__setattr__(self, "result", _operation_detach(self.result))
++        result = self.result
++        if self.kind == "CAPTURE" and self.phase == "END" and type(result) is dict:
++            frozen = MappingProxyType({
++                key: (
++                    _capture_end_frame(value)
++                    if type(key) is str and key == "sensor_frame"
++                    else _operation_detach(value)
++                )
++                for key, value in result.items()
++            })
++        else:
++            frozen = _operation_detach(result)
++        object.__setattr__(self, "result", frozen)

@@ -1,0 +1,70 @@
+--- a/src/cloud_edge_robot_arm/vision/worker_owner.py
++++ b/src/cloud_edge_robot_arm/vision/worker_owner.py
+@@ -11,0 +12 @@
++import threading
+@@ -252,0 +254,13 @@
++@dataclass(frozen=True)
++class _SourceReference:
++    lexical_root: Path
++    root_chain: tuple[Path, ...]
++    resolved_root: Path
++    pins: tuple[tuple[str, str], ...]
++    required: frozenset[str]
++    files: tuple[tuple[Path, tuple[Path, ...], bytes], ...]
++
++
++_source_reference = threading.local()
++
++
+@@ -263,0 +278,2 @@
++    previous: _SourceReference | None = getattr(_source_reference, "value", None)
++    _source_reference.value = None
+@@ -267 +283,7 @@
+-    if any(path.is_symlink() for path in (lexical_root, *lexical_root.parents)):
++    original_root = lexical_root
++    root_chain = (
++        previous.root_chain
++        if previous is not None and previous.lexical_root == original_root
++        else (original_root, *original_root.parents)
++    )
++    if any(path.is_symlink() for path in root_chain):
+@@ -280,6 +302,20 @@
+-    for name, digest in copied.items():
+-        relative = PurePosixPath(name)
+-        if str(relative) != name or "\\" in name or relative.is_absolute():
+-            raise ValueError("canonical relative source path required")
+-        path = lexical_root / name
+-        if any(part.is_symlink() for part in (path, *path.parents)):
++    pins = tuple(copied.items())
++    if previous is not None and (
++        previous.lexical_root != original_root
++        or previous.resolved_root != lexical_root
++        or previous.pins != pins
++        or previous.required != required_paths
++    ):
++        previous = None
++    verified = []
++    for index, (name, digest) in enumerate(pins):
++        if previous is None:
++            relative = PurePosixPath(name)
++            if str(relative) != name or "\\" in name or relative.is_absolute():
++                raise ValueError("canonical relative source path required")
++            path = lexical_root / name
++            chain = (path, *path.parents)
++            reference = None
++        else:
++            path, chain, reference = previous.files[index]
++        if any(part.is_symlink() for part in chain):
+@@ -289,2 +325,10 @@
+-        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+-            raise ValueError("current source bytes differ from registered source")
++        source_bytes = path.read_bytes()
++        if reference is not None and source_bytes == reference:
++            verified.append((path, chain, reference))
++        else:
++            if hashlib.sha256(source_bytes).hexdigest() != digest:
++                raise ValueError("current source bytes differ from registered source")
++            verified.append((path, chain, source_bytes))
++    _source_reference.value = _SourceReference(
++        original_root, root_chain, lexical_root, pins, required_paths, tuple(verified)
++    )
