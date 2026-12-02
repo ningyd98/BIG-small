@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G3 带标记被动积分。** 当前后端逐步完成 1,200 步，模拟 5.000 秒，实际 21.413 秒，未达到 1:1 实时。21 帧均识别 ID7，物块最大偏移 0.109 毫米，零外部命令、零云，逐步无硬安全事件。两个冷读一致，正式 G3 无新增。[原生采集与逐步复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-family-collection-entry-20261202/step-report.md)
+
 **2026-12-02 当前 Python 增量与 SQLite 夹具。** 当前树收集 5,191 项，74 项新增或重新参数化节点首次有三个投影夹具收集错误。修正后正反序各 12 项通过，增量为 68 通过、6 个后端跳过，六项对应 SQLite 均通过。显式数据根的两个真实 RGB-D 节点仍缺完整部署。[测试与数据回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-projection-fixture-root-fix-20261202/step-report.md)
 
 **2026-12-02 G3 带标记资产加载核验。** 当前 MuJoCo 对照原模型及开发覆盖两组，各比较 449 项加载字段，最大差为 0。四份模型局部夹爪几何均通过，开发顶视匹配静态实拍。原 pilot 编译器、校准采集入口和应用校准索引入口均拒绝此开发配方作为正式动作依据。双读一致，0 作业、0 积分、0 云，正式 G3 无新增。[加载对照与三道原准入](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-family-recipe-bridge-20261202/step-report.md)
