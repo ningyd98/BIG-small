@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 B0 SQLite 完整行复用与原生复测。** 新增和既有定向回归共 237 通过、8 跳过。两组原生大行软件对照的次读由约 46.5 毫秒降至 0.30 至 0.36 毫秒。原生新场景实际保留 74 次 SQLite 读取，计时区无重复历史回放，八步为 0.494 秒，仍未达到 33.333 毫秒实时门。零云、零动作，正式 B0 计入零组。[软件与原生复测](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sqlite-bootstrap-exact-row-replay-20261202/step-report.md)
+
 **2026-12-02 B0 八步原生分量测量。** 新的独立排重场景完成 120 步落稳和单批八步 WAIT。真实同一修订 bootstrap 严格读取 74 次，占 3.845 秒批墙钟的 87.5%，也是八个逐步区间的最大分量。诊断零动作、零故障、零云请求，正式 B0 计入零组。[原生试次与独立复核](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-wait-eight-step-profile-20261202/step-report.md)
 
 **2026-12-02 G3/P7 冻结 v10 整组只读复验。** 55,583 份原文件逐件匹配，完整入口读回 11,109 帧和 6,240 步，输出与三份历史读者一致。首组四个动作返回后在 LIFT POST 停止，资格仍为 UNKNOWN，其他八组未运行。首轮 240 秒外部超时及后续 467.31 秒完整结果分别保留。[完整读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-p7-originals-admission-20261202/step-report.md)

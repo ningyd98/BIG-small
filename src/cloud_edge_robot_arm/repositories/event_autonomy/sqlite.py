@@ -38,6 +38,18 @@ from cloud_edge_robot_arm.repositories.event_autonomy.protocol import (
     local_event_repository,
 )
 
+_BOOTSTRAP_COLUMNS = (
+    "bootstrap_id",
+    "job_id",
+    "run_id",
+    "episode_id",
+    "revision",
+    "definition_hash",
+    "record_hash",
+    "payload_json",
+)
+_BOOTSTRAP_COLUMN_TYPES = (str, str, str, str, int, str, str, str)
+
 
 def _iso_now() -> str:
     return datetime.now(UTC).isoformat()
@@ -120,6 +132,7 @@ class SQLiteEventAutonomyRepository:
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._write_lock = Lock()
         self._visual_supervision_verified_bytes: dict[str, tuple[Any, ...]] = {}
+        self._verified_bootstrap_row: tuple[sqlite3.Connection, tuple[Any, ...], str] | None = None
         self._create_schema()
         self._migrate_schema()
         with self._conn:
@@ -277,7 +290,9 @@ class SQLiteEventAutonomyRepository:
                 self._visual_store_supervision_locked(result.record)
             return result
 
-    def _visual_bootstrap_locked(self, bootstrap_id: str) -> VisualBootstrapRecord | None:
+    def _visual_bootstrap_locked(
+        self, bootstrap_id: str, *, reuse_verified_read: bool = False
+    ) -> VisualBootstrapRecord | None:
         from cloud_edge_robot_arm.repositories.event_autonomy.visual_bootstrap import (
             VisualBootstrapRecord,
         )
@@ -286,8 +301,27 @@ class SQLiteEventAutonomyRepository:
             "SELECT * FROM visual_bootstraps WHERE bootstrap_id=?", (bootstrap_id,)
         ).fetchone()
         if row is None:
+            if reuse_verified_read:
+                self._verified_bootstrap_row = None
             return None
-        record = VisualBootstrapRecord.from_json(row["payload_json"])
+        identity = tuple(row[key] for key in _BOOTSTRAP_COLUMNS)
+        raw = identity[-1]
+        can_reuse = (
+            reuse_verified_read
+            and tuple(type(value) for value in identity) == _BOOTSTRAP_COLUMN_TYPES
+        )
+        if can_reuse:
+            verified = getattr(self, "_verified_bootstrap_row", None)
+            if verified is not None and verified[0] is self._conn and verified[1] == identity:
+                # Replay only detached history with identical SQL columns. Each caller gets
+                # a new record, and live lease/clock checks remain in the worker.
+                record = object.__new__(VisualBootstrapRecord)
+                object.__setattr__(record, "_json", verified[2])
+                return record
+        if reuse_verified_read:
+            self._verified_bootstrap_row = None
+
+        record = VisualBootstrapRecord.from_json(raw)
         definition = record.definition
         expected = (
             definition.bootstrap_id,
@@ -298,20 +332,13 @@ class SQLiteEventAutonomyRepository:
             definition.digest(),
             record.digest(),
         )
-        actual = tuple(
-            row[key]
-            for key in (
-                "bootstrap_id",
-                "job_id",
-                "run_id",
-                "episode_id",
-                "revision",
-                "definition_hash",
-                "record_hash",
-            )
-        )
-        if actual != expected:
+        if identity[:-1] != expected:
             raise ValueError("bootstrap indexed source differs")
+        if can_reuse and type(record) is VisualBootstrapRecord:
+            canonical = record.to_json()
+            self._verified_bootstrap_row = (
+                self._conn, identity, raw if raw == canonical else canonical
+            )
         return record
 
     def _visual_store_bootstrap_locked(self, record: VisualBootstrapRecord) -> None:
@@ -384,7 +411,7 @@ class SQLiteEventAutonomyRepository:
     def get_visual_bootstrap(self, bootstrap_id: str) -> VisualBootstrapRecord | None:
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN")
-            return self._visual_bootstrap_locked(bootstrap_id)
+            return self._visual_bootstrap_locked(bootstrap_id, reuse_verified_read=True)
 
     def transition_visual_bootstrap_if_current(
         self, *, request: VisualBootstrapTransitionInput
@@ -3282,3 +3309,4 @@ class SQLiteEventAutonomyRepository:
 
     def close(self) -> None:
         self._conn.close()
+        self._verified_bootstrap_row = None
