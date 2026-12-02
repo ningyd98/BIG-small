@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G3 双门盲回放。** 同一 T8a 软件归档在两个可能的在线契约下分别得到 `VALID` 和 `INVALID`。新软件入口让 B3 与 JOINT 使用同样的候选和盲输入摘要，评分端再合并独立标签。盲回放和标签复核均双读一致，模拟 FINAL 未获准入，正式 G3 零新增。[配对软件回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-gate-source-integration-20261202/step-report.md)
+
 **2026-12-02 Harness 离线 CLI。** 旧 wheel 清洁安装的契约、状态机和游标通过，控制台及模块入口缺失。候选重新装入全新环境，`bigsmall demo` 与 `python -m cloud_edge_robot_arm demo` 从仓库外实测四份 JSON 一致，无凭据或网络。两种帮助和三类错误参数均核验，10 项定向软件测试通过。[安装与 CLI 回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-harness-offline-cli-20261202/step-report.md)
 
 **2026-12-02 G3 标记表面深度。** 五份冻结 RGB-D 两次盲读一致。实际 LIFT POST 两个颜色分量分别有 8 和 9 个像素符合 10 毫米描述阈值，另一个前景像素比预测表面近 202.098 毫米。正确 ID7 旁的投影外干扰块被隔离，深度相容的外物仍然不可辨。原 LIFT 身份保持 `UNKNOWN`，正式 G3 无新增。[逐像素与对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/step-report.md)
