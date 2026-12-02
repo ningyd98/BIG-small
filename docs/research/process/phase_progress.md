@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 B0 来源校验的实时余量。** 两个新 SQLite 软件作业实测活动检查每次重读并哈希 53 项来源，完整 WAIT 各 212 次。清单核验之外的角色计算只有 0.267–0.277 毫秒，纯内存候选未达试验门。原生 984569 即使按独占分量扣除全部来源开销，其余仍有 208.326 毫秒，原门为 33.333 毫秒。[实测与边界](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-owner-source-audit-20261202/step-report.md)
+
 **2026-12-02 G4 原池 0012 双判据拒绝。** 原实跑方向净位移 4.617 毫米低于 5 毫米。教师窗口另有右指滑动关节连续十步越界。两个独立冷读结果一致，0012 保留一次失败并按许可停批。原池七组通过、五组失败、188 未分配，正式在线零。[实跑及双判据物理复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0012-20261202/step-report.md)
 
 **2026-12-02 B0 采帧候选原生复测。** 两棵隔离树各 185 项同节点通过。新场景 984569 的八步 WAIT 由原 worker 执行，实际核验 53 项来源。批末采帧结束通知为 27.338 毫秒，整批 394.091 毫秒，超过 33.333 毫秒。当前最大分量为角色来源核验 185.765 毫秒，正式 B0 无新增。[原生时标与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-capture-float-native-20261202/step-report.md)
