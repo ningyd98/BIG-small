@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-03 B0 密封源码加载。** 两份独立 570 文件源码包逐字节一致。兼容入口密封加载 145 个项目模块，原生只读预检加载 150 个，普通角色和 53 项来源检查均通过。隔离磁盘替换后，封印仍执行原字节，来源守卫仍拒绝磁盘变化。虚拟路径的真实角色拒绝已保留，现行磁盘核验和租约条件尚在，正式 B0 无新增。[实际入口、反证和冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sealed-import-runtime-20261203/step-report.md)
+
 **2026-12-03 B0 采帧冻结候选的原生八步。** 当前候选真实 GPT‑6.2 Sol 名义复验四次均命中物块和目标区，双读一致。新种子 984576 在 4,848 项几何中通过排重，经原 worker 实跑八步一次。整批 347.308 毫秒，批末采帧结束通知 8.249 毫秒，整批仍超出 33.333 毫秒门。原生时段零云和零动作，正式 B0 无新增。[实跑、读回与三次预检失败](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sensor-frame-freeze-native-20261203/step-report.md)
 
 **2026-12-02 G3 带标记被动积分。** 当前后端逐步完成 1,200 步，模拟 5.000 秒，实际 21.413 秒，未达到 1:1 实时。21 帧均识别 ID7，物块最大偏移 0.109 毫米，零外部命令、零云，逐步无硬安全事件。两个冷读一致，正式 G3 无新增。[原生采集与逐步复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-family-collection-entry-20261202/step-report.md)

@@ -1,0 +1,30 @@
+{
+  "planner": "gpt-6.2-astra",
+  "round": "round-proposal-b0-sealed-scenario-receipt-20261203",
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sealed-import-runtime-20261203/plan.json": "38e43a7a76a3f0ed410be07fbe6d0635471917e8d7eae49ced82a0e045f04879",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sealed-offline-endpoint-20261203/plan.json": "1f09be98ebb5c1c0b62ad1fbe6cab7ce50ee5bcf87e7a0f28fd76a9a7525fe33",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sealed-import-runtime-20261203/probe_project_load.py": "ed37a8e25ff8c669c3f2c9ba05a757b29633a9f6c1b81ca0c563ac8cb8a6de05",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sealed-import-runtime-20261203/probe_successor.py": "3feb063c4c3a6a715d85df272715966d961aeb7652eb35eb5ea81a1039bca780",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sealed-import-runtime-20261203/sealed_python.py": "1a600a33464bf52989632c21ca2142b10f233628b6e4e69d63dde4fb5deb975e",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-sensor-frame-freeze-01/variant-b/src/cloud_edge_robot_arm/contracts/models.py": "144c14056d9f7e640a60b1fd8cfd5d99009afc0ffd76c416df713f62b3cc647c",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-sensor-frame-freeze-01/variant-b/src/cloud_edge_robot_arm/simulation/models.py": "35099db3aa50672ccc915431632fad464c62f5c64a47f393a02e560e848b26dc",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-sensor-frame-freeze-01/variant-b/src/cloud_edge_robot_arm/research/pilot_worker.py": "81dd1d02e4b264adba731eec07d6921042f933b795af4e68726e29f03b7ee3e2",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-01/archive-a.zip": "a85353c6bfa4234fd5eda749fc3957f6fa0c49cdaf8e75b6e8ec7fe25fbc588a",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-01/archive-b.zip": "a85353c6bfa4234fd5eda749fc3957f6fa0c49cdaf8e75b6e8ec7fe25fbc588a",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-01/probe-plain-a.stderr": "df47813e59767a1492af9b8e58908630050e9befbbb0d79aa1ee08fe17648acf",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-01/probe-plain-a.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-01/probe-plain-a.exit.json": "177a10d03fcba38288d7c6bc8434ef5760efb3ea604ea16c2ea4312cb372bdcb",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-02/archive-a.zip": "a85353c6bfa4234fd5eda749fc3957f6fa0c49cdaf8e75b6e8ec7fe25fbc588a",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-02/archive-b.zip": "a85353c6bfa4234fd5eda749fc3957f6fa0c49cdaf8e75b6e8ec7fe25fbc588a",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-02/probe-plain-a.stderr": "6bf2c0ed74e9572212f6b00a9d1c3ef7c3b35923727d74512e89b8cf880333f3",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-02/probe-plain-a.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-sealed-import-runtime-02/probe-plain-a.exit.json": "1fe14198f5ceb5193d308a6c174617fc92c4c20046d371cde2792027401ea429"
+  },
+  "steps": [
+    "第二轮普通进程完成前置验证及实际场景构造，在 measure_core 第246行收集回执时对 PhysicalScenarioConfig 调用不存在的方法。首两轮原件及失败入口逐件固定，未获得密封真实入口测量。",
+    "仅在新私有研究入口替换唯一的 sha(scenario.model_dump_json().encode())，用专用只读回执函数取得 dataclasses.asdict(scenario)。其中 object_pose、target_region_pose 是精确的 contracts.models.Pose (Pydantic)，asdict 深拷贝后仍是模型；只对这两个具名叶核对类型并转 model_dump(mode=\"json\")，其他叶须已经是相应 JSON 基本类型。按 sort_keys=True、allow_nan=False、separators=(\",\",\":\"), ensure_ascii=False 产生 UTF-8，取 SHA256。不得使用 default=str、任意对象方法分派或产品类 monkeypatch。",
+    "保留原入口文件，在私有生成入口中检查原文件 SHA、目标函数和唯一 AST/文本节点，核对代码差仅新增回执函数和此调用；普通/密封路径用同一实现。预检以真实已构造同一 scenario 两次编码，核验全部 dataclass 字段及两个 Pose 的值，独立回读 canonical JSON，NaN须拒绝。同步验证原 XML 和场景前后无修改，记录原文件、私有入口和规范字节 SHA；原失败未产生的 scenario_sha256 不得回填。",
+    "使用新私有目录，承接上轮端点守卫及五负控，回执只公开端点指纹。保留既有570件、逐次worker源校验、零网络审计、零 secret/付费/物理/任务；重新执行父计划规定普通和密封检查并独立冷读。新失败保留另立计划。"
+  ]
+}
