@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G4 原池 0006/0007 续跑。** 原序两组均达到放置和墙钟判据。故障至终态上界分别为 31.906 和 36.051 秒，放稳 2.163 和 2.158 模拟秒；两组各有两次逐字节一致的独立冷读。原五组同期留存文件复核一致，账本现有五组开发成功、两组失败、193 组未分配，正式在线 G4 计数仍为零。[续跑与原件摘要](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-resume-20261202/step-report.md)
+
 **2026-12-02 G4 0005 超时原件复算。** 两次冷读一致。0005 的接近目标与登记坐标相符，冻结模型有静态逆运动学解。实际轨迹末尾一秒持续指尖接触，第二关节跟踪残差为 0.158 弧度；接触力和动态 FK 时刻仍未判定。原池五条分配和原件核验一致。[只读对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-approach-timeout-20261202/step-report.md)
 
 **2026-12-02 G4 原池首批离线实跑。** 0004 在负 Y 目标移动故障后 34.282 秒内完成，释放后放稳 2.167 模拟秒。0005 在 `APPROACH` 技能处超时，未完成放置，按批次规则停止。两组各有两次一致的独立读回。原池累计三次开发成功、两次失败、195 槽未分配，正式在线 G4 样本新增零。[首批运行与证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-batch-20261202/step-report.md)
