@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-02 G4 原池 0011 安全拒绝。** 正常执行后两次冷读均为 `FAILED`。右指滑动关节在 `APPROACH` 连续十一物理步超限，峰值为 40.469 毫米，允许上界 40.100 毫米。末态物块距目标区中心 4.480 毫米、放稳 2.158 模拟秒。批次停在 0011，原池为七组开发成功、四组失败、189 未分配，正式在线 G4 仍为零。[实跑与复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0011-20261202/step-report.md)
+
+**2026-12-02 B0 采帧记录的实际耗时。** 两次历史八步 WAIT 的批末采帧结束通知分别占 81.303 和 80.407 毫秒，单项即超过 33.333 毫秒预算。两套真实顶视帧、逐步边界和线程时标均经两个独立冷读重建。此次未增加原生运行、云调用或正式 B0 计数。[时标和采帧原件复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-monitor-floor-20261202/step-report.md)
+
 **2026-12-02 GPT‑6.2 Sol 抓持后恢复。** LIFT 前的真实场景门拒绝使后端命令保持 258。重拍并实发一次请求，6.211 秒帧龄处下发恢复，四项未完成动作均通过。两次独立冷读确认闭爪一次、抓取重提零，方块放稳 2.163 模拟秒。故障至首次放稳为 8.183 墙钟秒，正式在线 G4 新增零。[实跑与原件指纹](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-sol62-grasp-prefix-20261202/step-report.md)
 
 **2026-12-02 G4 原池 0008–0010。** 0008 和 0009 放稳，故障至终态墙钟上界分别为 35.918 和 35.769 秒。0010 后续动作完成，但故障窗口内只沿指定方向移动 3.362 毫米，未达登记的 5 毫米门槛，按原规则停止批次。三个结果均经两次独立冷读。原池累计七组开发成功、三组失败、190 未分配，正式在线仍为零。[批次与诊断](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/step-report.md)

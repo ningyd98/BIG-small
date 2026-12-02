@@ -1,0 +1,34 @@
+{
+  "author_model": "gpt-6.2-astra",
+  "sections": {
+    "初始证据": "批次运行入口的隔离加载与许可读取已生成1403字节回执，读取入口的原回执为0字节。外层审计强制访问只属于运行入口的 sys.modules[\"run_resume\"]，据报告抛出 KeyError，读取入口自身于此前已加载。空回执不证明控制通过。逐字节保留原两份输出及保存的真实异常；若原工具stderr尚未落盘，记录工具来源与捕获方式，补存原文并独立计算散列，不模拟或改造历史错误。",
+    "限定修复": "只新增/修正外层只读探针。独立冻结每入口所需依赖表：二者均需来自旧批次的 batch_gate、run_batch 及当前批次的 batch_permit；仅 run_permitted_batch 另需指定恢复轮 run_resume。各自用明确键索引并核对真实 __file__ 的已审核规范绝对路径、原始模块SHA，禁止只过滤 sys.modules 中偶然存在的模块、人工预导入缺项或跳过真正必需的键。对读取入口，报告是否意外载入 run_resume 以揭示来源变化。禁止修改两个生产入口、batch_permit、source-amendment.sha256、许可/H5 和既有回执。",
+    "验证与反例": "在全新私有派生目录，分别用相同真实 .venv/bin/python -I -B 启动两个全新进程，清除 PYTHONPATH，runpy.run_path(<绝对入口>, run_name=\"isolated_import_probe\")，严禁 __main__、run、verify、execute。分别核对原/新两份确切已批准许可、digest、H5和原绑定输出目录。严格记录模块、解释器、隔离标志、源散列、退出码和新回执。负控用假的cwd同名模块确认不能覆载；在仅针对派生数据的测试中删真正所需模块或换来源必须拒绝；原错表拿读取入口应重现审计层拒绝；错许可digest须拒绝。两个独立进程的模块清单可不同，必须各自满足明确表。不得将空文件或进程退出0单独计通过。",
+    "验收": "受保护文件包括所有运行源码、修订散列、原计划、原输出与十条账本，前后原字节一致，未创建试次目录、allocation、模拟器、renderer或云请求。依据控制结果另行评估之前准入计划剩余条件；本轮仅修审计，遇新失败留证另订Astra。"
+  },
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/run_permitted_batch.py": "e4d1e24be9be0ef24cf6bc67a016dffbf69c7e33af6e268546325476fd8561ae",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/read_permitted_trial.py": "b45543b8b6fe9581e24b196fa9e8d9c964025b253997fc279e8672ff90a2210d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/batch_permit.py": "8fcc6ff21eb5d3a9c82c314e28b24a4fada855f6620d066b5fcfa1aef4909156",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/plan.json": "8bd086be475a515d3f518573289da9865b0c37b079f16f62d4703e6cb536c99e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-batch-20261202/batch_gate.py": "85bdc605652ae00c795e2e21727c1ff1b8516a34fd7e7d910b56dd6f1cafb865",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-batch-20261202/run_batch.py": "0d4bc6dfca169fa091225ef2e6890a4c0902eb1f42a6061f0f817135cd4eccff",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-resume-20261202/run_resume.py": "56d56b03e5b4060ad004c34502fff9e9242e0141c91c8b65abf1f537f1b903bf",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0011-20261202/plan.json": "c987ea055f1a95cea4b0ba24e5203e6c3950f76c63295b6199c39c71aacc631a",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/source-amendment.sha256": "78bb53af9ec675da4b6070d1fbffcda1a33da9812a7b9785dba37ae83b953507",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/source-amendment.patch": "a85fada1a6cf375011a51bd527dbf8c7c38b0355b7a7a04d1f8f7dd44a6e9dd5",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/run_permitted_batch.import.json": "280eb9ba8cfc3b62288a429e87c83ea4d1d134cca35172c36da45579ceb0ba72",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/read_permitted_trial.import.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0001-attempt-1.json": "03b2d58ba30c3d50c853627b3515dde6210386dc80e47e163640bbb05af975d6",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0009-attempt-1.json": "74da87c314f3df00f2dfa90558ae276d810e5fc96c6f68dd032c5be65b6d4e24",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0003-attempt-1.json": "aaa526646b57100478b5f786fb3bc6325f59bfabf7d1c38e48cb791dc6432d5f",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0002-attempt-1.json": "86cb787c4238b0361bfc4b14d2e8355bb8801f367b8da591d76fe0ebe0f5d4ee",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0006-attempt-1.json": "2375fbd0c1bc90b71cfbada208ac719cd189afa95b4ffde8f9e35bc7186588fd",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0010-attempt-1.json": "01df834307928b6ceec1256544f5abf2c2281ce5a7f62b1092b15315776399a9",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0008-attempt-1.json": "94eaeb53b66cdf149cff1d66f4be1955f70719345a9c8d8a740154b841274525",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0005-attempt-1.json": "5857674ba869d0e0e247be5c48b7e9dfa20e5ea981c0352fb762486fa9719a3e",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0004-attempt-1.json": "13a8b030c4de0b072863e83221503f5fb32fee48e835af3e1164748699fda600",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0007-attempt-1.json": "f3fc9e934565b4a05bdf36e9d96604f4e172e497ab0795582db2f58e6fc554a7",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/probe-keyerror.stderr": "8fc969b1a458ce883fd4786527def45be7a9ae70d8d160febd05f71cfcd8ec3d"
+  }
+}

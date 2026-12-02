@@ -15,6 +15,11 @@ BATCH_PLAN = HERE / "plan.json"
 BATCH_SHA256 = "8bd086be475a515d3f518573289da9865b0c37b079f16f62d4703e6cb536c99e"
 RELEASES = {
     BATCH_PLAN: (BATCH_SHA256, AUTHORITY, CACHE / "g4-canonical-offline-batch-0008-01"),
+    HERE.parent / "round-proposal-g4-canonical-prefix-0011-20261202" / "plan.json": (
+        "c987ea055f1a95cea4b0ba24e5203e6c3950f76c63295b6199c39c71aacc631a",
+        AUTHORITY,
+        CACHE / "g4-canonical-prefix-0011-01",
+    ),
 }
 
 

@@ -1,0 +1,26 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "steps": [
+    "cold-b 退出 1；stderr 的 line 237 在已通过 WAIT 245–261、CAPTURE 2/243/244/261 后失败。operations_by_begin 返回 list[list[dict]]；wait_operations 通过 zip 返回 list[tuple[dict,dict]]。Python 的 list 和 tuple 即使所含字典逐字段相同也不相等。此前嵌套/相位修复及冻结账本仍适用。",
+    "只修改独立 reader 中 operations_by_begin 返回边界：依原 BEGIN 序返回 [(begin,end) for begin,end in indexed.values()]，保留内部组装、栈及二元解包校验；两个读取路径出口均为二元 tuple。tuple 固定配对结构，其中原始事件字典仍照原值读取。必须保留 all(pair in pairs for pair in raw_steps) 及现有所有 ID、帧、时标、CPU 和嵌套校验，不改为仅查 ID，也不修改原事件。",
+    "两份原始账本各在内存验证全部 17 个 WAIT 配对均为 tuple 并严格属于完整 261 项。复制一个真实 END 字典后改一个字段、保留 operation_id；该配对应被原成员检查拒绝。保留前轮八项畸形序列反证。用两个独立进程对两案分别完整冷读，输出新 cold-c/cold-d 的 stdout JSON、stderr、exit，要求 0、JSON 非空且两份字节一致；原 cold-a/b 原样保留。任何另一根因按 AGENTS.md 单独记录；零模拟器、云及正式新增。",
+    "前一计划中的 reader SHA 是当时许可修改文件的 preimage，本轮输入为嵌套修复后、cold-b 失败时的 reader；不能用当前 reader 替代初版，也不能以修改后的值回填旧清单。可在私有副本上逆向应用上一轮完整补丁、重算后与初版 SHA 核对；在逆向材料/重建尚未验证时，报告 preimage 指纹和可复原方法，不能声称已归档副本。已逐一比对前一计划除 reader 外的全部输入，摘要相同。本轮再保留修改前后 SHA 和可逆补丁。"
+  ],
+  "earlier_reader_preimage_sha256": "fa092d3ef8fc932485765479600bf2f9c66e23b584698867a7ebf6eb78755a44",
+  "cold_b_reader_sha256": "545c329d51ce2d3aeedf0ceeb30a378a8bdaca319d1c49c5deeff6bf23d9efc4",
+  "unchanged_previous_inputs_verified": 16,
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-monitor-floor-20261202/read_native_monitor.py": "545c329d51ce2d3aeedf0ceeb30a378a8bdaca319d1c49c5deeff6bf23d9efc4",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-monitor-floor-20261202/plan.json": "f81b52307543650a9b8258b42b76eea1b28f1a5368dac72911dfc7900b06a843",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-monitor-ledger-nesting-20261202/plan.json": "70433a2ac79fd0b2e934d4c07b9ee4f13ce0a13c7c28d120b3342dbc772ee16a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-monitor-ledger-nesting-20261202/plan.md": "234760e189175da7966f7b456c34a42228de10cb307e03f1fdced480bf6859a5",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-native-monitor-floor-01/cold-a.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-native-monitor-floor-01/cold-a.stderr": "442234a4820bb2bcd93617adaf84b297dea5eb329cdce68fe9e46c0cfccd384d",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-native-monitor-floor-01/cold-b.stderr": "1e3cffe0dbb82e62e4fafad719086c71f1e60f3219517a6a233e9dc5d65a64e4",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-native-monitor-floor-01/cold-b.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-native-monitor-floor-01/cold-b.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-bootstrap-exact-row-native-01/case/raw_episode_v3/allocation-ledger.json": "de5d7e7a367bf420c5f2d74dc29c39b0af2a4715bd391803ba6834e84b8a6e35",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-native-wait-eight-step-profile-01/case/raw_episode_v3/allocation-ledger.json": "76db79fa36cafe2eed2a3a0efa035e2cb8e6df4670ad6f94fcbb984b7a034539"
+  }
+}
