@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 B0 来源和 WAIT 复验。** 独立目录恢复对照发现无链接定位后的旧路径回退可以吞掉首次 `ELOOP`，来源候选已封存。WAIT 备用候选两树各 188 项通过、2 项后端不适用，真实 SQLite 中一次整行解析降为零。候选 WAIT 两组中位 64.435 和 63.991 毫秒，活动检查第一组未过计时门。该候选保留于试验树，正式 B0 仍无新增。[两类对照与计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-fresh-read-20261202/step-report.md)
+
 **2026-12-02 两个原 UTC 节点完整通过。** 原内存节点 1,886.435 秒退出 0，三个场景、唯一 JUnit 和清理均核对；此前原 SQLite 节点已通过。5,119 个原冻结节点按逐项复验回执对账为 5,111 通过和 8 跳过。六个跳过的适用后端已通过，两个真实 RGB-D 用例仍缺完整外部部署。[原节点和最终对账](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-complete-run-admission-20261202/step-report.md)
 
 **2026-12-02 B0 路径对象成本。** 两个真实软件作业完成 AB/BA 对照，活动检查均保留 53 次来源读取和哈希、两次实际租约核验。带探针的词法构造和祖先枚举约 8.3 毫秒，整体探针膨胀约 12 毫秒，候选净收益仍待无探针比较。[路径计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-worker-path-cli-20261202/step-report.md)

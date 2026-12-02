@@ -1,0 +1,52 @@
+--- a/src/cloud_edge_robot_arm/repositories/event_autonomy/visual_bootstrap.py
++++ b/src/cloud_edge_robot_arm/repositories/event_autonomy/visual_bootstrap.py
+@@ -336,7 +336,7 @@
+     definition_json: str
+     state_json: str
+     revision: int
+-    pending_claim_id: str | None
++    pending_claim: Mapping[str, str] | None
+     terminal_reason: str | None
+
+     @classmethod
+@@ -348,7 +348,7 @@
+             definition_json=canonical(body["definition"]),
+             state_json=canonical(body["state"]),
+             revision=body["revision"],
+-            pending_claim_id=pending["claim_id"] if pending is not None else None,
++            pending_claim=MappingProxyType(pending) if pending is not None else None,
+             terminal_reason=body["terminal_reason"],
+         )
+
+@@ -467,12 +467,16 @@
+         return self.definition.task_deadline_at
+
+     @property
+-    def pending_claim_id(self) -> str | None:
++    def pending_claim(self) -> Mapping[str, str] | None:
+         projection = self._current_read_projection()
+         if projection is not None:
+-            return projection.pending_claim_id
+-        pending = self.to_payload()["pending"]
+-        return cast(str, pending["claim_id"]) if pending is not None else None
++            return projection.pending_claim
++        return cast(Mapping[str, str] | None, self.to_payload()["pending"])
++
++    @property
++    def pending_claim_id(self) -> str | None:
++        pending = self.pending_claim
++        return pending["claim_id"] if pending is not None else None
+
+     @property
+     def terminal_reason(self) -> str | None:
+--- a/src/cloud_edge_robot_arm/vision/worker_runtime.py
++++ b/src/cloud_edge_robot_arm/vision/worker_runtime.py
+@@ -1755,7 +1755,7 @@
+         with self._lock:
+             self.validates_wait_policy(robot_state)
+             bootstrap = self.bootstrap
+-            pending = (bootstrap.semantic if self._local_mode else bootstrap.to_payload())["pending"]
++            pending = bootstrap.semantic["pending"] if self._local_mode else bootstrap.pending_claim
+             if (
+                 self._claims.get(claim_id) != "PLAN"
+                 or self.is_adopted
