@@ -4,6 +4,8 @@
 
 **2026-12-02 B0 初始化的外部 DDL 边界。** 外部连接在完整目录检查后删除一张表，现行初始化在本次读回前恢复，短路 CREATE 的对照仍缺表。独立测试还确认重复迁移 INSERT 保留触发器副作用。当前初始化行为已建立后续回归所需的基线。[目录与触发器对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sqlite-lease-connection-replacement-20261202/step-report.md)
 
+**2026-12-02 SQLite UTC 原节点进入第二段。** 同一 pytest 进程在 900.058 秒采样首次出现 `sqlite1`，确认已进入 UTC 向前偏移场景。第三段和完整 JUnit 仍待原进程运行，内存节点暂未启动。[第二段采样](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-complete-run-admission-20261202/second-stage.public.json)
+
 **2026-12-02 B0 角色源与租约拆分。** 两次等深源树对照确认，每次活动检查逐份读并哈希 53 个源文件，执行两次真实租约核验。独立 SQL 追踪记录 14 个真实连接，其中 8 个用于初始化。数据库被替换时的可见性尚需与基线逐步对照。原生场景与正式 B0 尚无新增。[角色来源](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-live-guard-post-projection-20261202/step-report.md) · [租约 SQL](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-current-lease-read-cost-20261202/step-report.md)
 
 **2026-12-02 UTC 提交后取证及完整试次。** SQLite 修订 4 返回域解码约 2.685 秒，真实公开读约 2.729 秒，两库回执与规范输出一致。独立内存 fixture 的两次初始记录读取均观察到真实内存锁。原 SQLite 节点以原三段和断言启动软件复验，外层窗口 3,600 秒。原内存节点等待 SQLite 完整终态。[局部取证](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-boundary-next-20261202/step-report.md) · [完整软件试次](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-complete-run-admission-20261202/plan.md)
