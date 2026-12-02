@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-02 UTC 严格解码字符串对照。** 精确内置字符串移除重复类型检查后，三对真实 SQLite 归档读取的合计 CPU 中位比为 0.847。六个进程各完成四次读取，锁分支、严格重演次数和输出摘要一致。原 SQLite UTC 节点已进入一次独立复验，内存节点仍待真实仓库的同源读取证据。[归档对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-exact-string-output-path-20261202/step-report.md) · [内存节点复验条件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-memory-exact-string-admission-20261202/plan.md)
+
+**2026-12-02 B0 软件租约活动检查。** 两份独立的 SQLite 软件夹具均在单次活动检查中完整读取 7 次大记录，解析各耗时约 5.9 毫秒，超过 4.167 毫秒单步预算。投影候选的 426 项源清单及 53 项 worker 来源均已核对。[活动检查](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-post-cache-wait-guard-components-20261202/step-report.md) · [试验源码](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-projection-manifest-scope-20261202/step-report.md)
+
 **2026-12-02 UTC local reader 的复用边界。** 静态复核仍无法证明跨请求保留严格校验结果安全可用。三个归档输入的内置字符串值占比均约 60%，这是数据形状盘点。原 UTC 节点仍未取得通过终态。[源码复核与归档计数](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-durable-reader-purity-review-20261202/step-report.md)
 
 **2026-12-02 B0 复用后的剩余校验。** 原试次逐调用重算了角色校验、其他活动检查、租约和记录回调的自身墙钟。两次关闭库软件对照确认，小字段属性读取仍各触发一次完整的约 1.09 MB JSON 解码。本阶段零新增原生步和云调用。[原件端点与对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-post-cache-wait-guard-components-20261202/step-report.md)
