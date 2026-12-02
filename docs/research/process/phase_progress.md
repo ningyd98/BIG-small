@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-02 SQLite UTC 冷读归因。** 两次完整冷副本一致，任务库和事件库共同的 13 条操作回执逐条匹配，最后一条为首次监督规划保留。两项 UTC 闭包仍无通过终态，内存节点正在执行唯一低频函数观测。[SQLite 冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-sqlite-cold-attribution-20261202/step-report.md) · [内存函数观测](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-supervision-observation-20261202/step-report.md)
+
+**2026-12-02 B0 同步等待与闭包 SQLite 终态。** 离线 15 次对照核实同步 WAIT 会阻止已就绪结果交付。两份真实 SQLite 软件夹具的单次来源检查中位耗时约 29.6 毫秒，超过 4.167 毫秒的单步实时预算。SQLite UTC 原节点 900.023 秒外部超时，未取得 JUnit。[B0 离线对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-wait-delivery-source-cost-offline-20261202/step-report.md) · [SQLite UTC 采样](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-sqlite-live-metadata-20261202/step-report.md)
+
 **2026-12-02 单节点通过和 B0 回复读回。** 终态发布确认超时原节点通过，原五项无结论已有三个后续通过结果。B0 回复离线重算得到有效抓放模板，实际 SQLite 未登记计划采纳，原帧至云适配器返回为 8.982 秒。内存 UTC 超时前最后一次持久发布为首段首次监督规划保留。[确认节点](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-remaining-20261202/step-report.md) · [B0 只读诊断](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-worker-timeout-readback-20261202/step-report.md) · [内存 UTC 只读定位](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-memory-cpu-20261202/step-report.md)
 
 **2026-12-02 B0 单次 MuJoCo 开发实跑。** 落稳后零指令复核通过，原 worker 向 GPT‑6.2 Sol 发出一条请求并收到响应。Worker 到达 120 秒上限后安全停机，未派发技能。独立复核 375 个物理样本，方块留在原位。七组离线请求限额对照通过，正式 B0 本次计入零组。[单次实跑](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-admission-20261202/step-report.md)
