@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-02 B0 角色源与租约拆分。** 两次等深源树对照确认，每次活动检查逐份读并哈希 53 个源文件，执行两次真实租约核验。独立 SQL 追踪记录 14 个真实连接，其中 8 个用于初始化。数据库被替换时的可见性尚需与基线逐步对照。原生场景与正式 B0 尚无新增。[角色来源](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-live-guard-post-projection-20261202/step-report.md) · [租约 SQL](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-current-lease-read-cost-20261202/step-report.md)
+
+**2026-12-02 UTC 提交后取证及完整试次。** SQLite 修订 4 返回域解码约 2.685 秒，真实公开读约 2.729 秒，两库回执与规范输出一致。独立内存 fixture 的两次初始记录读取均观察到真实内存锁。原 SQLite 节点以原三段和断言启动软件复验，外层窗口 3,600 秒。原内存节点等待 SQLite 完整终态。[局部取证](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-boundary-next-20261202/step-report.md) · [完整软件试次](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-complete-run-admission-20261202/plan.md)
+
 **2026-12-02 UTC 严格解码字符串对照。** 精确内置字符串移除重复类型检查后，三对真实 SQLite 归档读取的合计 CPU 中位比为 0.847。六个进程各完成四次读取，锁分支、严格重演次数和输出摘要一致。原 SQLite UTC 节点在 900.025 秒外部终止，未生成 JUnit，保持无结论。内存节点复验仍需真实仓库的同源读取证据。[归档对照和节点终态](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-exact-string-output-path-20261202/step-report.md) · [内存节点复验条件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-memory-exact-string-admission-20261202/plan.md)
 
 **2026-12-02 B0 软件租约活动检查。** 两份独立的 SQLite 软件夹具均在单次活动检查中完整读取 7 次大记录，解析各耗时约 5.9 毫秒，超过 4.167 毫秒单步预算。投影候选的 426 项源清单及 53 项 worker 来源均已核对。[活动检查](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-post-cache-wait-guard-components-20261202/step-report.md) · [试验源码](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-projection-manifest-scope-20261202/step-report.md)
