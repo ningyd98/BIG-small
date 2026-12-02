@@ -1,5 +1,11 @@
 # 阶段进度
 
+**2026-12-02 B0 批量深度掩膜校验。** 三帧原件、65,551 个位型及无 NumPy 回退产生相同结果。A→B、B→A 的完整同步采帧结束通知分别复测，六项各净省 12.549–13.167 毫秒并过软件门。原生实时门未复跑，正式 B0 无新增。[隔离候选与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-recording-critical-path-20261202/step-report.md)
+
+**2026-12-02 G4 原池 0013 只读资格与独立受力。** 原入口预检通过，未分配 0013。新开发故障净移 8.196 毫米，右指首次接触广义力 −0.917 N，开度随后减少。接近在 2,400 步截断，两指无越限。双冷读一致，原池 12 条分配与正式在线零新增。[实际测力与原池回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-readiness-after-0012-20261202/step-report.md)
+
+**2026-12-02 G3 历史原生时钟。** 两份 MOVE_ABOVE 原始快照在守卫区间两端各作两门复核。即时槽仍为 B3 有效、JOINT 未知，过期槽均拒绝，原独立标签分别有效和无效。区间宽 2.677、3.356 毫秒，精确提交时刻仍缺，正式计数维持原样。[真实来源的双读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-native-blind-source-20261202/step-report.md)
+
 **2026-12-02 G3 双门盲回放。** 同一 T8a 软件归档在两个可能的在线契约下分别得到 `VALID` 和 `INVALID`。新软件入口让 B3 与 JOINT 使用同样的候选和盲输入摘要，评分端再合并独立标签。盲回放和标签复核均双读一致，模拟 FINAL 未获准入，正式 G3 零新增。[配对软件回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-gate-source-integration-20261202/step-report.md)
 
 **2026-12-02 Harness 离线 CLI。** 旧 wheel 清洁安装的契约、状态机和游标通过，控制台及模块入口缺失。候选重新装入全新环境，`bigsmall demo` 与 `python -m cloud_edge_robot_arm demo` 从仓库外实测四份 JSON 一致，无凭据或网络。两种帮助和三类错误参数均核验，10 项定向软件测试通过。[安装与 CLI 回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-harness-offline-cli-20261202/step-report.md)

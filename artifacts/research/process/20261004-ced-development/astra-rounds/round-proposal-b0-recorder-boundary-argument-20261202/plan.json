@@ -1,0 +1,20 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "steps": [
+    "原始 baseline gate-a 退出 1。冻结 qualify 在行 203 调 boundary()，在行 222 调 boundary(result | {\"sensor_frame\": invalid})。新包装器只接受零参数，负控在创建事件前抛出 TypeError。失败发生于 A 侧门控，B 侧门控和正式计时尚未开始。保留 gate-a.stderr 及 stdout，未将测试入口错误误记为基线或候选性能结果。",
+    "修改仅限 bench_depth.py 的 measure 内两处：把 def boundary(): 改为 def boundary(captured=output):；BackendOperationBoundary 构造的 result 参数由 output 改为 captured。其余位置、事件编号、类型、时点、异常、闭包、full_factory 的 boundary() 调用均原样。原冻结 helper、A/B、candidate.patch、旧门控文件不可改写。",
+    "实施前复核全部输入 SHA；保存修复 diff，逐项核对只有上述两处。实际 gate A/B 在新的私有文件名（例如 gate-a-argfix、gate-b-argfix）运行相同 -I -B 命令，分别保存 stdout/stderr/退出码。验证无参数返回真实原帧、单参数替代确实到达缺失/无效 frame 的同一原始拒绝路径，并核对原 qualify 关于 COMPLETE/ABORTED 等断言；不可捕获或忽略 TypeError 取得通过。两个 gates 都通过才在新输出沿父轮预算继续软件计时；不改时间/阈值、不启动渲染、云或实际设备。新失败按 AGENTS 另轮计划。"
+  ],
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-recording-critical-path-20261202/plan.json": "29df4a4e660a30496c57239b549bfd4f1aae33a2aa74cec620b363d47ba46297",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-recording-critical-path-20261202/bench_depth.py": "a1a7166c43d4a695f165da1033ed6889570ac17bebfc672a08024da288ab81ca",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-raw-capture-transform-cost-20261202/measure_capture_end.py": "86666e86f9c98d78bf4d98dc79d295c8fd569195e2b1e9a3ebeb9504acf1a69a",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-recording-critical-path-01/gate-a.stderr": "67f1d7b9057dc2212a5ad984ebc90bda5514c8dbd2f79b3892da43d31c044a38",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-recording-critical-path-01/gate-a.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-recording-critical-path-01/trees.json": "4a883a71623f48ce0a0fb35adcc239414c5f7dfd14d4c7f6c7a7e594725db02f",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-recording-critical-path-01/candidate.patch": "28b814d38dace18dd2295c4580aaf379d6296bf5771a08dbde16b2aeaaace34a",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-recording-critical-path-01/A/src/cloud_edge_robot_arm/vision/observations.py": "1114e6b2de4107ae516f12f8972fcb3b6f71eae7ae5a45bf93adfeb4aa673bb8",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-recording-critical-path-01/B/src/cloud_edge_robot_arm/vision/observations.py": "4b34e24c84cb1e088047d7e3a04defb116f8d1ab3b5ee876c7f7f768e8661166"
+  }
+}
