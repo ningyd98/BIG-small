@@ -1,5 +1,11 @@
 # 阶段进度
 
+**2026-12-02 当前角色的真实 Sol 探测和 B0 原生等待门。** 现行角色包的四次 GPT‑6.2 Sol 请求均通过目标与目标区核验，共 3,108 tokens，采帧阶段零物理步和零控制指令。独立 B0 新场景的 32 个受保护 WAIT 步耗时 9.857 秒，超过 0.133 秒预算，按门控停止。该诊断零云请求、零动作，正式 B0 计入零组。[角色与原生回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-postfix-native-throughput-admission-20261202/step-report.md)
+
+**2026-12-02 UTC 历史监督记录的编解码成本。** 五组原字节对照完成。约 1.98 MB 的原 S3 纯 JSON 解析为 7.686 毫秒，完整校验为 1.565 秒，预状态摘要篡改按预期拒绝。两项原 UTC 节点仍无通过终态。[计时与对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-supervision-codec-cost-20261202/step-report.md)
+
+**2026-12-02 UTC 重复复制候选的取舍。** 基线和隔离候选各通过同一批 27 项定向回归，候选公开解码语义与原件一致。S3 三次配对的 CPU 中位比为 0.989，高于 0.950 通过线，候选未合入。[对照回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-supervision-copy-performance-20261202/step-report.md)
+
 **2026-12-02 B0 两项软件修复和内存 UTC 最后边界。** 未采纳计划的完整来源读取从三次减至两次，两个 SQLite 软件夹具的墙钟中位数均下降约 21%。WAIT 增量通过可信原生计数核算，226 个不同软件节点通过。内存 UTC 的独立观测证明曾进入监督计划收尾调用，900.016 秒外部终止，节点仍无通过终态。[B0 软件验证](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-active-snapshot-wait-accounting-20261202/step-report.md) · [内存 UTC 最后边界](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-memory-final-boundary-20261202/step-report.md)
 
 **2026-12-02 SQLite UTC 冷读归因。** 两次完整冷副本一致，任务库和事件库共同的 13 条操作回执逐条匹配，最后一条为首次监督规划保留。两项 UTC 闭包仍无通过终态，内存节点正在执行唯一低频函数观测。[SQLite 冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-sqlite-cold-attribution-20261202/step-report.md) · [内存函数观测](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-supervision-observation-20261202/step-report.md)
