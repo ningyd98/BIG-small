@@ -1,0 +1,44 @@
+{
+  "model": "gpt-6.2-astra",
+  "head": "1712cde644cc032e80d712afc1d8c3a38864e565",
+  "sections": {
+    "故障": "普通 Ruff 退出 1，共两条 I001。read_fragment_depth.py 的 blind() 第 111–117 行及 check_fragment_depth.py 的 marker_controls() 第 57–63 行各一条。本次只读重现的命令、完整 stdout/stderr 和 SHA256 见 plan.json。两份先前真实盲读 JSON 均为 17,011 字节，SHA256 为 ff7d63911c9b69c2edf4ad557d8fd2a81462470466e45cdbb184a2a307501584；既有 controls.json 与退出、投影指纹单独固定。",
+    "修复范围": "先核对脚本及输入 SHA。按本仓 .venv/bin/ruff check --no-cache --diff --select I001 的实际只读预览，仅在两个现有函数内把 vision.registered_objects 的 import 移至本地归档导入块首行，随后留空行。保留 sys.path.insert 在归档导入之前，保持盲读与评分进程/数据访问隔离。原报告、原日志及 frozen archive 不动。",
+    "验证与边界": "复跑普通 Ruff 对两个文件，须退出 0。用相同投影指纹、同一隔离源码与依赖在新私有目录做两个全新盲进程及对照；要求两盲回执与修前原件逐字节相同，控制回执同样核对，实际导入源与版本一致。记录修前后代码 SHA、命令、exit、stdout/stderr 与步骤报告。若结果或导入身份变化，保留首败，交 Astra。仅离线 CPU 研究脚本整理，零仿真、云调用、实机活动或正式研究分母变化。"
+  },
+  "inputs_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/read_fragment_depth.py": "ddb7fdb39a024b0124b52bde766effdf591b5b731ad2032e5eb5061127272f6f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/check_fragment_depth.py": "585dba43216026971f3292280de8724cb17d259eeaa0267c3639d8cd049eaa28",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/plan.json": "15cb8fcd5ec9b76c2452f8dcc82dc9286b70af8e14e9bcda5a09ce8d6bd68493",
+    "pyproject.toml": "42fdefae6dff25d26e3ded9ab39c7910ee8116f4aed2e9d8f60eee23809e0933",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/blind-a.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/blind-a.json": "ff7d63911c9b69c2edf4ad557d8fd2a81462470466e45cdbb184a2a307501584",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/blind-a.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/blind-a.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/blind-b.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/blind-b.json": "ff7d63911c9b69c2edf4ad557d8fd2a81462470466e45cdbb184a2a307501584",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/blind-b.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/blind-b.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/controls.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/controls.json": "8856a7d7a8fcb271725b7323f7ff0d9801edf61e1da897779beb9d095b7d860c",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/controls.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/controls.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/prepare.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/prepare.stdout": "9406e636266baa405c82118f1b65f8379f97e5283b48b57edb91772addaa440e",
+    "cache/research/proposal-all-tests-sol62-20261130/g3-marker-fragment-depth-01/projection-fingerprint.json": "c12b2d377e36fabc81be3031765922841a309d26fc53ebacff96b03db79c8ee9"
+  },
+  "ruff_red": {
+    "argv": [
+      ".venv/bin/ruff",
+      "check",
+      "--no-cache",
+      "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/read_fragment_depth.py",
+      "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/check_fragment_depth.py"
+    ],
+    "exit": 1,
+    "stdout": "I001 [*] Import block is un-sorted or un-formatted\n  --> artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/check_fragment_depth.py:57:5\n   |\n55 |   def marker_controls(projected):\n56 |       sys.path.insert(0, str(ARCHIVE / \"src\"))\n57 | /     from cloud_edge_robot_arm.research.native_collection_grounding import (\n58 | |         collection_bootstrap_evidence,\n59 | |     )\n60 | |     from cloud_edge_robot_arm.vision.native_calibration import NativeGeometryRegistration\n61 | |     from cloud_edge_robot_arm.vision.observations import RGBDObservation\n62 | |     from cloud_edge_robot_arm.vision.registered_objects import derive_registered_object_geometry\n63 | |     from cloud_edge_robot_arm.vision.tracking import OpenCVTargetTracker, _rgb\n   | |______________________________________________________________________________^\n64 |\n65 |       scope = OPTICAL[\"read\"](projected / \"scope.json\")\n   |\nhelp: Organize imports\n\nI001 [*] Import block is un-sorted or un-formatted\n   --> artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/read_fragment_depth.py:111:5\n    |\n109 |       verify_projection(projected)\n110 |       sys.path.insert(0, str(ARCHIVE / \"src\"))\n111 | /     from cloud_edge_robot_arm.research.native_collection_grounding import (\n112 | |         collection_bootstrap_evidence,\n113 | |     )\n114 | |     from cloud_edge_robot_arm.vision.native_calibration import NativeGeometryRegistration\n115 | |     from cloud_edge_robot_arm.vision.observations import RGBDObservation\n116 | |     from cloud_edge_robot_arm.vision.registered_objects import derive_registered_object_geometry\n117 | |     from cloud_edge_robot_arm.vision.tracking import OpenCVTargetTracker, _rgb\n    | |______________________________________________________________________________^\n118 |\n119 |       scope = read(projected / \"scope.json\")\n    |\nhelp: Organize imports\n\nFound 2 errors.\n[*] 2 fixable with the `--fix` option.\n",
+    "stdout_sha256": "45f70c465ed84fd0fa6a515a8007bed52ad97e9a802343aca804cfcd977afaf1",
+    "stderr": "",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

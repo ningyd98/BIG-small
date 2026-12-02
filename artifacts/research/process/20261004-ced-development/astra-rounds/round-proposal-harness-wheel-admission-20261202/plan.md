@@ -1,0 +1,21 @@
+# Harness wheel 清洁安装与入口验收
+
+作者 GPT-6.2 Astra。
+
+1. 范围和当前证据。固定 1712cde644cc032e80d712afc1d8c3a38864e565。提案 §2.5 第一层要求声明的清洁环境、无凭据离线示例、契约与生命周期；计划 H1 与研究 G0/后续物理和冻结 manifest 验收分别计数。本轮只做现行发行物的本地 build/install/entrypoint 能力与局限，无生产修改、外部发布、真机、渲染、云或研究准入。11月17日原件是文档验证。pyproject.toml 声明 BIG-small 0.1.0、Python>=3.12、setuptools>=75、wheel、src 自动发现、7 项基础依赖及 extras；未声明 project.scripts。当前 HEAD 的 src 无 Harness 子包或 __main__.py，README 展示 editable 安装。最终各项以实际 wheel 和安装冷读为证。
+
+2. 预备供应。宿主 .venv 不是新客户机，不将其 site-packages、editable/.pth 或源码路径借给接受方。先从 /tmp 建全新 mode0700 私有工作区和分开的 build venv、install venv、empty cwd、临时 HOME 与 wheelhouse，均无 system-site-packages；用 /usr/bin/python3.12 -m venv，不依赖 shell activate。确保空工作目录中基线 clean Python -I 导入本包失败。用最小 env 白名单、禁 user site、无 PYTHONPATH/venv 继承、禁各类代理/索引/模型凭据，PIP_CONFIG_FILE=/dev/null；只记录实际启用参数，禁止 dump 全部环境。核对 interpreter 和依赖隔离。只用固定 commit 已跟踪文件导出 build tree，记录 git tree SHA；排除历史开发导出/私有数据库等不相关材料，优先按 git archive HEAD -- pyproject.toml README.md src 加入实际存在且 setuptools 声明/自动发现所需的顶层 setup.cfg/setup.py/MANIFEST.in/LICENSE* 等，记录完整路径与摘要。如出现由裁剪引起的缺项，不宣称项目缺失，在新独立路径用完整固定 commit 的干净导出对照。
+
+3. 已检查本机 cache/pip、cache/isaac-pip、cache/isaac-lab-pip、用户 pip 和 uv cache。pip http-v2 的部分 .body 本身为完整 wheel ZIP（已有 setuptools 81.0.0/84.0.0/84.2.1、wheel 0.48.0）；最初未发现可直接当完整 wheelhouse 的 uv 轮子目录。/usr/share/python-wheels 中 setuptools 68.1.2 不满足后端要求。基础七项名称均在本机缓存出现不代表全部版本、ABI、平台、传递依赖满足。先以 ZIP METADATA/WHEEL/RECORD 验证来源、Name/Version、Build/Tag 和每个成员哈希/大小；保留原 wheel 原文件名或通过匹配 pip 缓存的标准 wheel 文件名/元数据构建规范名，含 build tag、多平台 tag 等有歧义时不猜，提交给本机 pip 的 compatible-tag resolver 验证。按需只复制明确可识别且兼容目标的 wheels，保留 hash+记录；不要复制 cache 中的 SDK/任意旧 BIG-small wheel。离线解析 setuptools、wheel 及其所有基础传递依赖（含 wheel 自身依赖）。
+
+4. 若离线缺实际必需依赖，保留 resolver 原始名称/版本/错误，优先尝试其它现有合法 wheel 缓存。明确授权后方可从项目已批准的依赖索引通过单独 staging 进程下载必要分发件，使用不带凭据的 HTTPS 索引、TLS 校验、限定包名和目标平台/版本；如需网络按宿主正规权限申请，拒绝时记录具体 blocker 并完成独立静态检查。默认 --only-binary=:all:，确有必要的 sdist 需另记构建依赖与可接受来源，不执行来历不明的包。下载的 wheel 记录来源及 SHA，最终构建/安装/验收进程一律 --no-index。禁止上传 PyPI、打 tag 或远程分发。
+
+5. 运行顺序。build venv 单独离线装满足声明的工具链，记录实际版本；在干净导出执行 python -I -m pip --isolated wheel --no-index --find-links WHEELHOUSE --no-deps --no-build-isolation --wheel-dir DIST BUILD_SRC，其中 no-build-isolation 仅因 build venv 已完整独立并验证后端依赖（或选用只向封闭 wheelhouse 解析的标准 PEP517 build isolation，记录所用模式）。只允许得到唯一新 BIG-small wheel，核对 build 日志和 exit、ZIP dist-info Name/Version/Requires-Python/Requires-Dist/extras/entry_points、所有 RECORD 行与 SHA、目录穿越/重复、实际包模块、许可证与资源清单；检查是否意外打入秘钥/数据库/原始研究/SDK 时仅报路径类别与摘要。新 install venv 使用其绝对 python -I -m pip --isolated install --no-index --find-links WHEELHOUSE --report <private.json> <exact-wheel-path>，不得 --no-deps、editable 或复制已安装包；python -I -m pip check 为零并核实所有依赖版本、无 editable 和 repo 路径，分发 direct_url 若存在须为本地 wheel 及其 hash。
+
+6. 第一级实际功能验证。从空 cwd 的 install venv 在新进程通过 importlib.metadata.distribution("BIG-small") 和真实 __file__/find_spec 核验所有本项目模块位于该 install venv site-packages，逐与 wheel RECORD 对应，sys.path 不含仓库、build tree、项目 .venv 或测试路径。使用已随包导出的 build_pick_place_contract 固定 task_id、aware issued_at、plan_version、command_seq；通过 TaskContract.model_validate_json 做 JSON 往返及 schema，使归一规范载荷相同。按 tests/test_phase2_state_machine.py 的公开用法用 TaskRuntimeContext.from_contract、TaskStateMachine.transition 依次 CREATED→VALIDATING→READY→EXECUTING→COMPLETED，非法 CREATED→COMPLETED 要返回 INVALID_STATE_TRANSITION 且保留原 state。独立导入 DashboardEventStream.publish/replay_after，发布两个带 task_id 的无害软件事件，核对序号、载荷、cursor 边界和顺序；以实际返回事件为准，不伪造冻结原件或称其为研究 manifest 回放。进程审计禁止 socket 连接、模型/机器人调用，不启动 Web 服务。如果单个入口异常，保留完整 traceback，继续其余独立测试，从 wheel 元数据判定是否为漏声明基础依赖或文档限定的 extra。不得用开发环境 sys.path/pytest fixture 代跑。
+
+7. CLI/资源/验收。用该分发自己的 entry_points（尤其 console_scripts）和 wheel 内 __main__.py 核准真实命令。若声明命令，则用 install/bin 下实际生成的命令从空 cwd 运行 --help，记录来源、退出码和离线副作用；仅在文档定义了实际模块入口时测试相应 python -m。若仅发现 repo scripts/dev 命令，不把它们、pip/uvicorn 或其它分发控制台当 Harness CLI。对当前文档或 API 确实要打开的样例、schema、asset、许可证逐项按资源加载方式验证；已在运行时生成的 schema 同静态文件区分，不能仅因根目录 assets 未打包推断所有接口坏。报告分别标注 wheel build、基础安装/依赖、API/契约、生命周期/离线 replay、CLI、资源、后续物理和研究资格。CLI 缺失若由 wheel 清单及 installed metadata 共同确认，保留为 §2.5 下一轮真实差距；建议另起 Astra 轮实现一个清楚命名的包内离线入口并配非 editable 安装回归，勿在本轮顺手补功能。已通过的健康检查不改代码。
+
+8. 交付新开发目录的派生报告、完整 argv/exit、已脱敏的构建与安装日志、wheel SHA 和冻结 HEAD、两个独立 installed-only 冷进程（可归一随机 UUID/time；原日志均保留）、依赖/入口/资源清单及各项验收状态。wheel 与私有完整原件留本地，禁止宣称完成后续 MuJoCo 或正式 G0；记录首次故障、传递依赖、环境与缺失 CLI 等。计划外产品修复另需 Astra 计划。
+
+输入 SHA256 见同目录 plan.json。

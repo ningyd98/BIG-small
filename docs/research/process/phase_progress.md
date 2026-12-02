@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-02 Harness 离线 CLI。** 旧 wheel 清洁安装的契约、状态机和游标通过，控制台及模块入口缺失。候选重新装入全新环境，`bigsmall demo` 与 `python -m cloud_edge_robot_arm demo` 从仓库外实测四份 JSON 一致，无凭据或网络。两种帮助和三类错误参数均核验，10 项定向软件测试通过。[安装与 CLI 回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-harness-offline-cli-20261202/step-report.md)
+
+**2026-12-02 G3 标记表面深度。** 五份冻结 RGB-D 两次盲读一致。实际 LIFT POST 两个颜色分量分别有 8 和 9 个像素符合 10 毫米描述阈值，另一个前景像素比预测表面近 202.098 毫米。正确 ID7 旁的投影外干扰块被隔离，深度相容的外物仍然不可辨。原 LIFT 身份保持 `UNKNOWN`，正式 G3 无新增。[逐像素与对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marker-fragment-stereo-free-20261202/step-report.md)
+
 **2026-12-02 G4 接近段步数中断。** 首次开发 A 因诊断摄影机初始化时序退出，恢复后完成 `MOVE_ABOVE` 并进入 `APPROACH`。第 2401 步积分前触发 2400 步上限。双冷读确认部分接近段左指 220 步超限，右指零超限、零物块接触。B 未启动，历史右指越限原因待证，正式在线无新增。[原始中断与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-finger-observer-bound-20261202/step-report.md)
 
 **2026-12-02 B0 不可变来源与采帧队列。** 两组普通权限对照证实内核封印保护原件字节，普通 Python 导入仍可从替换路径读取新版。SQLite 撤销后的新查验均拒绝，私有接收器与租约仍缺共同提交顺序。48 帧落盘确认均超过 33.333 毫秒，原生仅物理、录制和 RGB-D 已耗时 64.437 毫秒。正式 B0 无新增。[原生分量与对照回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-enforced-generation-feasibility-20261202/step-report.md)

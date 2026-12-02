@@ -86,6 +86,19 @@ flowchart LR
 
 ## 5. 快速开始
 
+### 安装 wheel 并运行离线示例
+
+使用 Python 3.12 或更新版本。从本地 wheel 安装后，任选一个入口运行同一示例。
+
+```bash
+python3.12 -m venv .venv-demo
+.venv-demo/bin/python -m pip install /path/to/big_small-0.1.0-py3-none-any.whl
+.venv-demo/bin/bigsmall demo
+.venv-demo/bin/python -m cloud_edge_robot_arm demo
+```
+
+命令输出一份 JSON，包含任务契约往返校验、状态转换、非法转换拒绝和事件游标回放。`scope` 为 `offline_software_demo`，`COMPLETED` 表示软件状态机走完示例。示例无需凭据，全部在内存运行。
+
 ### 第三方 RGB-D 数据入口
 
 新增三套来源已接入统一 reader：IndustryShapes 370 对、MicroAGI01 108 对、VINS-RGBD 973 对，共 1,451 对，支持固定来源核验、全帧校验、索引、CPU 0/2 worker、预览和离线回放。此次转换全部离线；原件约 927 MiB，保持已有大陆物理直连下载约束。Industry 官方 test 保持不变，另有 553 帧缺镜像文件；VINS 最后一张 RGB 未配对，包内内参和已核准深度单位缺失。命令见[统一读取说明](docs/rgbd_additional_readers.md)，证据见[读取器验收](artifacts/research/process/20261003-additional-rgbd-readers/acceptance.md)，原件获取见[下载说明](docs/rgbd_additional_downloads.md)。
