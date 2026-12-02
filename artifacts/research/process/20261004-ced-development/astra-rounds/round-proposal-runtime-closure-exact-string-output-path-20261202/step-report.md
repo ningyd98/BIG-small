@@ -14,3 +14,7 @@
 | 两类合计墙钟 | 0.847 | 0.846 | 0.859 | 0.847 |
 
 三组的两类合计 CPU 均下降，中位比达到 0.950 通过线。原始错误日志、归档数据库摘要、各次读取和终态的摘要见 [归档对照回执](archived-short-trials.public.json)。
+
+## 原 SQLite UTC 节点
+
+隔离候选按原完整 nodeid 收集一个测试，使用原业务 profile 和 900 秒外部墙钟。运行在 900.025 秒由 SIGTERM 结束。实际留下第一段 `sqlite-1` 场景，无 JUnit 和遗留进程。该节点为 `UNKNOWN_EXTERNAL_TIMEOUT`。启动配置、采样和终态回执可独立核对。[原节点回执](original-sqlite.public.json)

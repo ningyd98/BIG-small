@@ -98,6 +98,7 @@ if TYPE_CHECKING:
         VisualBootstrapRecord,
         VisualBootstrapTransitionInput,
         VisualBootstrapTransitionResult,
+        _BootstrapReadProjection,
     )
     from cloud_edge_robot_arm.repositories.event_autonomy.visual_owner import (
         VisualOwnerPublicationRecord,
@@ -132,7 +133,9 @@ class SQLiteEventAutonomyRepository:
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._write_lock = Lock()
         self._visual_supervision_verified_bytes: dict[str, tuple[Any, ...]] = {}
-        self._verified_bootstrap_row: tuple[sqlite3.Connection, tuple[Any, ...], str] | None = None
+        self._verified_bootstrap_row: (
+            tuple[sqlite3.Connection, tuple[Any, ...], _BootstrapReadProjection] | None
+        ) = None
         self._create_schema()
         self._migrate_schema()
         with self._conn:
@@ -295,6 +298,7 @@ class SQLiteEventAutonomyRepository:
     ) -> VisualBootstrapRecord | None:
         from cloud_edge_robot_arm.repositories.event_autonomy.visual_bootstrap import (
             VisualBootstrapRecord,
+            _BootstrapReadProjection,
         )
 
         row = self._conn.execute(
@@ -316,7 +320,8 @@ class SQLiteEventAutonomyRepository:
                 # Replay only detached history with identical SQL columns. Each caller gets
                 # a new record, and live lease/clock checks remain in the worker.
                 record = object.__new__(VisualBootstrapRecord)
-                object.__setattr__(record, "_json", verified[2])
+                object.__setattr__(record, "_json", verified[2].source_json)
+                object.__setattr__(record, "_read_projection", verified[2])
                 return record
         if reuse_verified_read:
             self._verified_bootstrap_row = None
@@ -336,8 +341,11 @@ class SQLiteEventAutonomyRepository:
             raise ValueError("bootstrap indexed source differs")
         if can_reuse and type(record) is VisualBootstrapRecord:
             canonical = record.to_json()
+            projection = _BootstrapReadProjection.from_verified_json(
+                raw if raw == canonical else canonical
+            )
             self._verified_bootstrap_row = (
-                self._conn, identity, raw if raw == canonical else canonical
+                self._conn, identity, projection
             )
         return record
 

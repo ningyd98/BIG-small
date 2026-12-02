@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from types import MappingProxyType
-from typing import Any, ClassVar, Literal, cast
+from typing import Any, ClassVar, Literal, NamedTuple, cast
 
 from pydantic import BaseModel
 
@@ -331,7 +331,37 @@ class _FrozenJSON:
         return hashlib.sha256(self._json.encode()).hexdigest()
 
 
+class _BootstrapReadProjection(NamedTuple):
+    source_json: str
+    definition_json: str
+    state_json: str
+    revision: int
+    pending_claim_id: str | None
+    terminal_reason: str | None
+
+    @classmethod
+    def from_verified_json(cls, source_json: str) -> _BootstrapReadProjection:
+        body = _load(source_json)
+        pending = body["pending"]
+        return cls(
+            source_json=source_json,
+            definition_json=canonical(body["definition"]),
+            state_json=canonical(body["state"]),
+            revision=body["revision"],
+            pending_claim_id=pending["claim_id"] if pending is not None else None,
+            terminal_reason=body["terminal_reason"],
+        )
+
+
 class VisualBootstrapRecord(_FrozenJSON):
+    _read_projection: _BootstrapReadProjection | None = None
+
+    def _current_read_projection(self) -> _BootstrapReadProjection | None:
+        projection = self._read_projection
+        if projection is not None and projection.source_json is self._json:
+            return projection
+        return None
+
     @classmethod
     def _make(cls, body: dict[str, Any]) -> VisualBootstrapRecord:
         result = object.__new__(cls)
@@ -413,14 +443,23 @@ class VisualBootstrapRecord(_FrozenJSON):
 
     @property
     def definition(self) -> VisualBootstrapDefinition:
+        projection = self._current_read_projection()
+        if projection is not None:
+            return VisualBootstrapDefinition.from_payload(_load(projection.definition_json))
         return VisualBootstrapDefinition.from_payload(self.to_payload()["definition"])
 
     @property
     def revision(self) -> int:
+        projection = self._current_read_projection()
+        if projection is not None:
+            return projection.revision
         return cast(int, self.to_payload()["revision"])
 
     @property
     def verification_state(self) -> VerificationBudgetState:
+        projection = self._current_read_projection()
+        if projection is not None:
+            return _state(_load(projection.state_json))
         return _state(self.to_payload()["state"])
 
     @property
@@ -429,11 +468,17 @@ class VisualBootstrapRecord(_FrozenJSON):
 
     @property
     def pending_claim_id(self) -> str | None:
+        projection = self._current_read_projection()
+        if projection is not None:
+            return projection.pending_claim_id
         pending = self.to_payload()["pending"]
         return cast(str, pending["claim_id"]) if pending is not None else None
 
     @property
     def terminal_reason(self) -> str | None:
+        projection = self._current_read_projection()
+        if projection is not None:
+            return projection.terminal_reason
         return cast(str | None, self.to_payload()["terminal_reason"])
 
     @property

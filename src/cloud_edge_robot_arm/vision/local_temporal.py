@@ -47,6 +47,8 @@ LIMIT_FIELDS = frozenset("max_reobservations max_retries max_no_progress deadlin
 
 
 def _copy(value: object) -> JSONValue:
+    if type(value) is str:
+        return value
     if value is None or type(value) in (bool, str):
         if isinstance(value, (bool, str)) or value is None:
             return value
