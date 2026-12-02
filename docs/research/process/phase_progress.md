@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 B0 复用后的剩余校验。** 原试次逐调用重算了角色校验、其他活动检查、租约和记录回调的自身墙钟。两次关闭库软件对照确认，小字段属性读取仍各触发一次完整的约 1.09 MB JSON 解码。本阶段零新增原生步和云调用。[原件端点与对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-post-cache-wait-guard-components-20261202/step-report.md)
+
 **2026-12-02 B0 SQLite 完整行复用与原生复测。** 新增和既有定向回归共 237 通过、8 跳过。两组原生大行软件对照的次读由约 46.5 毫秒降至 0.30 至 0.36 毫秒。原生新场景实际保留 74 次 SQLite 读取，计时区无重复历史回放，八步为 0.494 秒，仍未达到 33.333 毫秒实时门。零云、零动作，正式 B0 计入零组。[软件与原生复测](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sqlite-bootstrap-exact-row-replay-20261202/step-report.md)
 
 **2026-12-02 B0 八步原生分量测量。** 新的独立排重场景完成 120 步落稳和单批八步 WAIT。真实同一修订 bootstrap 严格读取 74 次，占 3.845 秒批墙钟的 87.5%，也是八个逐步区间的最大分量。诊断零动作、零故障、零云请求，正式 B0 计入零组。[原生试次与独立复核](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-wait-eight-step-profile-20261202/step-report.md)
