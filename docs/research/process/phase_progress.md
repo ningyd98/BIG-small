@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 SQLite UTC 原节点通过。** 原节点在 1,751.341 秒自然退出，唯一 JUnit 用例通过，两个 UTC 偏移、硬截止和三个 worker 的清理均由原运行证据核对。内存原节点随后启动。原 5,119 节点跨版本回执对账为 5,110 通过、8 跳过和 1 待定。六个跳过的适用后端均通过，另两个用例仍缺完整外部 RGB-D 部署。[SQLite 回执与全量对账](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-complete-run-admission-20261202/step-report.md)
+
 **2026-12-02 B0 数据库替换与租约否决。** 在 job 与 lease 两条查询间原子换入已撤销租约的 SQLite 文件，现行读取同一次拒绝，而持有单连接的对照仍返回旧租约。原地已提交释放和正规仓储取消仍可见。该证据排除了直接合并读取连接的方案。[受控对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-current-lease-read-cost-20261202/step-report.md)
 
 **2026-12-02 B0 初始化的外部 DDL 边界。** 外部连接在完整目录检查后删除一张表，现行初始化在本次读回前恢复，短路 CREATE 的对照仍缺表。独立测试还确认重复迁移 INSERT 保留触发器副作用。当前初始化行为已建立后续回归所需的基线。[目录与触发器对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sqlite-lease-connection-replacement-20261202/step-report.md)
