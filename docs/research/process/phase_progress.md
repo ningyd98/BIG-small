@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-03 G3 硬件 EGL 原生实跑。** 在真实 NVIDIA EGL 设备上完成 600 步及 601 帧，全部识别 ID7。物理状态与软件参考逐步一致。2.5 秒模拟用时 24.868 秒，软件参考为 37.545 秒，墙钟实时门仍未达。独立零步计时中，硬件 RGB-D 观测转换与校验中位数仍为 16.879 毫秒。双冷读一致，正式 G3 无新增。[零步对照、原生时序与耗时归因](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-renderer-realtime-discrimination-20261203/step-report.md)
+
 **2026-12-03 G3 带标记目标运动。** 新开发槽完成 600 步及 601 帧同步 RGB-D，物块施力段沿 +Y 实移 44.523 毫米，601 帧均检出 ID7。施力段标记中心误差中位数 1.626 毫米、P95 2.105 毫米。模拟相邻间隔 4.167 毫秒，实际最大间隔 81.072 毫秒，1:1 实时未达。零外部机器人指令、零云、零硬安全事件，双冷读一致，正式 G3 无新增。[实跑、首槽停步与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-family-target-motion-20261203/step-report.md)
 
 **2026-12-03 B0 密封源码加载。** 两份独立 570 文件源码包逐字节一致。兼容入口密封加载 145 个项目模块，原生只读预检加载 150 个，普通角色和 53 项来源检查均通过。隔离磁盘替换后，封印仍执行原字节，来源守卫仍拒绝磁盘变化。虚拟路径的真实角色拒绝已保留，现行磁盘核验和租约条件尚在，正式 B0 无新增。[实际入口、反证和冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sealed-import-runtime-20261203/step-report.md)
