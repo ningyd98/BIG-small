@@ -8,6 +8,8 @@
 
 **2026-12-02 UTC 归档公开读取对照。** 四份 SQLite 局部回执均记录进入完整域解码，bootstrap 约 0.31 秒，supervision 约 1.43 秒。进程末尾的动态导入汇总因路径失配退出 1，分别保留原局部回执与离线复核。[局部回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-archived-reader-summary-recovery-20261202/step-report.md)
 
+**2026-12-02 UTC 归档公开读取的完整来源复验。** 新进程四次真实 getter 均进入域解码，输入输出、修订和计数与首次局部回执一致。87 项终态项目模块通过历史源码摘要验证，进程正常退出。两项原 UTC 节点仍无通过终态。[完整试次](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-archived-reader-provenance-rerun-20261202/step-report.md)
+
 **2026-12-02 当前角色的真实 Sol 探测和 B0 原生等待门。** 现行角色包的四次 GPT‑6.2 Sol 请求均通过目标与目标区核验，共 3,108 tokens，采帧阶段零物理步和零控制指令。独立 B0 新场景的 32 个受保护 WAIT 步耗时 9.857 秒，超过 0.133 秒预算，按门控停止。该诊断零云请求、零动作，正式 B0 计入零组。[角色与原生回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-postfix-native-throughput-admission-20261202/step-report.md)
 
 **2026-12-02 UTC 历史监督记录的编解码成本。** 五组原字节对照完成。约 1.98 MB 的原 S3 纯 JSON 解析为 7.686 毫秒，完整校验为 1.565 秒，预状态摘要篡改按预期拒绝。两项原 UTC 节点仍无通过终态。[计时与对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-supervision-codec-cost-20261202/step-report.md)
