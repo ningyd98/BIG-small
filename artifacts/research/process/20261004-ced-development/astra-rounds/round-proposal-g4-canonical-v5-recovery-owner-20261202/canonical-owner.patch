@@ -1,0 +1,330 @@
+--- a/src/cloud_edge_robot_arm/research/protocol_generation.py
++++ b/src/cloud_edge_robot_arm/research/protocol_generation.py
+@@ -587,6 +587,10 @@
+     prior = _read(predecessor / "generation.json")
+     if prior["schema_version"] == "ced.recovery-generation.v3":
+         from cloud_edge_robot_arm.research.recovery_successor_prepare import prepare
++
++        return prepare(predecessor, output, expected_predecessor_hash)
++    if prior["schema_version"] == "ced.recovery-generation.v4":
++        from cloud_edge_robot_arm.research.recovery_successor_execution import prepare
+
+         return prepare(predecessor, output, expected_predecessor_hash)
+     v3 = prior["schema_version"] == "ced.recovery-generation.v2"
+@@ -811,6 +815,11 @@
+
+         inputs = verify(protocol, header)
+         allocations = inputs / "allocations"
++    elif header["schema_version"] == "ced.recovery-generation.v5":
++        from cloud_edge_robot_arm.research.recovery_successor_execution import verify
++
++        inputs = verify(protocol, header)
++        allocations = inputs / "allocations"
+     else:
+         raise ValueError("unsupported generation protocol")
+     if header["schema_version"] != "ced.recovery-generation.v1" and header[
+@@ -818,7 +827,10 @@
+     ] != str(allocations.resolve()):
+         raise ValueError("canonical predecessor allocation directory mismatch")
+     _payloads_match(inputs, header)
+-    if header["schema_version"] != "ced.recovery-generation.v4" and (
++    if header["schema_version"] not in {
++        "ced.recovery-generation.v4",
++        "ced.recovery-generation.v5",
++    } and (
+         header["source_hashes"]
+         != _source_pins(v3=header["schema_version"] == "ced.recovery-generation.v3")
+         or header["environment"] != _environment()
+@@ -855,11 +867,16 @@
+     if v3:
+         allowed_hashes.add(header["origin_protocol_hash"])
+     prepare_only = header["schema_version"] == "ced.recovery-generation.v4"
+-    if prepare_only:
+-        allowed_hashes = set(header["reviewed_ancestor_hashes"])
+-    records = _allocation_records(
+-        allocations, pools, allowed_hashes, verify_results=v3 or prepare_only
+-    )
++    if header["schema_version"] == "ced.recovery-generation.v5":
++        from cloud_edge_robot_arm.research.recovery_successor_execution import live_records
++
++        records = live_records(header, allocations, pools)
++    else:
++        if prepare_only:
++            allowed_hashes = set(header["reviewed_ancestor_hashes"])
++        records = _allocation_records(
++            allocations, pools, allowed_hashes, verify_results=v3 or prepare_only
++        )
+     attempts = records.get(assignment_id, {})
+     if attempt in attempts:
+         raise ValueError("canonical allocation ordinal already consumed")
+@@ -2152,7 +2169,7 @@
+
+
+ def _collect_registered_recovery(plan: dict, output: Path) -> dict:
+-    if plan["schema_version"] == "ced.recovery-generation.v3":
++    if plan["schema_version"] in {"ced.recovery-generation.v3", "ced.recovery-generation.v5"}:
+         # Every successor of the original protocol shares its producer's lease.
+         lock = Path(plan["input_directory"]).parent / "renderer.lock"
+         with renderer_exclusive(lock) as lease:
+@@ -2207,11 +2224,20 @@
+     plan = preflight_generation(protocol, assignment_id, attempt)
+     if plan["schema_version"] == "ced.recovery-generation.v4":
+         raise ValueError("prepare-only generation cannot allocate or execute")
+-    v3 = plan["schema_version"] == "ced.recovery-generation.v3"
++    v5 = plan["schema_version"] == "ced.recovery-generation.v5"
++    v3 = v5 or plan["schema_version"] == "ced.recovery-generation.v3"
+     if expected_protocol_hash != plan["protocol_hash"]:
+         raise ValueError("review protocol hash differs from frozen input")
+     if any(p.is_symlink() for p in (output, *output.parents)) or output.exists():
+         raise ValueError("fresh nonsymlink attempt output required")
++    if v5:
++        from cloud_edge_robot_arm.research.recovery_successor_execution import (
++            require_execution_environment,
++            require_new_output,
++        )
++
++        require_execution_environment()
++        require_new_output(plan, output)
+     allocations = Path(plan["allocation_directory"])
+     if attempt > 1:
+         previous = allocations / f"{assignment_id}-attempt-{attempt - 1}.json"
+--- /dev/null
++++ b/src/cloud_edge_robot_arm/research/recovery_successor_execution.py
+@@ -0,0 +1,237 @@
++"""Executable development successor of an immutable prepare-only registration."""
++
++import os
++import stat
++from pathlib import Path
++
++from cloud_edge_robot_arm.research import protocol_generation as gen
++
++VERSION = "ced.recovery-generation.v5"
++PARENT = "ced.recovery-generation.v4"
++PLATFORM = gen._RECOVERY_WALL_PLATFORM_EVIDENCE.relative_to(gen.REPOSITORY)
++NATIVE = Path("configs/research/recovery_v5_native.json")
++NATIVE_ENVIRONMENT = {
++    "MUJOCO_GL": "egl",
++    "PYOPENGL_PLATFORM": "egl",
++    "LIBGL_ALWAYS_SOFTWARE": "1",
++    "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
++}
++
++
++def _files(root):
++    gen._plain_path(root)
++    if not root.is_dir():
++        raise ValueError("bound recovery source directory missing")
++    result = {}
++    for path in root.rglob("*"):
++        gen._plain_path(path)
++        mode = path.stat().st_mode
++        if stat.S_ISREG(mode):
++            result[path.relative_to(root).as_posix()] = gen._hash(path)
++        elif not stat.S_ISDIR(mode):
++            raise ValueError("bound recovery files must be regular")
++    return result
++
++
++def _sources():
++    result = {}
++    for folder in ("src", "scripts", "configs", "assets"):
++        members = _files(gen.REPOSITORY / folder)
++        if not members:
++            raise ValueError("empty bound recovery source directory")
++        result.update({f"{folder}/{name}": digest for name, digest in members.items()})
++    platform = gen.REPOSITORY / PLATFORM
++    gen._plain_path(platform)
++    result[PLATFORM.as_posix()] = gen._hash(platform)
++    return result
++
++
++def _archive(sources):
++    tests = (*gen._archived_tests(True), "tests/test_recovery_successor_v5.py")
++    return sources | {name: gen._hash(gen.REPOSITORY / name) for name in tests}
++
++
++def _native_files():
++    path = gen.REPOSITORY / NATIVE
++    gen._plain_path(path)
++    record = gen._read(path)
++    if record["environment"] != NATIVE_ENVIRONMENT or not record["files"]:
++        raise ValueError("invalid recovery native environment binding")
++    for name, expected in record["files"].items():
++        file = Path(name)
++        gen._plain_path(file)
++        if not file.is_absolute() or not file.is_file() or gen._hash(file) != expected:
++            raise ValueError("recovery native dependency drift")
++    return record
++
++
++def require_execution_environment():
++    if any(os.environ.get(name) != expected for name, expected in NATIVE_ENVIRONMENT.items()):
++        raise ValueError("v5 recovery renderer environment differs from its verified binding")
++
++
++def _origin(v4, parent):
++    if (
++        parent["schema_version"] != PARENT
++        or parent["protocol_directory"] != str(v4.resolve())
++        or parent["execution_enabled"] is not False
++        or parent["environment"] != gen._environment()
++    ):
++        raise ValueError("v5 requires the reviewed prepare-only v4 namespace")
++    v3, prior = gen._verified_parent(v4, parent, "ced.recovery-generation.v3", exact_archive=False)
++    origin = gen._v3_origin(v3, prior)
++    if (
++        parent["origin_directory"] != str(origin)
++        or parent["origin_protocol_hash"] != prior["origin_protocol_hash"]
++        or parent["origin_manifest_sha256"] != prior["origin_manifest_sha256"]
++        or parent["allocation_directory"] != str(origin / "allocations")
++        or parent["wall_contract"] != gen._V3_WALL_CONTRACT
++        or parent["reviewed_ancestor_hashes"]
++        != [
++            prior["origin_protocol_hash"],
++            prior["predecessor_protocol_hash"],
++            gen.content_digest(prior),
++        ]
++        or not prior["predecessor_evidence_hashes"].items()
++        <= parent["predecessor_evidence_hashes"].items()
++        or not set(prior["predecessor_evidence_roots"]) <= set(parent["predecessor_evidence_roots"])
++        or not parent["source_hashes"].items() <= parent["source_archive_hashes"].items()
++        or _files(v4 / "source-archive") != parent["source_archive_hashes"]
++    ):
++        raise ValueError("v4 historical lineage, evidence or archive changed")
++    return origin
++
++
++def _binding(v4, parent, output):
++    sources = _sources()
++    return parent | {
++        "schema_version": VERSION,
++        "execution_enabled": True,
++        "protocol_directory": str(output.resolve()),
++        "predecessor_directory": str(v4.resolve()),
++        "predecessor_protocol_hash": gen.content_digest(parent),
++        "predecessor_manifest_sha256": gen._hash(v4 / "generation.json"),
++        "predecessor_archive_sha256": gen._hash(v4 / "generation.json"),
++        "source_hashes": sources,
++        "source_archive_hashes": _archive(sources),
++        "native_environment": _native_files(),
++    }
++
++
++def verify(protocol, header):
++    v4, parent = gen._verified_parent(protocol, header, PARENT, exact_archive=False)
++    origin = _origin(v4, parent)
++    expected = _binding(v4, parent, protocol)
++    if gen.canonical_json(header) != gen.canonical_json(expected):
++        raise ValueError("v5 source, environment or historical binding changed")
++    if _files(protocol / "source-archive") != header["source_archive_hashes"]:
++        raise ValueError("v5 source archive membership or contents changed")
++    return origin
++
++
++def live_records(header, ledger, pools):
++    owner = gen.content_digest(header)
++    ancestors = set(header["reviewed_ancestor_hashes"])
++    records = gen._allocation_records(ledger, pools, ancestors | {owner}, verify_results=True)
++    frozen = {
++        Path(name) for name in header["predecessor_evidence_hashes"] if Path(name).parent == ledger
++    }
++    historic = set()
++    for group, attempts in records.items():
++        for ordinal, allocation in attempts.items():
++            path = ledger / f"{group}-attempt-{ordinal}.json"
++            record = allocation["record"]
++            if record["protocol_hash"] in ancestors:
++                historic.add(path)
++                continue
++            result = allocation["result"]
++            if result is None:
++                continue
++            execution = Path(record["output"]) / "execution-plan.json"
++            gen._plain_path(execution)
++            launched = gen._read(execution)
++            if (
++                launched.get("protocol_hash") != owner
++                or launched.get("schema_version") != VERSION
++                or launched.get("attempt") != ordinal
++                or launched.get("row", {}).get("assignment_id") != group
++                or result.get("schema_version") != "ced.recovery-generation-result.v3"
++            ):
++                raise ValueError("v5 result lacks its original execution binding")
++    if historic != frozen:
++        raise ValueError("historical allocations differ from the reviewed prefix")
++    return records
++
++
++def require_new_output(plan, output, *, registering=False):
++    v4 = Path(plan["predecessor_directory"])
++    v3 = Path(gen._read(v4 / "generation.json")["predecessor_directory"])
++    v2 = Path(gen._read(v3 / "generation.json")["predecessor_directory"])
++    protected = [
++        gen.REPOSITORY,
++        Path(plan["input_directory"]),
++        v4,
++        v3,
++        v2,
++        *map(Path, plan["predecessor_evidence_roots"]),
++    ]
++    if not registering:
++        protected.append(Path(plan["protocol_directory"]))
++    directory = Path(plan["allocation_directory"])
++    for path in directory.glob("*.json"):
++        protected.append(Path(gen._read(path)["output"]))
++    resolved = output.resolve()
++    if any(resolved.is_relative_to(path.resolve()) for path in protected):
++        raise ValueError("v5 output aliases bound source or recovery evidence")
++
++
++def prepare(v4, output, expected_hash):
++    gen._plain_path(output)
++    gen._plain_path(v4 / "generation.json")
++    parent = gen._read(v4 / "generation.json")
++    if gen.content_digest(parent) != expected_hash:
++        raise ValueError("reviewed v4 predecessor digest mismatch")
++    origin = _origin(v4, parent)
++    gen._payloads_match(origin, parent)
++    pools = gen._read(origin / "pools.json")
++    gen._verify_frozen_pool_source(parent, pools)
++    gen._pool_check(pools, set(pools["_evidence"]["excluded_groups"]))
++    if not gen._topology_complete(
++        {k: v for k, v in pools.items() if not k.startswith("_")}, "ced.research.v2"
++    ):
++        raise ValueError("v5 origin recovery pool incomplete")
++    history = gen._read(origin / "history.json")
++    if not history["complete"] or not parent["history_complete"]:
++        raise ValueError("v5 origin history incomplete")
++    for item in history["entries"]:
++        path = Path(item["path"])
++        gen._plain_path(path)
++        if gen._hash(path) != item["sha256"]:
++            raise ValueError("v5 origin historical source drift")
++
++    from cloud_edge_robot_arm.research.recovery_successor_prepare import _copy
++
++    header = _binding(v4, parent, output)
++    require_new_output(header | {"input_directory": str(origin)}, output, registering=True)
++    records = live_records(header, origin / "allocations", pools)
++    gen._fresh(output)
++    _copy(v4 / "generation.json", output / "predecessor-generation.json")
++    for name in header["source_archive_hashes"]:
++        archived = output / "source-archive" / name
++        archived.parent.mkdir(parents=True, exist_ok=True)
++        _copy(gen.REPOSITORY / name, archived)
++    verify(output, header)
++    if live_records(header, origin / "allocations", pools) != records:
++        raise ValueError("recovery ledger changed during v5 registration")
++    gen._write(output / "generation.json", header)
++    return {
++        "status": "READY_FOR_REVIEW",
++        "protocol_hash": gen.content_digest(header),
++        "predecessor_protocol_hash": expected_hash,
++        "attempted": len(records),
++        "unattempted": 200 - len(records),
++        "denominator": 200,
++        "actual_calls": 0,
++        "execution_enabled": True,
++        "g4_measured": False,
++    }

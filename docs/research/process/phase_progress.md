@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G4 原池 0003 验证最终放置。** v5 在原池运行一次目标移动故障。九个教师动作完成，采集 6,488 个连续物理样本。故障至终态墙钟上界 41.009 秒，释放后在目标区稳定 2.158 模拟秒。两次独立冷读逐字节一致，33 件历史证据与原六份池输入散列一致。离线原池累计两次开发成功、一次失败，剩余 197 槽，正式在线 G4 样本新增零。[运行与核验](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-v5-recovery-owner-20261202/step-report.md)
+
 **2026-12-02 G4 独立候选完成全程恢复。** 同场景诊断保留五个显式 RGB-D 边界，故障至 LIFT 后采集从 23.310 秒降至 4.166 秒，3,301 个物理观察、3,300 个执行器样本及 521 条命令一致。限定候选在另一独立场景完成九个动作，故障至终态墙钟上界 34.841 秒，释放后物块在目标区稳定 2.154 模拟秒。两次冷读一致，正式账本仍为 2/200。[诊断与完整实跑](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-offline-teacher-capture-cadence-20261202/step-report.md)
 
 **2026-12-02 G4 独立开发故障墙钟实跑。** 单次正常原生执行取得 4,358 个连续物理样本。五个动作返回，第六次调度触发 60 秒保护中断，181 条中断命令的归属可独立复算。LIFT 的墙钟跨度上界为 22.012 秒。最终夹爪仍闭合，未取得完整放置证明。独立账本一槽失败，原账本仍两槽已消费，正式 G4 无新增。[实跑与时钟证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-independent-native-wall-trial-20261202/step-report.md)
