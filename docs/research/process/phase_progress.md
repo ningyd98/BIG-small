@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-02 原生 WAIT 分段与 SQLite 读回。** 两次冷读均验证 309 项嵌套后端操作。原 1,086,921 字节 bootstrap 的完整读取中位约 45.5 毫秒，合法软件小行约 5.1 毫秒，原批 9.857 秒内的分量占比仍待实测。此轮零新增原生步和云调用。[冷读与计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-wait-component-attribution-20261202/step-report.md)
+
+**2026-12-02 UTC 历史调用边界。** 静态核实待处理监督的同修订三处读取路径可达，原内存记录只确认完成方法入口。SQLite 原保存线程栈可定位至 grounding 阶段的 bootstrap 历史回放。两项原节点实际重复次数及终态仍未知。[调用点与原证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-repeated-decode-readback-20261202/step-report.md)
+
 **2026-12-02 当前角色的真实 Sol 探测和 B0 原生等待门。** 现行角色包的四次 GPT‑6.2 Sol 请求均通过目标与目标区核验，共 3,108 tokens，采帧阶段零物理步和零控制指令。独立 B0 新场景的 32 个受保护 WAIT 步耗时 9.857 秒，超过 0.133 秒预算，按门控停止。该诊断零云请求、零动作，正式 B0 计入零组。[角色与原生回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-postfix-native-throughput-admission-20261202/step-report.md)
 
 **2026-12-02 UTC 历史监督记录的编解码成本。** 五组原字节对照完成。约 1.98 MB 的原 S3 纯 JSON 解析为 7.686 毫秒，完整校验为 1.565 秒，预状态摘要篡改按预期拒绝。两项原 UTC 节点仍无通过终态。[计时与对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-supervision-codec-cost-20261202/step-report.md)
