@@ -60,10 +60,23 @@ class RGBDObservation(BaseModel):
             raise ValueError("invalid RGB-D image encoding") from exc
         if len(depth) != self.width * self.height * 4:
             raise ValueError("depth size must equal width * height * float32")
-        depths = tuple(v[0] for v in struct.iter_unpack("<f", depth))
-        if any(not math.isfinite(value) or value < 0 for value in depths):
-            raise ValueError("depth must be finite nonnegative metres (zero = invalid)")
-        expected_mask = bytes(int(value > 0) for value in depths)
+        try:
+            import numpy as np
+        except ModuleNotFoundError as exc:
+            if exc.name != "numpy":
+                raise
+            np = None
+        if np is None:
+            depths = tuple(v[0] for v in struct.iter_unpack("<f", depth))
+            if any(not math.isfinite(value) or value < 0 for value in depths):
+                raise ValueError("depth must be finite nonnegative metres (zero = invalid)")
+            expected_mask = bytes(int(value > 0) for value in depths)
+        else:
+            word = np.frombuffer(depth, dtype="<u4")
+            magnitude = word & 0x7FFFFFFF
+            if np.any((magnitude >= 0x7F800000) | ((word >> 31 != 0) & (magnitude != 0))):
+                raise ValueError("depth must be finite nonnegative metres (zero = invalid)")
+            expected_mask = np.asarray(magnitude != 0, dtype=np.uint8).tobytes()
         if self.valid_mask_base64 is None:
             object.__setattr__(
                 self, "valid_mask_base64", base64.b64encode(expected_mask).decode("ascii")
