@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-02 当前 Python 增量与 SQLite 夹具。** 当前树收集 5,191 项，74 项新增或重新参数化节点首次有三个投影夹具收集错误。修正后正反序各 12 项通过，增量为 68 通过、6 个后端跳过，六项对应 SQLite 均通过。显式数据根的两个真实 RGB-D 节点仍缺完整部署。[测试与数据回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-projection-fixture-root-fix-20261202/step-report.md)
+
+**2026-12-02 G3 带标记资产加载核验。** 当前 MuJoCo 对照原模型及开发覆盖两组，各比较 449 项加载字段，最大差为 0。四份模型局部夹爪几何均通过，开发顶视匹配静态实拍。原 pilot 编译器、校准采集入口和应用校准索引入口均拒绝此开发配方作为正式动作依据。双读一致，0 作业、0 积分、0 云，正式 G3 无新增。[加载对照与三道原准入](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-family-recipe-bridge-20261202/step-report.md)
+
 **2026-12-02 G3 已选 ID7 标记静态实拍。** 当前 OpenCV 在标记组识别 ID7，在同相机无标记组返回 UNKNOWN。正例标记中心偏差 0.545 毫米、最大平面残差 0.372 毫米。原 K 与外参标定版本匹配，两组均零积分、零动作、零云，双读一致。当前 worker 标记资产族的动态校准仍待验证，正式 G3 无新增。[实拍配对与独立复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-family-static-calibration-20261202/step-report.md)
 
 **2026-12-02 G3 当前角色真实复验与标记准入。** 当前 661 项导出获得 GPT‑6.2 Sol 四次真实名义双图通过，帧到本地几何检查 4.918–5.378 秒，双读一致且零动作。随后原编译器拒绝历史 ID7 标记资产进入当前默认家族；当前默认资产符合抓取校准但没有 ID7。真实动作作业尚未分配，正式 G3 无新增。[名义请求](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-native-commit-live-role-20261202/step-report.md) · [实际资产准入](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-pilot-asset-admission-20261202/step-report.md)

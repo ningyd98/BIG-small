@@ -1,0 +1,51 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "input_sha256": {
+    "tests/test_sqlite_bootstrap_projection.py": "190ea0eb8cb040768e39ff2fb49d0c5976b88948decb7b4d43b8c8ec8a6b36ff",
+    "tests/test_sqlite_bootstrap_exact_row.py": "9433d3e646d6c55b9392f3272fb0075c17b0daae3042590834126959ec37111e",
+    "tests/test_b0_active_snapshot.py": "01099e0a6199fe2dca1fa15a5c0af5f63e1daaee3b9c992314ea80f5a789c428",
+    "pyproject.toml": "42c9f8b171a72038bfd3c7ad16371580fed898f7b3a7ad730067a46ea4e50dbe",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-wait-projection-fixture-invocation-20261202/plan.json": "f4d9e3826020910f822d01713b1f089d9041e016fc4f0aa9dd3589a74f7b6ac8",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-wait-projection-fixture-invocation-20261202/step-report.md": "693290b103a6660b7cff30e7f79a160a672f7e0a1ed8d4c94971a2e72d391f7f",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/delta.stdout": "f10d7514cdcf7f862d8f8fe135d7883e724de14fac969689e6a5038a10d55706",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/delta.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/delta.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/delta.xml": "4e4952395afe525f07ccf4e8ab6b6d3b6edb3fa3f2774d83eb10844df89d27b3",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/delta-selectors.txt": "761c51667fad9aa8716424955b76e2c58d9fb989c43f7f340ba98696d6ace37b",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/current-collection.stdout": "ea964a37b7dee449462985b87af311ca79306a972fba4cf074ebf673c491d5ab",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/current-collection.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  "steps": [
+    "基线 commit 0af6b095b191102cd7ad2e4c937585c5d7ada1c0，项目 .venv Python 3.12.3、pytest 8.4.2。保留原 delta 全套及 5191 项收集记录。74 项得 65 passed、6 skipped、3 setup errors；projection 三个测试体均未进入。前轮已证明 projection 单模块 3 通过，但合并时失败，拆命令无法覆盖正常合集。",
+    "只改 tests/test_sqlite_bootstrap_projection.py，将模块级 pytest_plugins 声明替为显式同名重导出 from tests.test_sqlite_bootstrap_exact_row import durable_plan_wait as durable_plan_wait，保持原 @pytest.fixture 的 scope/函数对象、tmp_path 生命周期和三个消费者签名。保留 import pytest 供 raises 使用。测试模块成为自身 fixture 可见性来源，无需修改 conftest、插件、工厂、生产代码、断言或测试参数。",
+    "在仓库根沿原 .venv、原插件/配置和非优化解释器运行，使用全新私有目录及独立 --basetemp 和 --junitxml。每条命令用新进程并保存命令、stdout/stderr、exit 和 XML。先运行 .venv/bin/ruff check tests/test_sqlite_bootstrap_projection.py；再运行 .venv/bin/python -m pytest -q tests/test_sqlite_bootstrap_exact_row.py tests/test_sqlite_bootstrap_projection.py，另一次把两个模块参数对调。两次均须 12 passed、0 error/skip，两模块节点集合完全一致；projection 单独再次应 3 passed。保留初次可复现 RED 作为反证对照。",
+    "同一进程一次执行 .venv/bin/python -m pytest -q @cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/delta-selectors.txt；预期 68 passed、6 skipped、0 errors/failures，逐节点检查原 65 通过仍通过、新通过恰为三项目标。逐行比对 plan.json 中六项 memory skip 的原因、每个对应 sqlite 节点 PASS 与原 XML；不能把跳过计作通过。最后 .venv/bin/python -m pytest --collect-only -q 核原 5191 节点及无丢失/重复。全量收集与全量执行分别报告，后者没有本轮实测即不声明。新失败留存并重新规划。"
+  ],
+  "original_backend_pairs": {
+    "test_active_check_reads_adoption_committed_during_role_validation[memory]": {
+      "sqlite_pass": "test_active_check_reads_adoption_committed_during_role_validation[sqlite]",
+      "reason": "the published update must use a distinct SQLite connection"
+    },
+    "test_active_check_rejects_terminal_state_committed_during_roles[memory-RESERVE_REOBSERVATION]": {
+      "sqlite_pass": "test_active_check_rejects_terminal_state_committed_during_roles[sqlite-RESERVE_REOBSERVATION]",
+      "reason": "the published update must use a distinct SQLite connection"
+    },
+    "test_active_check_rejects_terminal_state_committed_during_roles[memory-STOP]": {
+      "sqlite_pass": "test_active_check_rejects_terminal_state_committed_during_roles[sqlite-STOP]",
+      "reason": "the published update must use a distinct SQLite connection"
+    },
+    "test_active_check_revalidates_full_snapshot_after_roles[memory-corrupt]": {
+      "sqlite_pass": "test_active_check_revalidates_full_snapshot_after_roles[sqlite-corrupt]",
+      "reason": "the corruption fixture uses a distinct SQLite connection"
+    },
+    "test_active_check_revalidates_full_snapshot_after_roles[memory-different_definition]": {
+      "sqlite_pass": "test_active_check_revalidates_full_snapshot_after_roles[sqlite-different_definition]",
+      "reason": "the corruption fixture uses a distinct SQLite connection"
+    },
+    "test_active_check_revalidates_full_snapshot_after_roles[memory-drop]": {
+      "sqlite_pass": "test_active_check_revalidates_full_snapshot_after_roles[sqlite-drop]",
+      "reason": "the corruption fixture uses a distinct SQLite connection"
+    }
+  }
+}

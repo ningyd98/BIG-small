@@ -8,9 +8,10 @@ import pytest
 
 from cloud_edge_robot_arm.repositories.event_autonomy import visual_bootstrap
 from cloud_edge_robot_arm.repositories.event_autonomy.sqlite import SQLiteEventAutonomyRepository
+from tests import test_sqlite_bootstrap_exact_row
 from tests.test_visual_bootstrap_repository import request_for
 
-pytest_plugins = ("tests.test_sqlite_bootstrap_exact_row",)
+durable_plan_wait = test_sqlite_bootstrap_exact_row.durable_plan_wait
 
 
 def test_hot_fields_do_not_decode_the_frame_record_and_still_select_current_row(durable_plan_wait):

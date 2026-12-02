@@ -1,0 +1,24 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "ruff": "0.14.14",
+  "stdin_candidate_sha256": "adae628ac8255ba5af9d7f78a474b237615e59e87eb253ce63595e61f884fc3b",
+  "stdin_check_exit": 0,
+  "candidate_import_block": "import pytest\n\nfrom cloud_edge_robot_arm.repositories.event_autonomy import visual_bootstrap\nfrom cloud_edge_robot_arm.repositories.event_autonomy.sqlite import SQLiteEventAutonomyRepository\nfrom tests import test_sqlite_bootstrap_exact_row\nfrom tests.test_visual_bootstrap_repository import request_for\n\ndurable_plan_wait = test_sqlite_bootstrap_exact_row.durable_plan_wait",
+  "input_sha256": {
+    "tests/test_sqlite_bootstrap_projection.py": "30659b817246caccac32ebdbf8bcd6350a9a8deb632298e6ca1fe4cff65a9248",
+    "tests/test_sqlite_bootstrap_exact_row.py": "9433d3e646d6c55b9392f3272fb0075c17b0daae3042590834126959ec37111e",
+    "pyproject.toml": "42c9f8b171a72038bfd3c7ad16371580fed898f7b3a7ad730067a46ea4e50dbe",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-projection-fixture-root-fix-20261202/plan.json": "a7a56ad13719bb796a5d6a0fd94c49e96b2f94a234386e3f304c5920160e1f97",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/projection-fixture-root-lint.stdout": "2c10134d75c74a81c434cad7a8cc194373e77158f8696e9d69b15829c6083685",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/projection-fixture-root-lint.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/projection-fixture-root-lint.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/delta.xml": "4e4952395afe525f07ccf4e8ab6b6d3b6edb3fa3f2774d83eb10844df89d27b3",
+    "cache/research/proposal-all-tests-sol62-20261130/current-regression-after-g3-sink-01/delta-selectors.txt": "761c51667fad9aa8716424955b76e2c58d9fb989c43f7f340ba98696d6ace37b"
+  },
+  "steps": [
+    "冻结当前测试及首次 Ruff F811 三项的 stdout/stderr/exit；三个收集失败和前轮计划持续有效。第一版把同名 fixture 当作 import binding，三处同名测试参数被 Ruff 0.14.14 判定重定义；该版尚无 pytest 成绩。",
+    "只替换 projection 中的同名 import，按项目 Ruff 顺序导入宿主模块 from tests import test_sqlite_bootstrap_exact_row，在模块顶层赋值 durable_plan_wait = test_sqlite_bootstrap_exact_row.durable_plan_wait。复用同一装饰后的对象。保留所有测试参数、断言、夹具作用域、生产代码及 lint 配置。开发前已对完整内存候选用真实 Ruff --stdin-filename 校验，退出 0；参考候选 SHA 与导入排版如下。",
+    "落地后检查仅计划内 diff，真实文件 Ruff 普通调用正常退出。运行项目 Python 明确检查 projection.durable_plan_wait is exact_row.durable_plan_wait；再照前计划分别以两个顺序合并收集执行（每次 12 passed），单独 projection 3 passed，原 74 节点在同一进程 68 passed、6 skipped，逐项对照原六组对应 SQLite PASS；完整收集仍为5191。各次独立日志和退出码，保留旧失败。新增异常停下重新计划。"
+  ]
+}
