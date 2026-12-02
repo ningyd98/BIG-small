@@ -1,5 +1,15 @@
 # 阶段进度
 
+**2026-12-02 两个原 UTC 节点完整通过。** 原内存节点 1,886.435 秒退出 0，三个场景、唯一 JUnit 和清理均核对；此前原 SQLite 节点已通过。5,119 个原冻结节点按逐项复验回执对账为 5,111 通过和 8 跳过。六个跳过的适用后端已通过，两个真实 RGB-D 用例仍缺完整外部部署。[原节点和最终对账](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-complete-run-admission-20261202/step-report.md)
+
+**2026-12-02 B0 路径对象成本。** 两个真实软件作业完成 AB/BA 对照，活动检查均保留 53 次来源读取和哈希、两次实际租约核验。带探针的词法构造和祖先枚举约 8.3 毫秒，整体探针膨胀约 12 毫秒，候选净收益仍待无探针比较。[路径计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-worker-path-cli-20261202/step-report.md)
+
+**2026-12-02 B0 祖先对象候选未达到双门。** 同次调用复用词法路径对象的候选在 24 次受控读取中维持原实际检查顺序与拒绝结果，两边各 44 项现有回归通过。两组无探针活动检查净省 −1.072 和 4.641 毫秒，未达到两组均节省至少 4.167 毫秒的要求。候选保留在试验树，正式 B0 仍无新增。[双序候选对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-worker-ancestor-reuse-20261202/step-report.md)
+
+**2026-12-02 B0 换名对照与 WAIT 调用点。** 本机 `openat2` 可拒绝叶和祖先链接。文件、真实父目录替换后，旧描述符仍可读到旧字节，原读法重新打开路径并拒绝。未修改的两组 WAIT 软件实测约 66 毫秒，定位四次角色来源和四次租约核验及两次配置读取。[系统调用对照与 WAIT 计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-lexical-open-20261202/step-report.md)
+
+**2026-12-02 B0 包含性验证的并发反证。** 在定位与原包含性检查之间，父目录被替换成根外同内容链接。只做定位的候选接受了根外文件，原实现和保留原包含性检查的控制均拒绝。完整产品和物理门未改变。[实际换名时序](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-fresh-read-20261202/step-report.md)
+
 **2026-12-02 SQLite UTC 原节点通过。** 原节点在 1,751.341 秒自然退出，唯一 JUnit 用例通过，两个 UTC 偏移、硬截止和三个 worker 的清理均由原运行证据核对。内存原节点随后启动。原 5,119 节点跨版本回执对账为 5,110 通过、8 跳过和 1 待定。六个跳过的适用后端均通过，另两个用例仍缺完整外部 RGB-D 部署。[SQLite 回执与全量对账](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-complete-run-admission-20261202/step-report.md)
 
 **2026-12-02 内存 UTC 原节点进入第二段。** 原 pytest 进程在 960.069 秒首次采样到 `memory1`，已进入向前偏移场景。完整 JUnit 和第三段终态仍待当前进程。[内存第二段采样](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-runtime-closure-utc-complete-run-admission-20261202/memory-second-stage.public.json)

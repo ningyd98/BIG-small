@@ -1,0 +1,19 @@
+--- a/src/cloud_edge_robot_arm/vision/worker_owner.py
++++ b/src/cloud_edge_robot_arm/vision/worker_owner.py
+@@ -279,2 +279,3 @@
+         raise ValueError("complete required source inventory missing")
++    ancestors_by_parent: dict[Path, tuple[Path, ...]] = {}
+     for name, digest in copied.items():
+@@ -284,3 +285,11 @@
+         path = lexical_root / name
+-        if any(part.is_symlink() for part in (path, *path.parents)):
++        parent = path.parent
++        if parent == path:
++            ancestors = ()
++        else:
++            ancestors = ancestors_by_parent.get(parent)
++            if ancestors is None:
++                ancestors = (parent, *parent.parents)
++                ancestors_by_parent[parent] = ancestors
++        if path.is_symlink() or any(part.is_symlink() for part in ancestors):
+             raise ValueError("source file/ancestor symlink rejected")
