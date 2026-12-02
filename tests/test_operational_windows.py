@@ -33,10 +33,16 @@ def marker_cpu_inputs():
     from cloud_edge_robot_arm.vision.observations import RGBDObservation
 
     root = Path(__file__).resolve().parents[1]
-    fixture = root / "tests/fixtures/p5_marker_source_v1"
-    provenance = json.loads((fixture / "provenance.json").read_text())
+    fixture = root / "tests/fixtures/p5_marker_source_v2"
+    provenance_bytes = (fixture / "provenance.json").read_bytes()
+    assert hashlib.sha256(provenance_bytes).hexdigest() == (
+        "aec008655a38177b605baa3a1fff634ba2567352deb6c9a94125ad15e386a6ba"
+    )
+    provenance = json.loads(provenance_bytes)
     assert provenance["scope"] == "SOFTWARE_ONLY_DEVELOPMENT_DIAGNOSTIC_REUSE_NOT_NEW_ACTUAL"
-    compressed = (fixture / "observation-full.json.gz").read_bytes()
+    pixels_path = "tests/fixtures/p5_marker_source_v1/observation-full.json.gz"
+    assert provenance["compressed_fixture"]["path"] == pixels_path
+    compressed = (root / pixels_path).read_bytes()
     assert hashlib.sha256(compressed).hexdigest() == (
         "21bf6d3787eca744af20c205469b8c56c51b46cd14e53068f12d7dbf1f251fca"
     )
@@ -46,7 +52,7 @@ def marker_cpu_inputs():
     observation = RGBDObservation.model_validate_json(pixels)
     registration = module.load_marker_registration(
         fixture / "registration.json",
-        expected_registry_sha256="3e9cf0c1d44116cec83d913e003b53ec8157d09acf36164078825ae6c836c5bc",
+        expected_registry_sha256="11eb756766086569474d8f833038a4bffe6563adebf67fa64c136de3a814a1d0",
         root=root,
     )
     assert registration.sources_valid()

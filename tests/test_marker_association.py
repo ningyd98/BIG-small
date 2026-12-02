@@ -22,8 +22,10 @@ from cloud_edge_robot_arm.contracts.models import TaskTarget
 from cloud_edge_robot_arm.vision.observations import RGBDObservation
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "configs/research/ced_marker_registration_v2.yaml"
-CONFIG_SHA256 = "d009cd6b06b1a429b6c67429c6d4da4c8ea9c4bc0e5f50a81cab237e1d54f8e9"
+CONFIG = ROOT / "configs/research/ced_marker_registration_v3.yaml"
+CONFIG_SHA256 = "9d5ccfe6c5461985bf6395d4a20e09bedc596c1e1869868774f07545ffff492a"
+FROZEN_V2 = ROOT / "configs/research/ced_marker_registration_v2.yaml"
+FROZEN_V2_SHA256 = "d009cd6b06b1a429b6c67429c6d4da4c8ea9c4bc0e5f50a81cab237e1d54f8e9"
 FROZEN_V1 = ROOT / "configs/research/ced_marker_registration_v1.yaml"
 FROZEN_V1_SHA256 = "209a133c05d5b98f940bf9467133ea24120cbb946083dbbb80309cc022172605"
 PROCESS = ROOT / "artifacts/research/process/20261004-ced-development"
@@ -50,14 +52,15 @@ def test_frozen_v1_rejects_current_sources():
 def test_v2_registration_changes_only_identity_and_reviewed_source_binding():
     module = api()
     previous = yaml.safe_load(FROZEN_V1.read_text())
-    current = yaml.safe_load(CONFIG.read_text())
+    current = yaml.safe_load(FROZEN_V2.read_text())
     source = "src/cloud_edge_robot_arm/vision/marker_association.py"
     reviewed_sha256 = "3fb8c53681b5140c121f45c4d378fbe6b3b5ba5d7daee09fef696cf38bf8238a"
     expected = {
         **previous,
         "registration_id": "ced-marker-color-v2-object-development-v2",
         "registration_source_hashes": {
-            **previous["registration_source_hashes"], source: reviewed_sha256
+            **previous["registration_source_hashes"],
+            source: reviewed_sha256,
         },
     }
     assert current == expected
@@ -69,16 +72,38 @@ def test_v2_registration_changes_only_identity_and_reviewed_source_binding():
     assert len(unchanged) == 5
     assert all(current["registration_source_hashes"][k] == v for k, v in unchanged.items())
     assert current["admission_scope"] == "DEVELOPMENT_ONLY"
-    assert hashlib.sha256(CONFIG.read_bytes()).hexdigest() == CONFIG_SHA256
+    assert hashlib.sha256(FROZEN_V2.read_bytes()).hexdigest() == FROZEN_V2_SHA256
+    with pytest.raises(ValueError, match="source/asset binding"):
+        module.load_marker_registration(
+            FROZEN_V2, expected_registry_sha256=FROZEN_V2_SHA256, root=ROOT
+        )
+
+
+def test_v3_registration_binds_only_the_reviewed_rgbd_source_change():
+    module = api()
+    previous = yaml.safe_load(FROZEN_V2.read_text())
+    current = yaml.safe_load(CONFIG.read_text())
+    source = "src/cloud_edge_robot_arm/vision/observations.py"
+    reviewed = "9e4eb325df202fc08b583eef4a90beba3ce6969f04850fb10d76510341b0509c"
+    assert current == {
+        **previous,
+        "registration_id": "ced-marker-color-v2-object-development-v3",
+        "registration_source_hashes": {**previous["registration_source_hashes"], source: reviewed},
+    }
+    assert previous["registration_source_hashes"][source] == (
+        "1114e6b2de4107ae516f12f8972fcb3b6f71eae7ae5a45bf93adfeb4aa673bb8"
+    )
     successor = module.load_marker_registration(
         CONFIG, expected_registry_sha256=CONFIG_SHA256, root=ROOT
     )
     frozen = module.MarkerObjectRegistration.from_payload(previous, root=ROOT)
     assert successor.sources_valid() and not frozen.sources_valid()
     assert successor.digest() != frozen.digest()
-    for path, mismatched_sha in [(CONFIG, FROZEN_V1_SHA256), (FROZEN_V1, CONFIG_SHA256)]:
+    for path, mismatched_sha in [(CONFIG, FROZEN_V2_SHA256), (FROZEN_V2, CONFIG_SHA256)]:
         with pytest.raises(ValueError, match="registry"):
-            module.load_marker_registration(path, expected_registry_sha256=mismatched_sha, root=ROOT)
+            module.load_marker_registration(
+                path, expected_registry_sha256=mismatched_sha, root=ROOT
+            )
 
 
 def inputs(path=STATIC):

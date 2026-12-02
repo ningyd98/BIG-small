@@ -26,8 +26,8 @@ from cloud_edge_robot_arm.vision.observations import RGBDObservation
 from cloud_edge_robot_arm.vision.pose_markers import PoseMarkerRegistration, detect_pose_marker
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "configs/research/ced_marker_registration_v2.yaml"
-CONFIG_SHA256 = "d009cd6b06b1a429b6c67429c6d4da4c8ea9c4bc0e5f50a81cab237e1d54f8e9"
+CONFIG = ROOT / "configs/research/ced_marker_registration_v3.yaml"
+CONFIG_SHA256 = "9d5ccfe6c5461985bf6395d4a20e09bedc596c1e1869868774f07545ffff492a"
 PROCESS = ROOT / "artifacts/research/process/20261004-ced-development"
 STATIC = PROCESS / "t7b-pose-marker-color/actual-capture-640/frame/observation-full.json"
 INITIAL = (
