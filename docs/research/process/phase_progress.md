@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 B0 八步原生分量测量。** 新的独立排重场景完成 120 步落稳和单批八步 WAIT。真实同一修订 bootstrap 严格读取 74 次，占 3.845 秒批墙钟的 87.5%，也是八个逐步区间的最大分量。诊断零动作、零故障、零云请求，正式 B0 计入零组。[原生试次与独立复核](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-wait-eight-step-profile-20261202/step-report.md)
+
 **2026-12-02 G3/P7 冻结 v10 整组只读复验。** 55,583 份原文件逐件匹配，完整入口读回 11,109 帧和 6,240 步，输出与三份历史读者一致。首组四个动作返回后在 LIFT POST 停止，资格仍为 UNKNOWN，其他八组未运行。首轮 240 秒外部超时及后续 467.31 秒完整结果分别保留。[完整读回](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-p7-originals-admission-20261202/step-report.md)
 
 **2026-12-02 原生 WAIT 分段与 SQLite 读回。** 两次冷读均验证 309 项嵌套后端操作。原 1,086,921 字节 bootstrap 的完整读取中位约 45.5 毫秒，合法软件小行约 5.1 毫秒，原批 9.857 秒内的分量占比仍待实测。此轮零新增原生步和云调用。[冷读与计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-wait-component-attribution-20261202/step-report.md)
