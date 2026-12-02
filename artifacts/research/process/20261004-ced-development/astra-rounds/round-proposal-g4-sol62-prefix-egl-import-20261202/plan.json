@@ -1,0 +1,30 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "steps": [
+    "真实同宿主免费入口 -I -B 于 run_prefix.py:23 报 ModuleNotFoundError: egl_probe，退出 1；preflight-egl-03/raw 未创建，无全局 paid.claim。runner 显式插入 ROOT/src、ROOT 和 PAIR，遗漏同级 egl_probe.py 所在的绝对 HERE。隔离模式的直接脚本启动不注入脚本目录，已有 reader 引导/pytest 会掩盖这个缺口。冻结首轮三个 launcher 输出、原精确代码和已有 CPU EGL 诊断。宿主软件索引 1、受限索引 0 均指向既有 llvmpipe；宿主硬件索引 0 已拒绝。",
+    "先核对输入 SHA，限改开发 run_prefix.py 模块引导：由自身 __file__.resolve().parent 得到的 HERE 放入搜索路径首位，保留其它三项和现有 run_pair 来源检查。显式引入 egl_probe 模块并在任何 EGL/仿真/付费副作用前硬校验其 __file__.resolve()==HERE/\"egl_probe.py\"；维持原两个函数的使用语义、设备/renderer 判据和请求槽逻辑。避免依赖当前工作目录、PYTHONPATH、reader 引导或 Ruff 导入顺序。",
+    "从 /tmp 以宿主绝对 .venv/bin/python -I -B 各启动一个全新的只读进程。分别用绝对 spec_from_file_location 或 runpy.run_path（使用非 __main__ 名称）装载 run_prefix.py 和 read_prefix.py；不要预先导入任一工程模块或替它们注入路径。断言隔离和不写 pyc 标志；runner 的 __file__ 对应本轮实际 runner，egl_probe、run_pair 均解析到批准的固定路径；reader 对应本轮 reader，read_pair、run_prefix、egl_probe 均精确匹配各自固定路径。保存脚本/argv、来源和两个退出码。补原 runner 的真实绝对脚本 -I -B --help 冷启动检查，禁初始化 EGL、模型或仿真。Ruff 和已有回归独立记账。",
+    "保留现有 preflight-egl-03/launcher.{stdout,stderr,exit}。新免费完整试次沿用已批准同宿主软件 EGL、原全局锁/预算及 preflight-egl-03/raw（实施前再次确认该目录不存在）。新实际启动输出固定为 preflight-egl-03/launcher-importfix.{stdout,stderr,exit}，不可覆写。新实际 runner SHA 下重建同一已批准 a/b 双冷读；只有依前轮 CPU、物理、安全、TTL、无重复 GRASP 与全部门控完整通过，才符合前轮付费准入。已有额度、硬件负控、历史失败及正式资格保持原边界。若 raw 已存在或再现新问题则保留现场另起计划。"
+  ],
+  "input_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/preflight-egl-03/launcher.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/preflight-egl-03/launcher.stderr": "89c10ba0055bb8d1c3625a9950cbdbdd21afc89bbb77b2ecf98dbb448ca56f16",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/preflight-egl-03/launcher.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/preflight-egl-03/green.xml": "a71f60f99791938158ebcea7c6f180feea863a2c227679c40d1d9f63eda75ff4",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/default-context.json": "a4b9a71bb4d18a98384b9ce42778d83052c71145e6d0b0fbd6d65c34d8d79557",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/default-context.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/default-device.json": "653e623c13723cf1e51bb7c355ba9d85ccefddae70292dcb18a74cb5df1464ad",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/escalated-context.json": "7ef2f62596b34957efe57ad71b43284f96d838daf52bec8002d030160c384ebf",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/escalated-context.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/escalated-device.json": "0899deac6bd70cafd9e42325158e137a508f36ca4686fef5f38d685518144d6d",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/rejected-hardware.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/rejected-hardware.stderr": "a728b5f06f1f2025d83f312b363364ca6b36c94f1f19e37e0039d42141674801",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-sol62-grasp-prefix-01/egl-diagnostic/rejected-hardware.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-sol62-grasp-prefix-20261202/run_prefix.py": "731c33c356ed6a6572db354c3294a2aaf9694432a7702330a574eb129e5878d3",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-sol62-grasp-prefix-20261202/read_prefix.py": "d9e44c580421979eb000484a7b4618081bac7bbe3ef20f2ae2f4727baea7e581",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-sol62-grasp-prefix-20261202/egl_probe.py": "460b720819a1402048fd0d7cd45bf7cd79210fcd6815cf7a5d80d1530e90a857",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-sol62-grasp-prefix-20261202/plan.json": "ca45ecf83da6fa7439f9db85cc0a3175ec94c1f21258c3ae9241754a4349d8bc",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-sol62-prefix-paid-egl-20261202/plan.json": "e7d2ee3bbdda3021af9d55ab2c04ed11f3f46499b3d5143f01ae3c5876b4a91d"
+  }
+}
