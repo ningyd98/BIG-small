@@ -1,0 +1,40 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "head": "58ea9a5034385961c74cfd6d7249692da079eccf",
+  "steps": [
+    "standard-25 共166项，165通过、1失败。已在宿主真实隔离挂载冷读原 session-init-case.json：一次真实 memory poll 和构造验证两项 checks 都为真，constructor 与 hooks 已恢复，assertions_completed=true、cleanup_errors=[]、command_id=null，最终唯一异常为 finally 强制缺少 T2 resource sink。该结果不能算 pytest 通过。留存原片及 packet 的原绝对路径、长度、SHA。宿主 packet 若需供新 bwrap 验证，宿主先独占逐字节复制到本次私有封存区并复核哈希，新环境只读该副本；不能在新 /tmp 查旧绝对路径。",
+    "旧 R319 implementation/session_init_green 的 invocation、JUnit、case 和 SHA(nodeid).json 资源回执相符，实测 command_id=session_init_green。新验证只给目标片进程 BIGSMALL_R158_COMMAND=session_init_green 和 BIGSMALL_R158_T2_RESOURCE_DIR=<新独占0700无链接空目录>。这条路径使用 _b_t2_attempt + memory _b_t2_exercise，无需 codec golden。两次执行需独立 sink、basetemp、DB、vault 与记录目录，禁止复用历史路径。只能调整开发 launcher 分片配置，维持当前源、ASGI/设备/网络限制、无凭据/付费、软件 EGL 与双锁，独立于仍在继续的原回归。",
+    "新 private current-5191-full-regression-r319-t2-fixture-01。先以原解释器 exact node 运行，保存 JUnit、stdout/stderr/exit 与真实 case、T2 sidecar。逐项核 command_id、精确 nodeid、两个 checks、一次正常返回的 poll、一个 session/构造 RETURNED、broker/heartbeat 实际结束、所有资源 cleanup_observed/无 cleanup_errors、观察器与方法恢复、test_exit_exception=null。case.final_resource_evidence 必须与本次 sidecar 的 JSON 内容相等；UUID/PID/时间等现场值不要求与旧回执相等。先检查源身份/哈希和空输出，再作相同验证。保留原缺配失败作为负控。",
+    "随后以原 standard-25/selectors.txt 一次收集并运行166项，按原顺序和独占锁，预期166 passed，目标 node 回执重复独立核验。审查其余节点是否实际消费同一 helper，有则按真实 nodeid 单独计 sidecar，不强设全片只允许一个文件。保持原165其他通过项、终态及完整对账，5191覆盖只能用完整继任25替换一次；原25报告始终保留。若目标报出后续不同业务错误，封存并按新因规划。"
+  ],
+  "exact_node": "tests/test_t2_session_initialization.py::test_real_session_constructor_completion",
+  "sidecar_name": "d02bf348a3ea507e2de0e810c2439f444df9f069830f073897286f27b5024693.json",
+  "host_original_packet": {
+    "path": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-s7cbnlrh/pytest/test_real_session_constructor_0/session-init-case.json",
+    "bytes": 234302,
+    "sha256": "e8583d944668c6f49a04e47d0709af3cfb8eb4f90f7a88e3a4b7b4e67ab0cd55"
+  },
+  "input_sha256": {
+    "tests/test_t2_session_initialization.py": "944651b7b7e16a35e873b8be53209917ad4d995c7487f8559868b2e36293c246",
+    "tests/test_operational_runtime_closure.py": "4faa09f6701241acd2316571595ff023a636653ccd3356f3133276efc4806440",
+    "src/cloud_edge_robot_arm/simulation_runtime/operational_lease.py": "caece25a750292a58a4bc6ebc585cd294d19bf8138692d0c3c792cfa0df87f54",
+    "src/cloud_edge_robot_arm/simulation_runtime/worker.py": "65fc357b187eb621a928c3e610fe57c1bcf4696729cb082e331aad90d5637edd",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-r158-fixture-20261202/plan.json": "3e69ac40d7fe48d1921e291d0a3213a5801ae2af822021645271fd8fd1ace2b2",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round319-p6-session-constructor-observer-bookkeeping-20261023/implementation/session_init_green/invocation.json": "f8c3e96b824546cfc64183a7f65df77567c29f3863a563564cb5e9342479638c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round319-p6-session-constructor-observer-bookkeeping-20261023/implementation/session_init_green/result.json": "155269a213e280afdd6ab961cd60ada9da69c3241b9e0624fe249763566db972",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round319-p6-session-constructor-observer-bookkeeping-20261023/implementation/session_init_green/junit.xml": "8bf4fa811d8e6b5803b9a28f912c4a82fb63d6d6832eeced32adc8fbce2938df",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round319-p6-session-constructor-observer-bookkeeping-20261023/implementation/session_init_green/resources/d02bf348a3ea507e2de0e810c2439f444df9f069830f073897286f27b5024693.json": "98f798fcc3ddd5b0dcf67a28f477103206c64f6287ace3b7f30b2cb6a2a9aa9e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round319-p6-session-constructor-observer-bookkeeping-20261023/implementation/session_init_green/persistent-basetemp/test_real_session_constructor_0/session-init-case.json": "e498ad828626b7b1da6009873f909f1da70ef825cb1fcb2737fad45baf659c2a",
+    "cache/research/proposal-all-tests-sol62-20261130/pytest-resume-02/resume-219/junit.xml": "31f7f5054f2143d3e92d101c9f711b94c6df717c34a5420b9218c020e8652226",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-launch-mount.txt": "0514871ea5d0cfcf769da04c57c8d51aadcb723e92c2152fd3ef8df9cfb90c2d",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-25/stdout": "a6e2ab2d24f65f6397c638e21ca927285a6387b544a48682d898a329480eb906",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-25/stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-25/junit.xml": "d31f23e2257679f05b49c76d7e268c376c170a4f0ee2e18ac94444b0cccad4b4",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-25/terminal.json": "1e10d648376490921440c17186cdf2087aacbbddb83b3c79e87c2e6466b99f12",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-25/phases.jsonl": "21466bdc64762f716a4ffd5275453c1b8db981ca79c97d608acaf386108aa728",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-25/selectors.txt": "4d77f53c910af9a02bf47d427b3a624f6b3f222f9120f54bb8cd76ce80a46d11",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-25/collected.json": "3a71480f3c58a617997f8b2adc64acb5b5af3bee1e837b2de0251c3e6d20035e",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-25/isolation.json": "24bb0d80ed00eb5d8166b5d41b15472a07d4b0d288fe582a4aa77391ecd9aaa6"
+  }
+}

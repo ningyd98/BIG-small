@@ -1,0 +1,92 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "head": "58ea9a5034385961c74cfd6d7249692da079eccf",
+  "steps": [
+    "现场三份 result 均已直接核对，原错误原文为 BudgetExceeded: renderer is already leased by another producer，diagnostics 空，payload 仅 execution-plan.json，allocation 已排他写入。测试替换的是 _run_physical 本地回调，三种模式均在调用之前失败。protocol_generation.py:1538 的 renderer_exclusive 先于 wall_deadline 和回调；1284起对 R07/producer/renderer.lock 做排他非阻塞 flock 并把冲突转换为该错误。原 supervisor 全片持有同 inode，现有证据支持测试编排自身占锁。历史 resume-132 JUnit 三个 exact 均 PASS。10–13及15 的独立零退出已保留。",
+    "静态检查5191清单的319个 test 模块，直接调用 execute_recovery_once 和 renderer_exclusive 的位置见 JSON，均在本模块。173首次实际调用、188重入拒绝、207错误review提前拒绝、257及697的两个宽断言案例即使在错门失败也可能通过，必须复核这两个实际结果；489/491/493 是 tmp_path 自身租约的有意冲突与重获。CLI 三处均是 prepare/preflight 非 execute。盘点不能排除动态间接调用；实施前检查整片193节点及未来其他调用者原锁来源，scope 仅后继14。两项原绿色但内部失败原因也在附表。",
+    "先等旧 wave 真正释放两个共享锁，且原 supervisor/其他 G4 或 renderer 无占用。新 sibling current-5191-full-regression-protocol-generation-fixture-01，沿相同隔离 netns/无凭据真机/软件EGL、固定源、私有DB/TMP。新 supervisor 全程仅独占原外层全局软件 EGL 锁（g1-visibility-pose-repair-20261124/egl.lock）。在相同 namespace 用独立 fd 对原 R07/producer/renderer.lock 非阻塞试取并立即释放，记录两 inode 及所有者，保证没有遗留/继承的 R07 fd。正式调用必须由不变产品代码亲自取得原 R07 锁；预检仅采样，不保证后续无竞争。任何外部持有人、锁忙或路径别名均拒绝，绝不可借用假路径、删除文件、跳过原锁或关闭其他运行。若发现不遵守外层互斥的真实渲染任务，停止本轮。",
+    "原三份真实冲突已作负控。另可独立进程、持外层锁并只在受控子流程中让已知 owner 暂持原 R07，再用一个 fresh test protocol/attempt 执行原有 CPU mock 路径，要求相同拒绝，释放后另开全新协议才进入回调；不在同一 allocation 重试，禁止真正物理或云请求。正控：首先运行三个原 exact 节点及两个弱断言节点。独立读回 collector 各一次、speed 0.02、duration 1.0、direction -1.0、raw 第0步及终态，exception 为 actual teacher failed、budget 为 wall budget exceeded、no_fault 进入校验后缺真实证明未 PROVEN，均不得出现 lease contention。两个弱节点需确认新输出符合各自 fake_summary/CPU_ONLY_NO_PHYSICAL_CALL 预期。所有原不重试/denominator/attempted 断言保持。若通过原锁后出现不同产品异常，保存并另开计划。",
+    "最后独立新 namespace/输出完整重放原193 selectors，以同一真实外层锁和产品内层租约为条件；原190通过项及新增3通过项对齐，无新增失败或跳过。保留原片和原库行为；两次核验 phases/JUnit/terminal、实际 plan、allocation、payload 哈希及原始原因，按既有5191完整分片替代清单对账。所有结果属于测试开发。"
+  ],
+  "primary_receipts": {
+    "exception": "BudgetExceeded: renderer is already leased by another producer",
+    "no_fault": "BudgetExceeded: renderer is already leased by another producer",
+    "budget": "BudgetExceeded: renderer is already leased by another producer"
+  },
+  "other_green_test_raw_reasons": {
+    "test_no_success_label_can_repl0/attempt": "BudgetExceeded: renderer is already leased by another producer",
+    "test_successor_accounts_new_cp0/new-failed-allocation": "BudgetExceeded: renderer is already leased by another producer"
+  },
+  "direct_static_call_sites": {
+    "tests/test_protocol_generation_sources.py": [
+      [
+        173,
+        "execute_recovery_once"
+      ],
+      [
+        257,
+        "execute_recovery_once"
+      ],
+      [
+        697,
+        "execute_recovery_once"
+      ],
+      [
+        188,
+        "execute_recovery_once"
+      ],
+      [
+        207,
+        "execute_recovery_once"
+      ],
+      [
+        489,
+        "renderer_exclusive"
+      ],
+      [
+        493,
+        "renderer_exclusive"
+      ],
+      [
+        491,
+        "renderer_exclusive"
+      ]
+    ]
+  },
+  "input_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-launch-mount.txt": "0514871ea5d0cfcf769da04c57c8d51aadcb723e92c2152fd3ef8df9cfb90c2d",
+    "src/cloud_edge_robot_arm/research/protocol_generation.py": "10883ac533a86b727d6510619877c4b3a9e7ac7c0aa138c8d4eb1c48d4ece068",
+    "tests/test_protocol_generation_sources.py": "625a1911109320df96717055544abddd7cf5ec90199e6a4537d502e67f16e8e5",
+    "scripts/generate_rgbd_protocol_evidence.py": "f887cf186d18fb1f662fa6afb0cb9cab29969a1568601e1e3ddd83500ba097b1",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-isolated-vault-20261202/run_offline_successor.py": "3acb718cbeee7dbd096b4fc6945b634d2c3c404a8f630144bc422e21d81943f8",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-current-5191-full-regression-20261202/run_current_suite.py": "8a06880976a28a30a205d46474e601a439bbfae5dd319a24c6dee7802a5eb291",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/nodeids.txt": "64d9df01708f0e553eec99736348bbbdeec9716738be8860c7699773db73c49c",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/supervisor.json": "02ae2decc8b1d9a027809c41ea7212d8442e9f3b3a7081b779806a0d2f601fc4",
+    "cache/research/proposal-all-tests-sol62-20261130/pytest-resume-02/resume-132/junit.xml": "dbe000b5b58a04cca80aaabb4e7ee2f5f53bc953c375d86322ec910271e56cf8",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-14/stdout": "04e916b7d45d0e8fdc780f801e4987282806f9bab24ae92a268cce933bb50d4a",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-14/stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-14/junit.xml": "e498cd0c9350f69ca418993b7bde0f74aafe3cc1f17618f30781be0782917ab5",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-14/terminal.json": "a232ff19184376bee1b1896b6907d0498c5f965cd6f13e8afacd4181c47933d3",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-14/selectors.txt": "22a9fecbd42d27ddce29343afd7c53984769f455a93cf0548fe558a119630f73",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-14/phases.jsonl": "00e0155e10468899a8d4b1b646f8c7e909f2022ea3715cb0357865042903c8d3",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-14/isolation.json": "9a31de880519d97a0c92290ada3d1515747fc6ffa70e165762747011bacdf79d",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-14/start.json": "ab18c48cba0d6c020cb145de14aa398668e2e3274ed5b88d98bcb64d4ec6a007",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-10/terminal.json": "f25a952f141d3b82d0befa6cdb85ef1589b0b160b31ea1ac74bc15c230bdb91b",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-11/terminal.json": "4eef200a25703ea2f78fbe582438e67a83dc4a84e60a56c1de6ecd723eef5e66",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-12/terminal.json": "894b757ccf827c10b7488f31ec01f728d93abcd2e754b23910a428df7fc5271f",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-13/terminal.json": "48d84779d669c029d9acb837e80005aa0db32eacae81bea2d2eafea5f1f8e019",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-15/terminal.json": "71228c06c6e6fd4e7060b046017433c4cb9385847524f11ef2dd71f70c90d604",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/attempt/result.json": "164081e577e83bfe7300a683b56537b87bfe0c931fdb3206218cd0b335de438a",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/attempt/execution-plan.json": "cfeaea52616c499db18497c836629e0172dc9bab9960dec0e2d97ad0eba43821",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/protocol/allocations/recovery-0002-attempt-1.json": "45bfa8b3b7817808a09f4aece90e5a4a1023760ac57f2f2898b2748e53a59317",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/attempt/result.json": "c4c4d93022ed4c72e053be6d3e87963fb97737c2b8c487ec4a993ce61e8170ba",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/attempt/execution-plan.json": "d1e9995c915a9a306575e3e682e88f99943459a26509588a5be1f1ab4820b447",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/protocol/allocations/recovery-0002-attempt-1.json": "a91522dbd3d1f7533876a39daffae4b1efa27c3bae4366657c1578b5d184858c",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/attempt/result.json": "9aa59049d37f45d81cfaf4873b2a99aa60edd13ad0e9647117252ecd89df95fd",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/attempt/execution-plan.json": "1d5178c977c167c8bc6ba84dfe9db5385b74d4dd08f1eaf6310e2fb7b37b6de4",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/protocol/allocations/recovery-0002-attempt-1.json": "e9b7ec43cc885244b8a3e3ff27adacaab40fcea1d3437b19f858c52da889b504",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_no_success_label_can_repl0/attempt/result.json": "5b136a70ceb03fa6b0d33b994428835f4b125393f5ba74a6f8ca42127cd695d6",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_successor_accounts_new_cp0/new-failed-allocation/result.json": "633e25220ff383e43c2a4211b21f69ccabcf52b309525b3ffe1653398c848dfd"
+  }
+}

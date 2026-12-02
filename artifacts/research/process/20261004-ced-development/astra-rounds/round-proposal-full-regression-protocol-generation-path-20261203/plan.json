@@ -1,0 +1,100 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "head": "58ea9a5034385961c74cfd6d7249692da079eccf",
+  "steps": [
+    "已核对启动退出回执。ROOT / relative 遇绝对路径时保留旧宿主 /tmp，而本轮 bwrap 挂载了独立 /tmp；verify_inputs 在取得渲染锁和 pytest 前即遇 FileNotFoundError。计划的五组原始见证实际是11个输入：三组各 result、execution-plan、allocation，另两组各一份 result。宿主逐字节SHA全部仍匹配旧计划，旧计划及失败原件封存。",
+    "仅允许在宿主建立私有 witness 根，严格使用 JSON 映射的11项，每项原件须位于给定原 pytest 根内，逐级无链接、regular file；读取一次原始字节，核长度和原计划 SHA，独占写入对应封存文件并 fsync，重新打开核对后设只读。私有父0700；新目录排他创建。只有来源/封存路径均一一对应且全部复核后写完成清单，禁止覆盖、复制整棵 tmp、路径猜测、提取/重写 JSON 或修改原件。保留宿主核验记录。",
+    "只调整该开发 runner 的 verify_inputs：旧 plan.json、其余相对路径、HEAD 和 inventory 原样核验；对以前恰为绝对的键，要求 exact keys == 本补充11项，使用固定相对 repo cache 路径读取已封存字节，核旧计划对应 SHA、长度及映射唯一。缺失、重复、越界或变更即失败，绝不 fallback。worker 运行前先在同一 bwrap 的无锁/零 pytest 模式复验完整旧清单。拒绝负控采用单独临时样本模拟遗漏/错字节，不破坏封存见证。封存副本只是来源等值见证，原源身份另行保留。",
+    "使用新启动回执名 protocol-generation-pathfix.{stdout,stderr,exit,mount}，保留旧失败以及只用于证据的 witness 根。原 fixture 输出必须仍不存在再续原 plan；原 R07/外层 EGL 归属、两个测试层级和五例/193项判据不变。不得让挂载变化扩大网络、设备或凭据可见范围。遇后续独立运行异常另立计划。"
+  ],
+  "witness_map": [
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/attempt/result.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat0/attempt/result.json",
+      "sha256": "164081e577e83bfe7300a683b56537b87bfe0c931fdb3206218cd0b335de438a",
+      "bytes": 461
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/attempt/execution-plan.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat0/attempt/execution-plan.json",
+      "sha256": "cfeaea52616c499db18497c836629e0172dc9bab9960dec0e2d97ad0eba43821",
+      "bytes": 5550
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/protocol/allocations/recovery-0002-attempt-1.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat0/protocol/allocations/recovery-0002-attempt-1.json",
+      "sha256": "45bfa8b3b7817808a09f4aece90e5a4a1023760ac57f2f2898b2748e53a59317",
+      "bytes": 244
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/attempt/result.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat1/attempt/result.json",
+      "sha256": "c4c4d93022ed4c72e053be6d3e87963fb97737c2b8c487ec4a993ce61e8170ba",
+      "bytes": 461
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/attempt/execution-plan.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat1/attempt/execution-plan.json",
+      "sha256": "d1e9995c915a9a306575e3e682e88f99943459a26509588a5be1f1ab4820b447",
+      "bytes": 5550
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/protocol/allocations/recovery-0002-attempt-1.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat1/protocol/allocations/recovery-0002-attempt-1.json",
+      "sha256": "a91522dbd3d1f7533876a39daffae4b1efa27c3bae4366657c1578b5d184858c",
+      "bytes": 244
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/attempt/result.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat2/attempt/result.json",
+      "sha256": "9aa59049d37f45d81cfaf4873b2a99aa60edd13ad0e9647117252ecd89df95fd",
+      "bytes": 461
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/attempt/execution-plan.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat2/attempt/execution-plan.json",
+      "sha256": "1d5178c977c167c8bc6ba84dfe9db5385b74d4dd08f1eaf6310e2fb7b37b6de4",
+      "bytes": 5550
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/protocol/allocations/recovery-0002-attempt-1.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_execute_preserves_allocat2/protocol/allocations/recovery-0002-attempt-1.json",
+      "sha256": "e9b7ec43cc885244b8a3e3ff27adacaab40fcea1d3437b19f858c52da889b504",
+      "bytes": 244
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_no_success_label_can_repl0/attempt/result.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_no_success_label_can_repl0/attempt/result.json",
+      "sha256": "5b136a70ceb03fa6b0d33b994428835f4b125393f5ba74a6f8ca42127cd695d6",
+      "bytes": 461
+    },
+    {
+      "original": "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_successor_accounts_new_cp0/new-failed-allocation/result.json",
+      "sealed": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-protocol-generation-witness-01/files/test_successor_accounts_new_cp0/new-failed-allocation/result.json",
+      "sha256": "633e25220ff383e43c2a4211b21f69ccabcf52b309525b3ffe1653398c848dfd",
+      "bytes": 461
+    }
+  ],
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-protocol-generation-fixture-20261203/plan.md": "ac6c4e8d4463c3103dff8f78e3237ea6711863cdf09af60431123c5b371524db",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-protocol-generation-fixture-20261203/plan.json": "e0abde247c1f445da0ce9872fe3ad5b9bbe7079672c5fc753d58bdf8f94a0c76",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-protocol-generation-fixture-20261203/run_protocol_fixture.py": "ec7cbd892b63a1af84357ad3e7157bfd652469abbc0750014f2f564c84564b2b",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-fixtures-queue-01/protocol-generation.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-fixtures-queue-01/protocol-generation.stderr": "d834e26feee26d87f339fc8d608e64eae83359df29c0e25cf6329af290d4503a",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-fixtures-queue-01/protocol-generation.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-fixtures-queue-01/protocol-generation.mount": "6756878197666eeb6853d10161dbe38ae237dd96b5bcc3aeed4d32221f386c52",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-launch-mount.txt": "0514871ea5d0cfcf769da04c57c8d51aadcb723e92c2152fd3ef8df9cfb90c2d",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/attempt/result.json": "164081e577e83bfe7300a683b56537b87bfe0c931fdb3206218cd0b335de438a",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/attempt/execution-plan.json": "cfeaea52616c499db18497c836629e0172dc9bab9960dec0e2d97ad0eba43821",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat0/protocol/allocations/recovery-0002-attempt-1.json": "45bfa8b3b7817808a09f4aece90e5a4a1023760ac57f2f2898b2748e53a59317",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/attempt/result.json": "c4c4d93022ed4c72e053be6d3e87963fb97737c2b8c487ec4a993ce61e8170ba",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/attempt/execution-plan.json": "d1e9995c915a9a306575e3e682e88f99943459a26509588a5be1f1ab4820b447",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat1/protocol/allocations/recovery-0002-attempt-1.json": "a91522dbd3d1f7533876a39daffae4b1efa27c3bae4366657c1578b5d184858c",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/attempt/result.json": "9aa59049d37f45d81cfaf4873b2a99aa60edd13ad0e9647117252ecd89df95fd",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/attempt/execution-plan.json": "1d5178c977c167c8bc6ba84dfe9db5385b74d4dd08f1eaf6310e2fb7b37b6de4",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_execute_preserves_allocat2/protocol/allocations/recovery-0002-attempt-1.json": "e9b7ec43cc885244b8a3e3ff27adacaab40fcea1d3437b19f858c52da889b504",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_no_success_label_can_repl0/attempt/result.json": "5b136a70ceb03fa6b0d33b994428835f4b125393f5ba74a6f8ca42127cd695d6",
+    "/tmp/bigsmall-regression-wave.mnfWxUYZ/bigsmall-suite-offline-53764862/pytest/test_successor_accounts_new_cp0/new-failed-allocation/result.json": "633e25220ff383e43c2a4211b21f69ccabcf52b309525b3ffe1653398c848dfd"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "steps": [
+    "原离线后继继续运行。02 原187节点中184 passed、3 failed，子进程 stderr 均报找不到 tests。03 原184节点中181 passed、1 failed、2真实外部数据默认 skipped，失败为 R413_STAGE_DIR 缺失。独立保留两个根因、对应原 JUnit 和终态。允许的修改限新开发 launcher 的按片环境，禁止改被测源码、原测试或活动 supervisor。",
+    "02/R399 来源：测试 _run_child 使用绝对脚本路径启动 python -B -u tests/test_eteac_retry_lock_regression.py --child…，cwd=ROOT 仍由脚本目录占 sys.path[0]；lines 113/149 导入 tests.test_recovery_lifecycle_module 与 tests.test_phase11_1_simulation_runtime。旧 R399 plan.json 的 PYTHONPATH 明列 repo/src、repo、repo/tests 等，已冻结 lock_contract_green 的两个 recovery 子进程及 native_queue_green 的 MOCK 子进程正常回收与 JUnit；Nov30 baseline 行251–253三项通过。当前 env_for 仅留审计目录。先保留原 RED，对新一组精确节点只将原审计目录后的 PYTHONPATH 追加经解析的项目绝对根，用相同 direct-file 调用和 cwd；不得添加空串、旧历史路径或替代 tests 包。记录 plugin、导入的两个 helper、tests 包的 __file__/SHA 与 child reaped、returncode；原有两个超时预算及 native MOCK、队列、真实 Git provenance 断言原样。",
+    "03/R413 来源：test_guarded_execution_v1.py:121 使用必需环境键，结果写 <stage>/actual-diagnostic。历史私有 r413-guarded-replay-01 的 invocation 和 JUnit 验证 1 passed/10.42s，旧 step-report 对照2次 PHYSICS END、0 CAPTURE，三项拒绝、UNKNOWN/UNAVAILABLE，既非实际设备也非正式准入。当前缺键 RED 已保存。用 os.mkdir 独占创建新0700空 stage 后仅给该子进程 R413_STAGE_DIR 的绝对路径；禁止复用历史目录。精确节点再次验证同原物理步/无拍摄、expired_command/expired_step/closed_step、零主次异常，以及退出、JUnit、注册和原始操作文件。",
+    "同一有审批的 bwrap --unshare-net 仅 lo、原拒网审计、无密钥、真实设备禁用、原软件 EGL 双锁、私有空 vault、已验证的仓外 TMP 拓扑和原工作根；每个 exact 对照与整片都用不同 tmp/DB/stage。02 与03分别应用自己的变量，其他环境冻结。先三项和一项 exact 通过，再在资源锁空闲后串行重跑完整原 selectors，分别应187 passed，182 passed 加2默认外部数据跳过。证据使用新 sibling current-5191-full-regression-historical-fixtures-01；记录收集/阶段/完整 JUnit/exit、独立匹配原 nodeid、原无关通过和两原 skip 原因保持。原波次不改，若后续分片发现其他缺参独立规划。5191 组合只以完整分片替代映射核算一次，原 RED 与各级对照单列。"
+  ],
+  "input_sha256": {
+    "tests/test_eteac_retry_lock_regression.py": "0919c5135fcd048e1fe859ed72cef7225da3c1ebc620804b411dc9300bfcead5",
+    "tests/test_guarded_execution_v1.py": "92d28253062dbe69a54b763a2cae4c335778aaa66049436756b92d903d94908e",
+    "tests/__init__.py": "c2da62a5810fa5e83edf273e6c7324660a3795b776e4732ad383cbd1fe729745",
+    "tests/test_recovery_lifecycle_module.py": "f76858e388dba3ab4dab0c186d1763d3fa271990bbcf4cd3614d2b5a57998854",
+    "tests/test_phase11_1_simulation_runtime.py": "6743085ad0c20cbadc5c41992b6437d3bec0db2b30f4b2a7a393f41db442013b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round399-eteac-retry-lock-repair-20261102/plan.json": "99f4b9a9e8f1bdf3020b85f7d356d9b940e4380dea451dd49645c18c8260c55b",
+    "cache/research/proposal-all-tests-sol62-20261130/pytest-baseline/pytest.txt": "de4457f34b9e22eb726802216faa525d1d3fafc5d875413b5d74b44754c256fb",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-pytest-r413-stage-20261130/step-report.md": "7d785afd7e479a398b0d920be15386b979d79e986d0891f51fef12f82866f7ef",
+    "cache/research/proposal-all-tests-sol62-20261130/r413-guarded-replay-01/invocation.json": "21b1dd9cf6ae2a4adf69e792fac498f4bebf3e66f0697d24d8ca8148e8a859b5",
+    "cache/research/proposal-all-tests-sol62-20261130/r413-guarded-replay-01/junit.xml": "6904f9651765c6802dceff41f5d5373802809f5988436f16dcb3ade751a20a5a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-isolated-vault-20261202/run_offline_successor.py": "3acb718cbeee7dbd096b4fc6945b634d2c3c404a8f630144bc422e21d81943f8",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-current-5191-full-regression-20261202/run_current_suite.py": "8a06880976a28a30a205d46474e601a439bbfae5dd319a24c6dee7802a5eb291",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round399-eteac-retry-lock-repair-20261102/implementation/lock_contract_green/invocation.json": "dc9d87dc1ae1c03787941eeb5e254fe7dbd9b5e7cb4fa763632cebdd1766513f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round399-eteac-retry-lock-repair-20261102/implementation/lock_contract_green/junit.xml": "dad47c29bc8328f080ff025fccc1d8385063952e9bb5b2db242a1567a4d4fb0d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round399-eteac-retry-lock-repair-20261102/implementation/lock_contract_green/child-recovery-memory.json": "0313dc0ffe6f342bf7d9fa9cddbde2033097c0683c93c4f863385fd24fd0578b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round399-eteac-retry-lock-repair-20261102/implementation/lock_contract_green/child-recovery-sqlite.json": "ee52814c1bee1923491c2962d28a113edb171bcc20a86b9721c0ed02e89f6c82",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round399-eteac-retry-lock-repair-20261102/implementation/native_queue_green/invocation.json": "408cd2d4f78ce6b188cddd01fc541cbfe397aebc90555091c8b81a21afaa58b6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round399-eteac-retry-lock-repair-20261102/implementation/native_queue_green/junit.xml": "9063a6688fbfceaf456b42654c4c9f0001630d187d87230471f0795d9e84b778",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round399-eteac-retry-lock-repair-20261102/implementation/native_queue_green/child-native-sqlite.json": "be372b5ac06ce7d304c6703a60d3bac67e6ab7ac726a7e9b3e08a74419069075",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-02/stdout": "c033cd9e72cafa419b683f3d6fb147aa7255ad1dd203fad0a33bae08c6e3834f",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-02/stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-02/junit.xml": "d1666b75885f8d4db3d475303fcdee7ed7bb79e20a97d5763b89b46fa13e71b4",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-02/terminal.json": "52caeb322c9ef68672be90ea9f8f36f56b0e5ea61358d122a8fc2f6cb00b4db7",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-02/selectors.txt": "9426534b8465145d7e03b3c9c836b4fa624499e6c2a8eea2cff248b3be7b2d00",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-02/collected.json": "8fce9bd4c4ab8aab384b3280cffb4ff171f3bbe19216633241af8ca290850821",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-03/stdout": "3dcac52adacca3189d62c4cac1d1e07918921f3b27cac75cd0dd26d603043dc1",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-03/stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-03/junit.xml": "68261e80aec6fc6ab7a2805c1d761ab1f8a0e8b2e17f81a5814e441d5080f913",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-03/terminal.json": "a9e8bea9d77d04e02a63111d26de593d020ed25befc0e50dea06b694f825ef81",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-03/selectors.txt": "368f5f9412fecac227161d288034366d9536cda373dd1e8fc175b45d102d33dc",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-03/collected.json": "af42c939a05637386af0376f136fa7ffff781ddaee1852e09c0a9ca6471205c3"
+  }
+}

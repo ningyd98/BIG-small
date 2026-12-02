@@ -1,0 +1,73 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "steps": [
+    "14:38:53.194726 UTC，原 parent.wait 返回 -11（SIGSEGV，pid=1720），观察器记录自然终止分支，原 parent 随后启动09。保留原首尾、watch 及日志，未发现原片 JUnit。不能据 returncode 区分本机代码非法访存、线程栈遍历中的故障或其他 SIGSEGV 来源。观察器零信号与原返回一致；它不能证明系统范围内信号起源。",
+    "stderr 11778字节，两个“Timeout (0:02:00)!”分别在第1/95行；首个主线程栈经过 local_temporal._copy、case:5056，其他线程出现在 lease queue 和维护等待。第二次输出截断于 local_temporal.py 的闭引号，缺行号和换行，没有独立的 fatal/native backtrace。pytest 8.4.2 的 timeout 使用 faulthandler.dump_traceback_later，无 exit=True，默认0。原 suite 对标准片额外注入120秒。上一轮相同 SQLite 节点在 -X faulthandler + faulthandler_timeout=0 下 146.16s 正常退出，支持验证定时器影响的假设，不保证本轮相同原因。既有其他历史 crash metadata 不能代替本次 core。",
+    "原 poll 的 CPU、RSS 及磁盘属抽样观测。无原 PID 绑定的 cgroup OOM 增量或 crash stack 即写 unavailable。可只读按本次 UTC、boot ID、进程 start tick 和 namespace↔宿主核对现成 kernel/coredump 元数据，不假定当下 /proc/self/cgroup 对应已退出进程，不改 core_pattern/ptrace/系统权限，不将 SIGSEGV 改判 OOM。",
+    "按 selector/collected/phase 文件还原190项：167有 passed call、7有 failed call、174完成 teardown；sqlite 当前仅 setup passed；另15个没有阶段事件。按 exact node 保存状态及7个失败原始证明，缺完整 traceback 时保留未分类。不能把 setup、未运行或定时器栈计作业务终态，不为原片合成JUnit。独立于已证 R158 环境要求与前轮缺配；新失败以真实 traceback 单列。",
+    "本轮首选一次完整 standard-08 的全新继任，禁止先重跑单个崩溃节点消耗重复预算。使用原190个 selector、当前固定源、真实隔离 netns/空 vault、同软件EGL双锁、CPU/空间、四线程等原要求；先核 final_new23、只读 R373 golden SHA、空独立 T2/R175 目录，前后核对。对这一片移除附加120秒诊断定时器，显式 -o faulthandler_timeout=0 并保留默认 fatal 捕获或历史 -X faulthandler；外层持续只读监视 PID/start/CPU/RSS、物理锁、stdout 和空间。新 sibling current-5191-full-regression-standard08-signal11-01，逐片 FULL JUnit 与 terminal；不干扰09–29/UTC，保持计划规定的互斥和完整独立计账。",
+    "仅当继任再次出现 -11 或同一类异常信号才另存现场并触发最多一次精确节点诊断。取新 phase 定位真实在途节点（不预设必为 sqlite），冻结 Python/扩展/源码、线程和 cgroup/limits 的可用元数据，保持相同 fixture、无产品/设备修改、无付费、禁诊断定时器。只使用现成可获得的 fatal/core 元数据和受控外部监督；若须安装工具或扩大权限另作决定。继任通过仅支持该配置的完整结果，不证明定时器为根因。若因不同业务断言失败，则按独立根因规划，保留原 -11 和无 JUnit。"
+  ],
+  "stderr_final_bytes_hex": "2046696c6520222f686f6d652f6e696e6779642f5c75363538375c75363836332f436861744750542f424947736d616c6c2f7372632f636c6f75645f656467655f726f626f745f61726d2f766973696f6e2f6c6f63616c5f74656d706f72616c2e707922",
+  "failed_call_ids": [
+    "tests/test_operational_runtime_closure.py::test_b_legacy_v1_v2_codec_bytes_and_utc_rules",
+    "tests/test_operational_runtime_closure.py::test_memory_sqlite_publication_wait_requires_current_d[memory]",
+    "tests/test_operational_runtime_closure.py::test_memory_sqlite_publication_wait_requires_current_d[sqlite]",
+    "tests/test_operational_runtime_closure.py::test_dual_database_order_and_partial_commit",
+    "tests/test_operational_runtime_closure.py::test_original_budget_debit_not_refilled_by_retry[memory]",
+    "tests/test_operational_runtime_closure.py::test_original_budget_debit_not_refilled_by_retry[sqlite]",
+    "tests/test_operational_runtime_closure.py::test_b_local_writer_requires_private_scope[memory]"
+  ],
+  "last_phase": {
+    "duration_s": 0.0005753660807386041,
+    "nodeid": "tests/test_operational_runtime_closure.py::test_b_local_writer_requires_private_scope[sqlite]",
+    "outcome": "passed",
+    "phase": "setup",
+    "skip_reason": null,
+    "xfail_reason": null
+  },
+  "not_entered_ids": [
+    "tests/test_operational_runtime_closure.py::test_private_startup_to_transaction_grounding[memory]",
+    "tests/test_operational_runtime_closure.py::test_private_startup_to_transaction_grounding[sqlite]",
+    "tests/test_operational_runtime_closure.py::test_b_terminal_publication_confirmation_fault[commit_close]",
+    "tests/test_operational_runtime_closure.py::test_b_terminal_publication_confirmation_fault[confirm_timeout]",
+    "tests/test_operational_runtime_closure.py::test_b_terminal_publication_confirmation_fault[prior_bound]",
+    "tests/test_operational_runtime_closure.py::test_b_public_confirmed_publication_control[memory]",
+    "tests/test_operational_runtime_closure.py::test_b_public_confirmed_publication_control[sqlite]",
+    "tests/test_operational_t3_commit_close_contract.py::test_commit_close_observer_keeps_thread_affinity_and_closes_resources[False]",
+    "tests/test_operational_t3_commit_close_contract.py::test_commit_close_observer_keeps_thread_affinity_and_closes_resources[True]",
+    "tests/test_operational_t3_diagnostic_contract.py::test_terminal_diagnostic_and_fault_restore_identity[False]",
+    "tests/test_operational_t3_diagnostic_contract.py::test_terminal_diagnostic_and_fault_restore_identity[True]",
+    "tests/test_operational_t3_diagnostic_contract.py::test_diagnostic_delegates_once_and_preserves_return_and_original_exception",
+    "tests/test_operational_t3_fixture_contract.py::test_queued_fixture_has_complete_manifest[queued_default]",
+    "tests/test_operational_t3_fixture_contract.py::test_queued_fixture_has_complete_manifest[queued_custom]",
+    "tests/test_operational_t3_fixture_contract.py::test_queued_fixture_has_complete_manifest[inherited_software_factory]"
+  ],
+  "input_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/stdout": "d2630f6d9d37cb217b83edf87a5a524bd67685ce81078cec22a95e3f694e8df1",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/stderr": "0d658df89b28e61f0ba7dd05f14d0a9c693580ae178df74ed045cc945cb8a618",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/phases.jsonl": "21088795fc5f56cf1017bd13b034f201e88cc42bf00583eaee6eee1381de2cb3",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/start.json": "07deadaf2cf5c33593d1c9b3838056106351a58d4b45813d8015ae6304e19ccc",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/terminal.json": "5497c88a351e8285e859384dc1399b808b19d08569eb218939ff1d1738d9ca03",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/poll.jsonl": "b5de9a334a04aa471444069186fc4b51259f0dad408d653e58d441234f21d9c8",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/selectors.txt": "91380d1ac1322fdd4b7f4d26c87283057e8b1b0adb9d5aa05b6df172646980a0",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/collected.json": "7ac2a3f33b3e127e3117e32a117bc6ee4897b827239994ef6b306d4079baf12d",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/isolation.json": "21fb355e565e2ae6f6e6b903fa14c7b0b56dc11a06d79f65723c9aed94dd4ca1",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/supervisor.json": "02ae2decc8b1d9a027809c41ea7212d8442e9f3b3a7081b779806a0d2f601fc4",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-09/start.json": "3e4a4152a59e30fceca8a5075b354e675bd4aafdeab65259d4039f71e4f7be78",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-r158-bounded-cutover-01/standard-08-natural.json": "5497c88a351e8285e859384dc1399b808b19d08569eb218939ff1d1738d9ca03",
+    "cache/research/proposal-all-tests-sol62-20261130/closure-remaining-retests-01/closure-04/verification.json": "bd605563cb7660140f15109f716b3903421e58ea9d31970f10d13aad77c07af8",
+    "cache/research/proposal-all-tests-sol62-20261130/closure-remaining-retests-01/closure-04/launch-intent.json": "395d49d112ab2a19c6bfd5cd23103b7bbc96a40ee7613b77fae3b9eed225d363",
+    "cache/research/proposal-all-tests-sol62-20261130/closure-remaining-retests-01/closure-04/junit.xml": "7265937039e5c04b988f8d4a6460b3869a4d42a670f1d69542a2ac1c93fda10c",
+    "cache/research/proposal-all-tests-sol62-20261130/closure-host-crash-readback-01/metadata.json": "1a7d61273de5dbeb4bad59751ab96af03cf8a5728d2bcc18e2ce5b6a5916418c",
+    "tests/test_operational_runtime_closure.py": "4faa09f6701241acd2316571595ff023a636653ccd3356f3133276efc4806440",
+    "src/cloud_edge_robot_arm/vision/local_temporal.py": "81a5cb3e581da21d8ed460cdac186e2e4c05da334fba539961d33ce515aca867",
+    "src/cloud_edge_robot_arm/simulation_runtime/worker.py": "65fc357b187eb621a928c3e610fe57c1bcf4696729cb082e331aad90d5637edd",
+    "src/cloud_edge_robot_arm/simulation_runtime/operational_lease.py": "caece25a750292a58a4bc6ebc585cd294d19bf8138692d0c3c792cfa0df87f54",
+    ".venv/lib/python3.12/site-packages/_pytest/faulthandler.py": "6e4854441dbef9131221c5a19b689fcdae3e1a5cc850fff9125bbb4fb7be2c3b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-r158-fixture-20261202/plan.json": "3e69ac40d7fe48d1921e291d0a3213a5801ae2af822021645271fd8fd1ace2b2",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-r158-bounded-cutover-20261202/plan.json": "f98beef715fe71e765341b9efbe5c70478fa8c70fe582b724461cc56d8449c42",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-isolated-vault-20261202/run_offline_successor.py": "3acb718cbeee7dbd096b4fc6945b634d2c3c404a8f630144bc422e21d81943f8"
+  }
+}

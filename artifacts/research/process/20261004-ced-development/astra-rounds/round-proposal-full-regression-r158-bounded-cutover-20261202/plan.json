@@ -1,0 +1,106 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "snapshot_dir": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-r158-bounded-cutover-01/snapshot-01",
+  "snapshot_failed_phase_ids": [
+    [
+      "tests/test_operational_runtime_closure.py::test_b_legacy_v1_v2_codec_bytes_and_utc_rules",
+      "call"
+    ],
+    [
+      "tests/test_operational_runtime_closure.py::test_memory_sqlite_publication_wait_requires_current_d[memory]",
+      "call"
+    ],
+    [
+      "tests/test_operational_runtime_closure.py::test_memory_sqlite_publication_wait_requires_current_d[sqlite]",
+      "call"
+    ],
+    [
+      "tests/test_operational_runtime_closure.py::test_dual_database_order_and_partial_commit",
+      "call"
+    ],
+    [
+      "tests/test_operational_runtime_closure.py::test_original_budget_debit_not_refilled_by_retry[memory]",
+      "call"
+    ],
+    [
+      "tests/test_operational_runtime_closure.py::test_original_budget_debit_not_refilled_by_retry[sqlite]",
+      "call"
+    ],
+    [
+      "tests/test_operational_runtime_closure.py::test_b_local_writer_requires_private_scope[memory]",
+      "call"
+    ]
+  ],
+  "snapshot_last_phase": {
+    "duration_s": 0.0005753660807386041,
+    "nodeid": "tests/test_operational_runtime_closure.py::test_b_local_writer_requires_private_scope[sqlite]",
+    "outcome": "passed",
+    "phase": "setup",
+    "skip_reason": null,
+    "xfail_reason": null
+  },
+  "last_poll": {
+    "disk_free_bytes": 56957411328,
+    "monotonic_ns": 947544591433441,
+    "pid": 1720,
+    "process": {
+      "rss_pages": 402781,
+      "start_tick": 94610458,
+      "system_ticks": 12916,
+      "user_ticks": 124218
+    },
+    "stdout_bytes": 189,
+    "utc": "2026-12-02T14:36:43.617661+00:00"
+  },
+  "utc_order": [
+    "utc-sqlite",
+    "utc-memory"
+  ],
+  "steps": [
+    "建议有条件提前中断 standard-08。已冻结本轮持久化 phase/轮询/输出；当时有 7 个 failed 事件。CPU 正在增长，故理由是已知夹具要求使同一片需要完整重跑及重复算力成本，不能诊断为卡死，也不能从 failed phase 推断所有 traceback 同根因。04等其他原件照常保留。重读当前 terminal/JUnit；如已自然终结则不发送任何信号。若有条件只读检查目标进程环境，只记录 R158_COMMAND、LEGACY_GOLDENS、T2_RESOURCE_DIR、R175_RESOURCE_DIR 的存在布尔值与已准入路径/哈希是否匹配，不转储环境；未证实缺配时优先先读输出或仅作受控对照。",
+    "由授权的同一 supervisor 所在命名空间或核准管理进程协调。原 supervisor 内 PID=3/start_tick=94585176，原08子 PID=PGID=1720/start_tick=94610458。对活体重新核 /proc 的 NSpid 链、namespace inode、stat starttime、PPid、PGID、SID、cmdline 中本轮唯一 selectors 与输出；两把旧锁的设备与 inode 对应 supervisor 的 fd/flock。跨 namespace 需做双向映射并与 start.json 相符。不可用历史数字、外层 exec 会话号或名称猜 PID。单进程时优先 pidfd_open 校验后发信号；对子组确认成员与所属 job，避免误及 launcher 或其他测试。映射、所有权或锁无法证明则不发信号，允许自然完成。",
+    "中断前再封存 phase/stdout/stderr/poll 的独立前缀。只向08子进程组发一次 SIGINT；保留父进程运行。等待最多30秒供 pytest 退出、刷新失败回溯和部分 JUnit；核实际生存/身份后才必要时 TERM，再10秒仍在且匹配方可 KILL。父 run_recorded 的 wait 将写真实 terminal.exit；不能人为代填或事先指定 exit 2。即使 pytest 写了部分 JUnit 也标 incomplete，区分 failed、已完成、仅 setup、未运行。读到回溯后按每个失败分类；新的独立原因先重新规划。使用原 manifest/源环境核验让同一父继续顺序运行 standard-09…29，不杀父、不转移双锁、不预建其输出目录。",
+    "在29结束前预置有界观察器，只允许目标集合 {utc-sqlite,utc-memory}，绝不匹配09–29。原 parent 没有 skip hook；不得编辑运行中源、注入 env 或抢锁。默认保留29自然终态，并在两个旧 UTC 各自 start.json 原子可读且进程身份、父进程、argv、对应 selector、缺少必需 fixture 均确认时，以短间隔观察（如0.25秒，遇部分JSON重读），对该子组作上步 INT/有界回收。每次等 parent 真实 terminal 和下一片状态；进程已经退出则只收证，无后续信号。分别记 launched/interrupted 与实际完成节点数，即使尚未收集也不能冒称 skipped/pass。若操作员无法使用可信 PID 映射或监听，保留原自然终态，避免不安全中断。新原件及访问均留在私有目录。09–29 内任何其他失败照实记录，不因该计划中断其独立执行。",
+    "原 supervisor 的 suite-terminal 预期可含各原片真实 statuses；若低盘、异常或信号导致未生成则明确 absent，不能人工补写。确认证据完整和锁实际释放后按 R158 计划在新 sibling 完整重跑08及两独占 UTC，固定全量 manifest/原 selectors、原软件 EGL 和双锁、隔离网络/无真机/无凭据、final_new23 和只读 golden，逐片独立 T2/R175 sinks。重型保持历史充分预算并监督到真终态。若原 UTC 其实已正确配置且完整 PASS，可保留原实测，避免重复。独立归并时用完整片替代映射，每项5191恰一次，原中断与有效后继、其他 RED 和缺口分别发布。"
+  ],
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-r158-fixture-20261202/plan.json": "3e69ac40d7fe48d1921e291d0a3213a5801ae2af822021645271fd8fd1ace2b2",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-full-regression-isolated-vault-20261202/run_offline_successor.py": "3acb718cbeee7dbd096b4fc6945b634d2c3c404a8f630144bc422e21d81943f8",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-current-5191-full-regression-20261202/run_current_suite.py": "8a06880976a28a30a205d46474e601a439bbfae5dd319a24c6dee7802a5eb291",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-current-5191-full-regression-20261202/current_suite_audit.py": "a4f4312db4d3d3bb60cd9342d2c7c6739b9adee36ece70f3d026897e256b3c5e",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/manifest.json": "f90d26e6652b31ee31398aeb03e5b01ac18ac0cdb88a1f00f43d6dc08b7e33e4",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/supervisor.json": "02ae2decc8b1d9a027809c41ea7212d8442e9f3b3a7081b779806a0d2f601fc4",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/start.json": "07deadaf2cf5c33593d1c9b3838056106351a58d4b45813d8015ae6304e19ccc",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/selectors.txt": "91380d1ac1322fdd4b7f4d26c87283057e8b1b0adb9d5aa05b6df172646980a0",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/collected.json": "7ac2a3f33b3e127e3117e32a117bc6ee4897b827239994ef6b306d4079baf12d",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-offline-successor-01/standard-08/isolation.json": "21fb355e565e2ae6f6e6b903fa14c7b0b56dc11a06d79f65723c9aed94dd4ca1",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-r158-bounded-cutover-01/snapshot-01/phases.jsonl": "21088795fc5f56cf1017bd13b034f201e88cc42bf00583eaee6eee1381de2cb3",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-r158-bounded-cutover-01/snapshot-01/stdout": "d2630f6d9d37cb217b83edf87a5a524bd67685ce81078cec22a95e3f694e8df1",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-r158-bounded-cutover-01/snapshot-01/stderr": "73842d29745f9f4f8bc057c45ff7fdb9ab1cb970241609aacff53cc3a0b98c31",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-r158-bounded-cutover-01/snapshot-01/poll.jsonl": "46d18696a1c85e940409221b16adfdc2901b15e82871e83261b7b17c6649ac32",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-09/selectors.txt": "ebf6ece998627bc77840b8dc5e98f1a18c2e9676c69715d0a621d61d8513fa08",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-10/selectors.txt": "b5f6016cf1f3877f7e54c9285e8328dd63918187656fecbcb5a5b145bba5ac30",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-11/selectors.txt": "948d038e1f37d2993cc01b51e3b044becb669f7b0d5a8b06ae0249bf8fb30033",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-12/selectors.txt": "1b90ccadf41cd855827dcf098a1977013637238b7a715bba8ffafd50330ed1cc",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-13/selectors.txt": "2f3651e811f40e1906cf33815d57a631fcff9fd7add0b3e68d2e04209344d55c",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-14/selectors.txt": "22a9fecbd42d27ddce29343afd7c53984769f455a93cf0548fe558a119630f73",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-15/selectors.txt": "b0df1b1750534b2a3a167fbe728a3e2accdc3065d5df2bd137ead92ceb84c9ba",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-16/selectors.txt": "73aa849679a6683a36b73402a90effb56b5882c1d6de91fb2f6e0c90cdd5fae5",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-17/selectors.txt": "27fb0dd83ee0694d4248dd866539b209a82a8ed907203bafc16412bf61a998c1",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-18/selectors.txt": "eaea74ef210fe8dc5820856fc39f04cff18f76f1850ee17e3a9503f30043f654",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-19/selectors.txt": "eff02c31eee24e8d19f98fed3b2884b02052c9c0f2292bd1ee5ff47e5340d945",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-20/selectors.txt": "626f7c71e7cd29b47bb5a9e41795ef8b887e4fcc394ab09b9976f70b63717024",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-21/selectors.txt": "20b190751a65ca5ee59b5dd720131eab804c445d164988da5e5865bad8c1e7a5",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-22/selectors.txt": "9e88ba230cf5ae2c54d7792df957a657797833409c98c22c1df43f327a4e7724",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-23/selectors.txt": "2c3879f054f8936337f36f8a741b5f9b1211f571c47b7a95482eea22a3040737",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-24/selectors.txt": "f6b6f5d02df53f4e28136823b67da22c4402ed532e4d8d3c6d32f94e52c34488",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-25/selectors.txt": "4d77f53c910af9a02bf47d427b3a624f6b3f222f9120f54bb8cd76ce80a46d11",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-26/selectors.txt": "79a941487105639ded583f4327f8a9d1ab74c776c191cf354d08b64daf45a377",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-27/selectors.txt": "5d65de950b7c4db9da7908d3c69303ba776c2b03827b4307f7b2b5df840d37f5",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-28/selectors.txt": "77b7a101450b54573abfe433cd235bec95a9713c371eb054306acb1fbfa68d71",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-29/selectors.txt": "70eb7cf0ac3c87268bcc454c695f8282991334e5278209d37c9c0b3714fcec3b",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/utc-sqlite/selectors.txt": "711483bd0629de59f43572a1c9914f76eb5af07392cc795d76878c1108998107",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/utc-memory/selectors.txt": "01f613913a96fbb8fdfa266024d0c2316e0c1d2991a91399e882d03a39eac1ad"
+  }
+}

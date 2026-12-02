@@ -1,0 +1,54 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "head": "58ea9a5034385961c74cfd6d7249692da079eccf",
+  "snapshot_dir": "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-dashboard-hang-01/snapshot-01",
+  "last_frozen_poll": {
+    "disk_free_bytes": 58768596992,
+    "monotonic_ns": 945139728521175,
+    "pid": 155,
+    "process": {
+      "rss_pages": 24785,
+      "start_tick": 94411972,
+      "system_ticks": 13,
+      "user_ticks": 176
+    },
+    "stdout_bytes": 0,
+    "utc": "2026-12-02T13:56:38.127109+00:00"
+  },
+  "first_phase": {
+    "duration_s": 0.0006807689787819982,
+    "nodeid": "tests/test_dashboard_scan_responsiveness.py::test_profile_save_completes_while_evidence_scan_is_blocked[summary]",
+    "outcome": "passed",
+    "phase": "setup",
+    "skip_reason": null,
+    "xfail_reason": null
+  },
+  "steps": [
+    "原标准片 standard-02 首节点 summary 只有 setup passed；冻结 poll/phases/stdout/stderr 的完整前缀在新私有 snapshot-01，SHA 基于副本。原 start pid/pgid=155,starttick=94411972；supervisor pid=3,starttick=94409206。低 CPU 与长期无输出支持阻塞，不能据此认定产品死锁。测试真实执行 httpx.ASGITransport、FastAPI、EvidenceIndex 与独立临时 RULE_BASED profile。release.wait(3)、Timer(2)、started.wait(3) 均有限时，但 await scan、ASGI handler、从线程回传事件循环及 asyncio.run 收尾可无限等。",
+    "先做无副作用诊断，不向未显式安装信号处理器的原 PID 发送 USR1/QUIT。新建同环境、同测试/源/依赖、同审计、唯一测试 TMP/DB/空 vault 的独立诊断 A；包含原插件所需目录/精确单节点 selectors 环境；仓外 TMPDIR 的影响以单独改变一项的对照辨别。无云、凭据、硬件和 renderer。经静态确认单节点不取渲染资源，可与原等待并行。运行原 pytest 参数，增加 -o faulthandler_timeout=15（确认 faulthandler 插件启用），独立父进程 Popen(start_new_session=True)，记录全线程栈和 stderr；45秒硬上限，10秒 SIGINT/5秒TERM/最后KILL，wait 收割；只对本诊断已验证子进程组。必要时用临时只读诊断插件 faulthandler.dump_traceback_later(10,repeat=True) 捕获至少两次全线程栈。记录 event-loop selector、AnyIO worker、executor shutdown、SQLite/vault 或 evidence lock 的具体栈；留存线程状态和完成时间。",
+    "对照 B 用同样 seccomp/OS 禁外网约束、无密钥、同测试，在隔离诊断中仅取消附加 Python 外连 hook（保留 observer 的 node/phase 记录或用同等只读 recorder）；若不能独立证明系统阻断公网，则两组均保留拒绝钩子，改用记录 event/address family/errno 的非放宽观测，并标记不能排除 hook。不得在普通联网宿主裸跑关掉安全钩子的对照。无真实外连探测；采用本地离线测试验证 AF_UNIX socketpair 两端 wakeup、asyncio.to_thread 返回、IPv4/IPv6 loopback、本地域名与禁止外部地址的模拟入参。当前 hook 只处理 connect/sendto/getaddrinfo；ASGI client 标注 127.0.0.1 不发真实 HTTP。若两组均卡且栈在 asyncio wakeup/selector，比较同样禁外网的受支持本地进程实际自唤醒/权限，与 dashboard 锁栈分别判；若疑似产品死锁，停止本轮更改并申请产品根因计划。禁止把宿主放开网络或凭据当作修复。",
+    "仅在原节点仍无 call、诊断确认长阻塞且无自然进展后协调有界停止。先保存 supervisor/child 状态和追加 poll 的第二独立快照，核真实命名空间 /proc/<pid>/status NSpid、PID namespace inode、cmdline、/proc/stat starttime、父子、PGID、sid，检查两把原锁 inode 的真实 holder 与当前片。session 15034 是调用句柄，不能作 PID。优先由原 owning shell/进程控制器定向停止且收割；跨命名空间须映射精确 NSpid 链/starttick，若映射不可见，向原 launcher 的受控管理入口求证，不凭 pid/pkill 名称猜测。原 supervisor 收到子返回会自动启动下一片，因此如需终止整波，先对经验证 supervisor 暂停调度（例如定向 STOP 并确认 stopped），再向隔离的实际子 PGID 发 INT，10秒后 TERM，5秒后 KILL 仅限仍是同一组；最后对 supervisor TERM+CONT 或必要时 KILL，验证子孙清空、两原锁可重新取得，无系统性 kill。若仅需停止卡片且可以在原环境安全继续，则只停止确认的片组、让原 supervisor 收割并继续，后继不得并行抢锁。不伪造退出/JUnit，未记录终态标 interrupted/incomplete。",
+    "仅在诊断证明哪个最小环境条件可正常运行、保持既有安全和真实测试入口后，登记新 sibling 波次。重放整个受影响 standard-02 及原未启动/中断分片的原 selectors；复用原 manifest/node SHA、原 HEAD 软件 EGL 与双锁、无云硬件、独占临时根及 DB，重型 UTC 单项独占不采用短诊断超时。已正常完成原片不重跑，standard-01 的 TMPDIR 后继单列。若需对共享 suite launcher 或产品作未证明的修改则先另立计划。保存每片 launch/terminal/完整 phase/JUnit；冷读原片、继任和对照分开，原始5191每 node 恰属一个终态有效分片，未完成单列，严禁将原卡片的 setup passed 作为测试通过。"
+  ],
+  "input_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/manifest.json": "f90d26e6652b31ee31398aeb03e5b01ac18ac0cdb88a1f00f43d6dc08b7e33e4",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/nodeids.txt": "64d9df01708f0e553eec99736348bbbdeec9716738be8860c7699773db73c49c",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/supervisor.json": "ab65b31cac1521613ad26ee3c95917c3b2bc9801bccd67c6fe69e662f0bc0040",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-02/start.json": "3e56c9c08cf642aed258455c98482cedbae13abfec5226c52e8b0f4cff8f36fb",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-02/selectors.txt": "9426534b8465145d7e03b3c9c836b4fa624499e6c2a8eea2cff248b3be7b2d00",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-01/standard-02/collected.json": "8fce9bd4c4ab8aab384b3280cffb4ff171f3bbe19216633241af8ca290850821",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-dashboard-hang-01/snapshot-01/phases.jsonl": "e735af8d5cd1f474ea92d1b5d5fd5829c17eb7b8f9c6e5000a8ac381d5ef640f",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-dashboard-hang-01/snapshot-01/poll.jsonl": "86b9c1c690e8d10d78af072b0cac9fe17238428000bd8c999d3f62128c4f9e4b",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-dashboard-hang-01/snapshot-01/stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/current-5191-full-regression-dashboard-hang-01/snapshot-01/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-current-5191-full-regression-20261202/run_current_suite.py": "8a06880976a28a30a205d46474e601a439bbfae5dd319a24c6dee7802a5eb291",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-current-5191-full-regression-20261202/current_suite_audit.py": "a4f4312db4d3d3bb60cd9342d2c7c6739b9adee36ece70f3d026897e256b3c5e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-current-5191-full-regression-20261202/plan.json": "67bc74a65ab7137064e4c9ac8c55446dbe420871138b99ae7f63b4d720a5f6df",
+    "tests/test_dashboard_scan_responsiveness.py": "f7331922d709b24eecb0fed63649308fd1b22cf8085032a5385cf8e7a317e0bb",
+    "src/cloud_edge_robot_arm/dashboard/service.py": "c6640ddbe6f909d751f1b47a6d0cb23d21e0cbd7ad5688c8397799e767a0cdef",
+    "src/cloud_edge_robot_arm/dashboard/evidence_index.py": "ec59de9545681ba75e121ebe42928f355f564a9f5c550df2d3fdba1bafb2c4da",
+    "src/cloud_edge_robot_arm/cloud/api/dashboard.py": "56a03a1fc145c0d62a602fa9e89f7f24e02b782503950dd8d229a65604b48a09",
+    "src/cloud_edge_robot_arm/cloud/api/model_control.py": "72fb6de3cb99712ea5859e373763809a54761e74c6e69d4d89615b24ee77fa73"
+  }
+}
