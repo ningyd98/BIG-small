@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G3 当前角色真实复验与标记准入。** 当前 661 项导出获得 GPT‑6.2 Sol 四次真实名义双图通过，帧到本地几何检查 4.918–5.378 秒，双读一致且零动作。随后原编译器拒绝历史 ID7 标记资产进入当前默认家族；当前默认资产符合抓取校准但没有 ID7。真实动作作业尚未分配，正式 G3 无新增。[名义请求](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-native-commit-live-role-20261202/step-report.md) · [实际资产准入](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-marked-pilot-asset-admission-20261202/step-report.md)
+
 **2026-12-02 G3 当前提交留证。** 原视觉门与实际 worker 可选私有采集，保留门所用的同一个 UTC、单调时钟区间及完整验证契约。89 项回归与 23 项相邻 worker 定向检查通过，4.99 秒 UNKNOWN、5.01 秒 INVALID，均零派发。软件回执两次独立复算一致，当前接线待重新认证角色后实跑，正式 G3 无新增。[提交采集与软件回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-native-commit-sink-20261202/step-report.md)
 
 **2026-12-02 G1 两槽当前授权复核。** 五项拒签反证通过。训练代 01f2a8cd 的 fit-a 和 fit-b 源码、配方与资源复核通过，生产批准在独立公钥登记处拒绝。新只读回执 SHA256 为 b002e29e387cdfbdbae89743c11576af3b36a53199876ec9db91e8f130c303ac，原生初始化、训练及硬件仍为零。[原入口与同代回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g1-worker-authority-receipt-20261201/step-report.md)
