@@ -20,6 +20,11 @@ RELEASES = {
         AUTHORITY,
         CACHE / "g4-canonical-prefix-0011-01",
     ),
+    HERE.parent / "round-proposal-g4-canonical-prefix-0012-20261202" / "plan.json": (
+        "ada637c7e2f60ec628e4bf7d0826d1dfccfdc2b7dbc277e6b4a778f194972994",
+        AUTHORITY,
+        CACHE / "g4-canonical-prefix-0012-01",
+    ),
 }
 
 

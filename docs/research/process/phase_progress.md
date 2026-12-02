@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-02 G4 原池 0012 双判据拒绝。** 原实跑方向净位移 4.617 毫米低于 5 毫米。教师窗口另有右指滑动关节连续十步越界。两个独立冷读结果一致，0012 保留一次失败并按许可停批。原池七组通过、五组失败、188 未分配，正式在线零。[实跑及双判据物理复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0012-20261202/step-report.md)
+
+**2026-12-02 B0 采帧候选原生复测。** 两棵隔离树各 185 项同节点通过。新场景 984569 的八步 WAIT 由原 worker 执行，实际核验 53 项来源。批末采帧结束通知为 27.338 毫秒，整批 394.091 毫秒，超过 33.333 毫秒。当前最大分量为角色来源核验 185.765 毫秒，正式 B0 无新增。[原生时标与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-capture-float-native-20261202/step-report.md)
+
 **2026-12-02 B0 采帧转换的隔离候选。** 两份实拍顶视帧的观测与录制输出逐字节一致。仅对内建浮点值复用原对象后，四组软件对照中的完整采帧结束路径各节省 38.163–39.227 毫秒。候选通过软件门，原生八步实时门仍待验证，正式 B0 无新增。[隔离候选和计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-raw-capture-transform-cost-20261202/step-report.md)
 
 **2026-12-02 G4 原池 0011 安全拒绝。** 正常执行后两次冷读均为 `FAILED`。右指滑动关节在 `APPROACH` 连续十一物理步超限，峰值为 40.469 毫米，允许上界 40.100 毫米。末态物块距目标区中心 4.480 毫米、放稳 2.158 模拟秒。批次停在 0011，原池为七组开发成功、四组失败、189 未分配，正式在线 G4 仍为零。[实跑与复算](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0011-20261202/step-report.md)

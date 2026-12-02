@@ -1,0 +1,36 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "supplements": "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-capture-float-native-20261202/plan.json",
+  "steps": [
+    "更正前一 Astra 计划对 G4 0011 的 seed 标注。generation.json.seed 与已执行计划顶层 seed 均为 2026100507，这是原协议建池/生成 seed。原始 SceneSpec 位于 execution-plan.json.row.scene，其 seed 为 2026103278，group_id 为 g-579ba1c7e10f84458b786c439c98949a，row.scene_hash 为 67d61942c4ebf34c54739850d3c0033c082857f85847bbfe2ae8ff59fdb15f47。冻结计划 config 未传 seed，原 runtime 的 SimulatorConfig.seed 默认 0；执行路径创建会话后 capture.apply_scene(scene)，datasets/rgbd/capture.py 用 scene.seed 构造 PhysicalScenarioConfig 并给 backend._rng 赋 default_rng(scene.seed)。由此区分 protocol_generation_seed=2026100507、session_config_seed=0(default)、scene_seed=2026103278、applied_scene_rng_seed=2026103278；重置与 RNG 数值来自归档源码路径，不标作物理遥测值。",
+    "保持前一计划文件原字节，仅补充 B0 登记适配器和局部核验。逐次读取原池相应 assignment 的 row.scene.seed/group/scene hash，按 SceneSpec 原方法重算 hash 与 group，再与执行计划和原复位证据对账。分列可证明的 generation、config 和实际应用来源；场景 seed 排重只收录真正 scene seed，继续并行按已消费 group 和物理几何排重。禁止仅凭相同协议 seed 合并 0001–0011，禁止以顶层 seed 覆盖 row.scene.seed；若 config 或 reset 路径在不同试次无法证明，则登记 unknown 与其已证字段。",
+    "0002 使用已冻结路径的 raw-observations.jsonl（SHA256 1b3331df5c368b380d39698bee9d2b642322095c014d2b66ee2cf90166deb4f7），先重算整个原件再读首个且唯一的 physics_step=0，检查 episode/sim_time、原 group/scene 及原执行计划绑定；用 object_geom_position_m、object_half_extent_m、region_center_m、region_half_extent_m 按原 fields 变换为几何排重行。保留源路径、整文件 SHA、可选记录摘要和字段来源；不用末态或虚构的 source 副本。0011 同样复核初始几何。加入负控：交换顶层/场景种子、篡改哈希、把第 1 步当第 0 步都会被拒绝；同一协议种子下两个真实不同场景均保留。",
+    "确认两棵等深软件树各 185 项真实通过，输入相同的回归沿用；目录检查与本轮只读计划不等于已登记或启动原生。实施者用两次独立冷读对账字段与完整目录，核实旧两树指纹，接续父轮的首个未用场景选择和所有物理/互斥/53 来源/零云动作门；此次不重写旧计划或签名原件，不扩大八步预算或正式研究范围。"
+  ],
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-capture-float-native-20261202/plan.md": "6c3fc7b7e03a722cbb1f566ddae19fb959b30cf969cf4bf68cd98818fd27878f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-capture-float-native-20261202/plan.json": "700968401310e71887052afcc413c4837a0631cb9530dc9b38c1e6a2156c5c0f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0011-20261202/plan.json": "c987ea055f1a95cea4b0ba24e5203e6c3950f76c63295b6199c39c71aacc631a",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/generation.json": "ea21219b1cb98b7520526457211d4ff2dbfaf5a9311451897351a56b911276ba",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/pools.json": "4eb5f7653b5b7a89fe82e459c2613070ef969fb6821dc2f9d5ecb7d81d29d212",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/recovery-0011/raw/execution-plan.json": "8aeb47ae05bbd54c42fe284d823bdfc80510655ea37dfcc4929005f6413745c5",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/recovery-0011/raw/source/attempt.json": "a89289c1cf3c3212c6adb06c1ecb6c03a737584cdc3e9c3ba52361cfb60dc902",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/recovery-0011/cold-a.json": "a9281aa3d72fcfb7183b312ef90400710eb39639daac71191d60d88b70ef8dc5",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0011-01/recovery-0011/cold-b.json": "a9281aa3d72fcfb7183b312ef90400710eb39639daac71191d60d88b70ef8dc5",
+    "cache/worktrees/harness-candidate-v10-phase2-20261121/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/recovery-wall/raw/recovery-0002/attempt-1/raw-observations.jsonl": "1b3331df5c368b380d39698bee9d2b642322095c014d2b66ee2cf90166deb4f7",
+    "cache/worktrees/harness-candidate-v10-phase2-20261121/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/recovery-wall/raw/recovery-0002/attempt-1/execution-plan.json": "5e99124272bee3f95f34f9f30a3d0129ec7e4560ef5de14fa14548371ca1e74d",
+    "cache/worktrees/harness-candidate-v10-phase2-20261121/artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/recovery-wall/raw/recovery-0002/attempt-1/result.json": "7d8e175cf1691145b1bf88156814c908ba18e68bcee5a7f7866648d8f78612cf",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/research/protocol_generation.py": "4ee0f5d0081649170c7bdaf5685c056e03a53a6d75a8bd4879fccfca5efca9f3",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/vision/capture.py": "12424f34802d1b08c32624c423e3f113760b26ad6302736df17e968b9216e5a7",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/datasets/rgbd/capture.py": "2b868e844a4f104aba4cf70af97955115db131ee75669bab574adaf527420363",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/simulation/config.py": "1e39d88a06176f1cd1d533cc9369c6f74756773e11faf069aa9b7a7fd705c849",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/runtime/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "74f405dd26a96bee86d3f4cf7bb9bdb847877667ff40d57bb2f55a1f49eca2c7",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/baseline.xml": "d07f13ea9fc28a479761f999ddf98f8a868ebd5a0f7afe7f92496991bb131ff0",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/candidate.xml": "b2efdf16446ce65b4f617df2a60ca1ad172d516e458ad62a02ab2a65ac96e7bf",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/baseline.execute.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/candidate.execute.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/source-manifests.json": "b87c062bd76ceb17e4586d882231a05874320f0c472a00c0fb1aab557ed3ad65",
+    "cache/research/proposal-all-tests-sol62-20261130/b0-capture-float-native-01/inputs.json": "3bd23d8a1767489bc275c7eb3a1255a55185298fcef6a168079662eecbb4cf21"
+  }
+}
