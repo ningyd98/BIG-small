@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-02 G4 原池 0008–0010。** 0008 和 0009 放稳，故障至终态墙钟上界分别为 35.918 和 35.769 秒。0010 后续动作完成，但故障窗口内只沿指定方向移动 3.362 毫米，未达登记的 5 毫米门槛，按原规则停止批次。三个结果均经两次独立冷读。原池累计七组开发成功、三组失败、190 未分配，正式在线仍为零。[批次与诊断](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/step-report.md)
+
 **2026-12-02 G3 原 LIFT POST 五帧光学复算。** 两次独立像素读回一致。LIFT PRE 已有两个过面积门的颜色分量。终帧两个各 9 像素的分量均包含同一物块的可见表面，其中一个含 1 个机械臂像素。分量之间 24 个像素的最近表面均属机械臂，遮挡因果未判定。原两项后置条件仍为 UNKNOWN，未新增运行或正式样本。[像素、实例与深度](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-lift-post-optical-evidence-20261202/step-report.md)
 
 **2026-12-02 G4 原池 0006/0007 续跑。** 原序两组均达到放置和墙钟判据。故障至终态上界分别为 31.906 和 36.051 秒，放稳 2.163 和 2.158 模拟秒；两组各有两次逐字节一致的独立冷读。原五组同期留存文件复核一致，账本现有五组开发成功、两组失败、193 组未分配，正式在线 G4 计数仍为零。[续跑与原件摘要](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-resume-20261202/step-report.md)

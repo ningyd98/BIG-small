@@ -1,0 +1,35 @@
+{
+  "author_model": "gpt-6.2-astra",
+  "sections": {
+    "原始失败与影响": "真实 .venv/bin/python -I -B 启动于 run_permitted_batch.py 第12行导入 batch_gate 即退出。两入口均仅显式插入自身目录，先导入 batch_gate、后导入 batch_permit；旧目录仅由后者的顶层副作用插入。读入口具有同样依赖。原三个案例只读复算与回归未覆盖这一全新隔离进程入口。账本仍精确等于原七条，0008无分配。",
+    "限定修复": "仅修改本批两个入口 run_permitted_batch.py、read_permitted_trial.py 的导入引导。由各自 __file__ 解析自身目录和明确的 sibling round-proposal-g4-canonical-offline-batch-20261202，先以确定顺序设置两个受信绝对模块目录，再执行依赖导入。检查固定 batch_gate/run_batch 来源于旧轮、batch_permit 来源于本轮、run_resume 来源于其固定目录；防止同名遮蔽或路径别名。不得依赖导入重排、PYTHONPATH、测试预加载或待验输出目录；上轮 plan/H5、batch_permit 及 RELEASES、外置路径和摘要、执行与冷读业务规则均保留原字节。保留失败版本的脚本原件及原 launcher 三件独立历史证据。",
+    "两个真实解释器控制": "在临时私有目录、清除 PYTHONPATH、与正式启动相同的 .venv/bin/python -I -B 下，分别开一个全新冷进程。每个以 runpy.run_path(绝对入口,run_name=\"isolated_import_probe\") 加载单一入口，严禁执行 __main__ 或调用 run/verify/execute；不得在探针中提前插路径或导入项目帮助模块。独立记录 sys.executable、flags、argv、各实际模块 __file__ 及 SHA，逐项比对已审核的显式源码路径；两个退出0。用临时 cwd 的同名假模块检查无法遮蔽真实模块，及错误 permit digest 仍拒绝。运行旧定向与隔离回归和既有三例只读重算，核查7项账本SHA、试次目录集合及已有原始哈希前后一致，canonical 配额消耗0。ruff格式检查后再次执行两次冷启动控制，以最终源码作为证据。",
+    "恢复条件与边界": "新控制及其日志在单独的新私有诊断目录。原 launcher.stdout/stderr/exit 不得覆写；仅当上述门和原八行计划每个启动门全部通过时，后续由既有轮次授权在原批准私有根以新名字 launcher-importfix-01.stdout/.stderr/.exit 启动原CLI，许可和序号边界不变。任何新异常保留新证据，停下另订Astra计划。此计划制定中无代码修复、无模拟、无云请求、无allocation。"
+  },
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/plan.json": "8bd086be475a515d3f518573289da9865b0c37b079f16f62d4703e6cb536c99e",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/plan.md": "a0982879366d176ccf7a25060dfbf8a33a941a6f860795e7111d4ba13970d59d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/run_permitted_batch.py": "9ab0905411291c0b7cc5b642b20621674c91cdc55b9fd96bd9f7505fb1ebb517",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/read_permitted_trial.py": "0d6caeec32a5d5ef3fa96d2fffd9c7777c6e1f9a0e27448dcd7cb3e66e705e5f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/batch_permit.py": "bc73f11e26a2c4e87201d7c4c13fb3a01345bdbc34d1bd52b6e519a041b83f19",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/test_batch_permit.py": "f275ef2db6b3c5ac6ab8f8fc0f3cd9339dad3d04ec6f65f4d7213bd36c8edd8f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-batch-20261202/batch_gate.py": "85bdc605652ae00c795e2e21727c1ff1b8516a34fd7e7d910b56dd6f1cafb865",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-batch-20261202/run_batch.py": "0d4bc6dfca169fa091225ef2e6890a4c0902eb1f42a6061f0f817135cd4eccff",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-resume-20261202/run_resume.py": "56d56b03e5b4060ad004c34502fff9e9242e0141c91c8b65abf1f537f1b903bf",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/v5/generation.json": "d687305121a4c3d1b9498cc3856e2c989fe5ccec3b3d09ffb79d36632a272d7e",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-0008-01/original-three-readonly.json": "158a4fd9cc1d7c41d5869b7871740084ab1f820089df7e969693285cbfd1f147",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-0008-01/regression-origin.json": "873c75c5bfa928ece8478dc0881b559209a1f0938e72efcea05715d5245ec468",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-0008-01/green.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-0008-01/regression.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-0008-01/launcher.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-0008-01/launcher.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-offline-batch-0008-01/launcher.stderr": "8014eb59248360f29c0e96ed21c456e9574d0f213abbcce67e4edca130d6047f",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0001-attempt-1.json": "03b2d58ba30c3d50c853627b3515dde6210386dc80e47e163640bbb05af975d6",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0003-attempt-1.json": "aaa526646b57100478b5f786fb3bc6325f59bfabf7d1c38e48cb791dc6432d5f",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0002-attempt-1.json": "86cb787c4238b0361bfc4b14d2e8355bb8801f367b8da591d76fe0ebe0f5d4ee",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0006-attempt-1.json": "2375fbd0c1bc90b71cfbada208ac719cd189afa95b4ffde8f9e35bc7186588fd",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0005-attempt-1.json": "5857674ba869d0e0e247be5c48b7e9dfa20e5ea981c0352fb762486fa9719a3e",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0004-attempt-1.json": "13a8b030c4de0b072863e83221503f5fb32fee48e835af3e1164748699fda600",
+    "artifacts/research/process/20261004-ced-development/astra-repair-execution/R07/producer/protocol-final/allocations/recovery-0007-attempt-1.json": "f3fc9e934565b4a05bdf36e9d96604f4e172e497ab0795582db2f58e6fc554a7"
+  }
+}
