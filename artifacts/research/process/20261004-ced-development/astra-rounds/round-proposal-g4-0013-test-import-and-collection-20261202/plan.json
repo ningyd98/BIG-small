@@ -1,0 +1,44 @@
+{
+  "author_model": "gpt-6.2-astra",
+  "sections": {
+    "一、测试隔离导入": "第一次原pytest RED退出4，test_release.py第15行导入batch_gate失败，approved()尚未调用，故不是预期RED。只改该测试顶部：由规范__file__父目录显式绑定 PREVIOUS=HERE.parent / \"round-proposal-g4-canonical-offline-batch-20261202\"，与 BATCH 一同在依赖导入前加入确定顺序的受信绝对路径。核验batch_gate/run_batch从PREVIOUS、batch_permit从BATCH载入；不得靠导入先后、副作用、PYTHONPATH或重排豁免。维持批准和输出断言；不改真实入口。先Ruff0，再在旧registry及固定预镜像仍匹配时仅运行旧计划指定test_exact_release_and_previous_digests，写新red-import-fixed回执，预期失败须来自approved()拒绝尚未登记的路径。成功或异常均留证后再走原许可流程。",
+    "二、收集文件边界": "外层适配器在真正collect前假设len(files)>8并失败。经对0012 collect.stdout和selected.json逐项查证：有序tests/文件恰7个；另外存在一个外置绝对路径测试模块，对应collect.stdout中的::开头身份。完整实际selector前缀是7个本地+1个外置，共8；七项断言仅针对本地文件子集，不能丢弃外置模块或把裸::当路径。按structured local_collection_order恢复历史收集顺序，将已哈希的外置模块追加一次。对照120个带文件实际selectors去重后验证该8文件集合一致，对照归档stdout验证7个本地顺序。仅修本轮外层适配器这一来源/长度断言，不动已验证select_exact_regression、JUnit身份、额外227、旧/新test-runtime源或pytest评分。当适配器已另将外置模块单独附入时，只替换>8为精确7并验证外置出现一次，避免重复。新collect-only严格要求347唯一身份(120+227)，选出120节点和真实selectors与旧逐项同序；少文件、多文件、重复、错序或漏外置控件须拒。运行真正120时才用120精确selectors，不以八文件执行测试。",
+    "证据与边界": "两组修复及检查可独立进行，分别保留初次exit4完整日志与外层首次stdin断言原文（如工具原文尚未转存，在独占新路径存原文并单独记SHA，不伪装已存在）。所有新日志/收集数据用新名，不覆盖任何原回执。若出现新差异停并另订Astra。无原生、云、账本或产品改动，本轮不授权提前添加registry或通过伪造RED解锁后续。"
+  },
+  "local_collection_order": [
+    "tests/test_recovery_dispatch_journal.py",
+    "tests/test_recovery_successor_prepare.py",
+    "tests/test_recovery_successor_v5.py",
+    "tests/test_recovery_wall_readback.py",
+    "tests/test_recovery_wall_teacher_checkpoints.py",
+    "tests/test_protocol_generation_sources.py",
+    "tests/test_rgbd_teacher_smoke.py"
+  ],
+  "external_module": "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-offline-teacher-capture-cadence-20261202/test_capture_cadence_gate.py",
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0013-20261202/test_release.py": "12985b11c33cc9f5906f67108194ee5d7e7f29b7981b4f048724ef618de5d723",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0013-20261202/plan.json": "b946ace039b2eb141212ecc381c62aeaa40145cccf458d14084892d620dff48f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/batch_permit.py": "3788b2c4cd24f5ff89b6bfc41511c32466e13938f5d2376911f2f7beeaa7b41a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-batch-20261202/batch_gate.py": "85bdc605652ae00c795e2e21727c1ff1b8516a34fd7e7d910b56dd6f1cafb865",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-offline-batch-20261202/run_batch.py": "0d4bc6dfca169fa091225ef2e6890a4c0902eb1f42a6061f0f817135cd4eccff",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0013-01/registry-preimage.py": "3788b2c4cd24f5ff89b6bfc41511c32466e13938f5d2376911f2f7beeaa7b41a",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0013-01/red.stdout": "c52f366acc8068bb409d667001f09b5fc287e79ad15c335352960064f4d60e6c",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0013-01/red.stderr": "fac41759f88c33f18e36b45847912b0670bb2201d29f0f2d655f88bf58b04d5a",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0013-01/red.exit": "7de1555df0c2700329e815b93b32c571c3ea54dc967b89e81ab73b9972b72d1d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-prefix-regression-scope-20261202/select_exact_regression.py": "420d8035cb2d88e8bed3da9632b8c9df17714d53d1349945929ebcf357154c5c",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-prefix-regression-scope-20261202/plan.json": "c0d9e71f117c24ff11a510188403a55074b0c4ba2e690bbdef842fd78cf895fd",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0012-01/collect.stdout": "a3a11cb15db7e2a3f0fc1339f3d139684025b634878f4505a5611fd6eab1a217",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0012-01/collect.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0012-01/collect-origin.json": "873c75c5bfa928ece8478dc0881b559209a1f0938e72efcea05715d5245ec468",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0012-01/selected.json": "0e095a31e3eefe510783e4e55d53cdab5c39f7037cff73e9e616d9dd0d61c2f5",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/pytest.ini": "8250d20f42b419af40706490ead78aabab9feba93eab09a3f626e3de5256e1f4",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/test-runtime/tests/test_recovery_dispatch_journal.py": "7eb9f09b882840c6a9bdc8533436ec8d555eb243ed0959b300cb34a4b7a5f08e",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/test-runtime/tests/test_recovery_successor_prepare.py": "426987e7095fba7c6009cb7819628000be47e3332aff12b5b708e91975e63921",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/test-runtime/tests/test_recovery_successor_v5.py": "556bf9cbb90cf05ef234167fe8d80712c126957f20ef0a9e35e707962592e8f7",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/test-runtime/tests/test_recovery_wall_readback.py": "1cae2453566eba7173e14b0f6f2deb94500edd02d16f19b615db43784305c5d5",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/test-runtime/tests/test_recovery_wall_teacher_checkpoints.py": "1055f159ff0d294251ea8192ec5210c8fbf3cc4ea56e75c1e43df45c99b3e475",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/test-runtime/tests/test_protocol_generation_sources.py": "637250ab79a6f83f0e45b76afcebedf414e02e6c4fc6274cd06503267af10b85",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-v5-owner-01/test-runtime/tests/test_rgbd_teacher_smoke.py": "ee0106649e100b93f6ff67ad0dbb9ef8cd6e625f3f3b139dfd5730237096acd4",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-offline-teacher-capture-cadence-20261202/test_capture_cadence_gate.py": "c2a282937dfeb1f102e44ed019a1a7a2606c72346aa5f07ce678ce2b523f52b8"
+  }
+}

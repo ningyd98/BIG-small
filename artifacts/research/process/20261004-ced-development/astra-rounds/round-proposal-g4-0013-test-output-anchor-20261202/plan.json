@@ -1,0 +1,19 @@
+{
+  "author_model": "gpt-6.2-astra",
+  "sections": {
+    "原始证据": "普通 Ruff 对当前 test_release.py 仅报 F401，已导入 CACHE 未使用，差在新准入测试未显式确认完整私有目标路径。旧 registry 和独立预镜像 SHA 一致。父许可SHA以本轮固定输入为准。",
+    "限定修复": "仅在 test_exact_release_and_previous_digests() 调用 approved() 之后，增加 assert admissible_output(PLAN) == CACHE / \"g4-canonical-prefix-0013-01\"。保留 approved() 第一个许可校验及其他旧摘要/目录比较；此步不能加登记、改产品、改helper或删除未使用导入来掩盖目的路径检查。保存测试预镜像和真实Ruff输出。",
+    "顺序与验收": "先普通 .venv/bin/ruff check <test_release.py>，真实输出0；随后在原 registry 的固定 SHA 仍一致时，运行 .venv/bin/python -m pytest -q <test_release.py>::test_exact_release_and_previous_digests，使用先前相同的隔离配置，保存RED stdout/stderr/exit。RED须来自 approved() 拒绝未登记许可，而非导入、路径、目标断言或其他异常。再按父计划仅添加登记元组，重跑相同节点及全部定向、精确120、双入口和后续既定门。不得修改计划SHA、新旧原件或覆盖先前回执；本阶段没有原池分配或原生调用。"
+  },
+  "input_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0013-20261202/plan.json": "b946ace039b2eb141212ecc381c62aeaa40145cccf458d14084892d620dff48f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0013-20261202/test_release.py": "31d4fe540862844d2f1e6440e47702e781972eb102d1c0f6585b7b81490c4e63",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-batch-0008-20261202/batch_permit.py": "3788b2c4cd24f5ff89b6bfc41511c32466e13938f5d2376911f2f7beeaa7b41a",
+    "cache/research/proposal-all-tests-sol62-20261130/g4-canonical-prefix-0013-01/registry-preimage.py": "3788b2c4cd24f5ff89b6bfc41511c32466e13938f5d2376911f2f7beeaa7b41a"
+  },
+  "ruff_preimage": {
+    "exit": 1,
+    "stdout": "F401 [*] `run_batch.CACHE` imported but unused\n  --> artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-canonical-prefix-0013-20261202/test_release.py:23:23\n   |\n21 |     validate_batch,\n22 | )\n23 | from run_batch import CACHE, PROTOCOL  # noqa: E402\n   |                       ^^^^^\n24 |\n25 | PLAN = HERE / \"plan.json\"\n   |\nhelp: Remove unused import: `run_batch.CACHE`\n\nFound 1 error.\n[*] 1 fixable with the `--fix` option.\n",
+    "sha256": "e485d54d6f309c875964eead4a51d14d4bbee3111617804cec9fccae04c5c7e7"
+  }
+}

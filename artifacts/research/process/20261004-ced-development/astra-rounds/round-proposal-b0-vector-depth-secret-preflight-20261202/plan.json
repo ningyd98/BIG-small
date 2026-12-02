@@ -1,0 +1,43 @@
+{
+  "author": "gpt-6.2-astra",
+  "status": "plan_only",
+  "head": "bb2649fb9268ad58b37045f71f89762dcf8b9bf7",
+  "scope": "既有活动身份与候选资产的零网络预检",
+  "steps": [
+    "封存 first-preflight.stdout/stderr；新的私有回执分别命名 vault-host-01、asset-host-01（各自 stdout/stderr/exit）。复核计划输入和预算 verification.json，查付费输出及全局 claim 均不存在。首次失败在 get_profile → has_secret 的封装读取；同一异常涵盖锁、权限、完整性等，单凭异常不能锁定系统调用。",
+    "沿 12 月 1 日已验证的本机入口，对同一解释器、原用户、原绝对 data/model_control.db 和现有 secret store 配置作一次经审批 require_escalated 的零网络预检，无持久前缀规则。默认 ENCRYPTED_FILE 使用原数据库绝对路径派生命名空间，读取也要 O_RDWR 打开并 flock。核对用户/目录选择一致性只记布尔值，避免输出环境、库内容和钥匙。保留既有仓储构造时的幂等初始化，禁用注册、更新、复制、权限修改及显式取钥。历史同条件成功只证明路径可行。",
+    "固定候选目录为 cwd，使用原项目 .venv/bin/python -I -B；短只读外层在 runpy.run_path 前以 sys.addaudithook 拒绝 socket.connect、socket.getaddrinfo、socket.sendto，入口 sys.argv 为已哈希 run_vector_nominal.py --preflight。冻结外层并先在无凭据子进程对三种事件做拒绝负控。保留退出码和脱敏断言。核对模型、原配置版本、三个角色值、原设置、expected_bundle 与旧证据拒绝；零请求、零 claim。审批被拒或同宿主仍失败，保存结果，停在凭据门，不更换身份或存储。",
+    "资产为独立零付费前置。实际 B 与仓库四个 XML 逐字节相同。正常 probe 显式 320×240、RGB+depth、domain_randomization=False、seed=0；默认 model_path 相对 cwd，后端该分支走 MjModel.from_xml_path。B 的 scene.xml 未见 file/include 引用。固定 B 为 cwd，解析实际 XML 依赖引用和默认模型绝对路径并记录哈希；同时确认 candidate 包、probe、config 真实导入来源。不得从工作目录外隐式借资产。四个 XML 的数量本身不能推出资源缺失。",
+    "在与付费运行相同宿主/同软件 EGL 设置，单独无凭据和带拒网审计的子进程获得原两把 renderer lock（非阻塞），以旧 egl.selected_software() 验证 llvmpipe 与实际软件 ordinal，禁止 GPU fallback。完全照 probe_rgbd_roles.py 的 SimulatorConfig，进入 MuJoCoCaptureSession、reset S01 后一次 capture_with_instances，记录原生源、场景/seed、尺寸、非空 RGB/深度/实例、三 pass 状态 hash 相等、采集前后物理步和动作计数不变，再释放锁。验证正常库和模型来源；如报错保留原异常与缺项路径，禁用临时 XML、下载、改树和替代模型。需新资产/不同入口则另立计划。",
+    "两门成功后再以相同 B cwd、原解释器、同宿主/凭据命名空间、经审批运行唯一已哈希 launcher：<project>/.venv/bin/python -I -B <absolute-role-round>/run_vector_nominal.py。保留两锁、既定软件 EGL、授权开关、现有 durable exclusive claim、先验预算及首轮+3 warm 最多4次；单一 launcher，禁止第二次尝试、试探网络或重置 claim。沿上轮独立冷读、费用未知处理、10s 云/5s 本地约束与证据边界。角色资格须由真实原协议报告决定；后续八步计时零云且另行授权条件照原计划。"
+  ],
+  "input_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/first-preflight.stderr": "c0efc23846980043f714411746c950195890b88d78bc4491b012c653aab4f5df",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/first-preflight.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/verification.json": "9bdefbf7abdaa5f1404018c0f6912d36b24f47027a068d300591133303057ad6",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/run_vector_nominal.py": "649dee54a7a7a80f97c7f8bd979170c6ba92912b9e090173b900f0ec6016178d",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/plan.json": "7d958762ae0107cd6ac0949f2e816b8e9147f5089746f614dcc2b2fe587904b4",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/read_vector_nominal.py": "7a91b499e1a5d14aa92df3899850cab9270a73dc4661bf7dd0e842e639dc9849",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-admission-local-vault-20261201/step-report.md": "a24e9832a379dd259033074f5732f7b53e0e0ac082bab332f543c4f2e945b703",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-admission-local-vault-20261201/plan.json": "0e4dc3631b1cc5b6de4d820a9a745d4bbb0d079cc6900db55c374d009720e14f",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-postfix-01/supervisor/independent-01.json": "d6605f00275562a13c9a7072f27b9fa30060d8f859370da08cf591432dec4da7",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-sol62-grasp-prefix-20261202/egl_probe.py": "460b720819a1402048fd0d7cd45bf7cd79210fcd6815cf7a5d80d1530e90a857",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/scripts/probe_rgbd_roles.py": "2d82d3ef391e46c5009e4bf011c840a40f3b14879361106a9c26060b9e9a2463",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/configs/research/ced_roles.yaml": "9ec3f29c9a8c60b7206a55c531b64023b893a9d006975e1efb8b50856cbd8bb8",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/src/cloud_edge_robot_arm/vision/observations.py": "4b34e24c84cb1e088047d7e3a04defb116f8d1ab3b5ee876c7f7f768e8661166",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/src/cloud_edge_robot_arm/vision/capture.py": "f8121afbed70cb1ed8fa182c0b5595c54e12b88989c591878ac9987d8fe7ec7b",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/src/cloud_edge_robot_arm/model_control/secret_store.py": "ef62cc67d348383edda9af4380e2310422c515a919e2f4efff412e184d784681",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/src/cloud_edge_robot_arm/model_control/encrypted_secret_store.py": "3c7212e5c47517c204082c06538d5c03ffab94067f4ff12a89dddec627144569",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/src/cloud_edge_robot_arm/model_control/sqlite_repository.py": "a29da1813f1c20905377f0d4b21ab2bd68ac129de676bd525665579ac00c8f6f",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/src/cloud_edge_robot_arm/simulation/config.py": "ece5dba5a710f63ba46bc99260ae768cec07c2773e7e0687bd2f55a4758f1d7b",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "f82a389d72842d35d3350d229076e766310cefe4436023a43564759a3ee23f53",
+    "assets/robots/franka_panda/scene.xml": "66a0e27047e530a141259f1d74155d404d71a4d7cae4520f7e0c87140dbe87e2",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/assets/robots/franka_panda/scene.xml": "66a0e27047e530a141259f1d74155d404d71a4d7cae4520f7e0c87140dbe87e2",
+    "assets/robots/franka_panda/scene_pose_marker_color_v2.xml": "2ba368bb5150becd1c021fe52495f3c59bd155f862502ec590b2ecd3a57899e4",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/assets/robots/franka_panda/scene_pose_marker_color_v2.xml": "2ba368bb5150becd1c021fe52495f3c59bd155f862502ec590b2ecd3a57899e4",
+    "assets/robots/franka_panda/scene_pose_marker_outboard_v3.xml": "ddc34b13d8df403f3fdeeab94be75ca988541f2eac0a3e534704f68200c39a23",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/assets/robots/franka_panda/scene_pose_marker_outboard_v3.xml": "ddc34b13d8df403f3fdeeab94be75ca988541f2eac0a3e534704f68200c39a23",
+    "assets/robots/franka_panda/scene_pose_marker_v1.xml": "02efdc94a346d21ce1162418d58ee344c73a1a4afef32fa8b2feff3adaf53c30",
+    "cache/research/proposal-all-tests-sol62-20261130/live-sol62-role-vector-depth-offline-01/candidate/assets/robots/franka_panda/scene_pose_marker_v1.xml": "02efdc94a346d21ce1162418d58ee344c73a1a4afef32fa8b2feff3adaf53c30"
+  }
+}
