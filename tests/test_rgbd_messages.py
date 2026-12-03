@@ -47,10 +47,15 @@ def test_wire_payload_contains_two_images_no_truth() -> None:
 
     messages = build_visual_messages("pick the cube", _observation(), image_size=(4, 4))
     wire = json.dumps({"model": "qwen3.5:4b", "messages": messages})
-    assert all(secret not in wire for secret in (
-        "oracle-target-secret", "oracle-scene-secret", "oracle-episode-secret",
-        "oracle-calibration-secret",
-    ))
+    assert all(
+        secret not in wire
+        for secret in (
+            "oracle-target-secret",
+            "oracle-scene-secret",
+            "oracle-episode-secret",
+            "oracle-calibration-secret",
+        )
+    )
     assert len(messages) == 2
     assert messages[0]["role"] == "system"
     assert messages[1]["role"] == "user"
