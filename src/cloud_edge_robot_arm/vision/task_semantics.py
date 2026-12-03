@@ -37,7 +37,9 @@ _CANONICAL_INSTRUCTIONS = {
 
 
 def evaluate_s01_task_semantics(
-    instruction: str, *, grasp_profile: str = CURRENT_GRASP_PROFILE,
+    instruction: str,
+    *,
+    grasp_profile: str = CURRENT_GRASP_PROFILE,
 ) -> dict[str, Any]:
     """Score an entire canonical sentence; unsupported language remains UNKNOWN.
 
@@ -76,7 +78,10 @@ def evaluate_s01_task_semantics(
 
 
 def apply_s01_task_semantics(
-    result: Mapping[str, Any], instruction: str, *, grasp_profile: str = CURRENT_GRASP_PROFILE,
+    result: Mapping[str, Any],
+    instruction: str,
+    *,
+    grasp_profile: str = CURRENT_GRASP_PROFILE,
 ) -> dict[str, Any]:
     """Conjoin terminal evidence without mutating the visual episode or its routes."""
     semantics = evaluate_s01_task_semantics(instruction, grasp_profile=grasp_profile)

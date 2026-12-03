@@ -126,9 +126,7 @@ def test_script_completion_is_not_task_success() -> None:
         ({"placement_x": 0.25}, "PLACE_NOT_STABLE"),
     ],
 )
-def test_lift_and_place_require_stability(
-    changes: dict[str, float], expected_reason: str
-) -> None:
+def test_lift_and_place_require_stability(changes: dict[str, float], expected_reason: str) -> None:
     from cloud_edge_robot_arm.simulation.mujoco.episode_evaluator import (
         CompletionCriteria,
         evaluate_evidence,
@@ -216,8 +214,7 @@ def test_settled_scene_can_start_evaluation_after_initial_physics_steps() -> Non
     )
 
     settled = [
-        replace(sample, physics_step=sample.physics_step + 120,
-                sim_time_s=sample.sim_time_s + 0.5)
+        replace(sample, physics_step=sample.physics_step + 120, sim_time_s=sample.sim_time_s + 0.5)
         for sample in _sequence()
     ]
     outcome = evaluate_evidence(
@@ -236,8 +233,11 @@ def test_lift_baseline_uses_settled_step_but_safety_covers_initial_settling() ->
 
     settling = [_sample(step, z=0.043 - 0.0008 * step) for step in range(10)]
     executed = [
-        replace(sample, physics_step=sample.physics_step + 10,
-                sim_time_s=round(sample.sim_time_s + 10 * _DT, 9))
+        replace(
+            sample,
+            physics_step=sample.physics_step + 10,
+            sim_time_s=round(sample.sim_time_s + 10 * _DT, 9),
+        )
         for sample in _sequence(lift_m=0.05)
     ]
     evidence = [*settling, *executed]
@@ -247,9 +247,10 @@ def test_lift_baseline_uses_settled_step_but_safety_covers_initial_settling() ->
     settled = evaluate_evidence(evidence, criteria, evaluation_start_step=10)
     assert settled.success
     assert settled.measured_lift_m == pytest.approx(0.05)
-    assert evaluate_evidence(
-        evidence, criteria, evaluation_start_step=999
-    ).failure_reason == "MISSING_EVALUATION_START"
+    assert (
+        evaluate_evidence(evidence, criteria, evaluation_start_step=999).failure_reason
+        == "MISSING_EVALUATION_START"
+    )
 
     evidence[2] = replace(evidence[2], workspace_violation=True)
     unsafe = evaluate_evidence(evidence, criteria, evaluation_start_step=10)
@@ -296,8 +297,9 @@ def test_static_distractor_table_support_is_allowed_but_robot_collision_is_not()
 
     criteria = CompletionCriteria(object_id="object", target_region_id="target_region")
     supported = [
-        replace(sample, contact_pairs=(*sample.contact_pairs,
-                                       ("table", "dataset_distractor_0_geom")))
+        replace(
+            sample, contact_pairs=(*sample.contact_pairs, ("table", "dataset_distractor_0_geom"))
+        )
         for sample in _sequence()
     ]
     allowed = evaluate_evidence(supported, criteria)
@@ -306,8 +308,10 @@ def test_static_distractor_table_support_is_allowed_but_robot_collision_is_not()
 
     supported[20] = replace(
         supported[20],
-        contact_pairs=(*supported[20].contact_pairs,
-                       ("left_finger_geom", "dataset_distractor_0_geom")),
+        contact_pairs=(
+            *supported[20].contact_pairs,
+            ("left_finger_geom", "dataset_distractor_0_geom"),
+        ),
     )
     collision = evaluate_evidence(supported, criteria)
     assert collision.status == "SAFETY_VIOLATION"
@@ -322,8 +326,13 @@ def test_self_collision_uses_signed_distance_and_reports_checked_scope() -> None
 
     evidence = _sequence()
     evidence[20] = _sample(
-        20, z=0.085, left=True, right=True, opened=False,
-        self_collision=True, self_collision_checked=True,
+        20,
+        z=0.085,
+        left=True,
+        right=True,
+        opened=False,
+        self_collision=True,
+        self_collision_checked=True,
         contact_pairs=(
             ("left_finger_geom", "object_geom"),
             ("right_finger_geom", "object_geom"),
@@ -587,18 +596,25 @@ def test_trajectory_frame_binds_action_to_next_observation() -> None:
     assert TrajectoryFrame.model_validate_json(frame.model_dump_json()).sim_time_s == 1.05
     with pytest.raises(ValidationError, match="same episode"):
         TrajectoryFrame(
-            observation=before, action=action,
+            observation=before,
+            action=action,
             next_observation=_observation("foreign", 1.05, episode_id="episode-2"),
-            sim_time_s=1.05, skill_boundary=True,
+            sim_time_s=1.05,
+            skill_boundary=True,
         )
     with pytest.raises(ValidationError, match="later"):
         TrajectoryFrame(
-            observation=before, action=action,
+            observation=before,
+            action=action,
             next_observation=_observation("earlier", 0.99),
-            sim_time_s=0.99, skill_boundary=True,
+            sim_time_s=0.99,
+            skill_boundary=True,
         )
     with pytest.raises(ValidationError, match="next observation"):
         TrajectoryFrame(
-            observation=before, action=action,
-            next_observation=after, sim_time_s=1.04, skill_boundary=True,
+            observation=before,
+            action=action,
+            next_observation=after,
+            sim_time_s=1.04,
+            skill_boundary=True,
         )

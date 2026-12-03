@@ -28,7 +28,9 @@ class ArtifactRecoveryService:
         self.local_publication_history: tuple[dict[str, object], ...] = ()
 
     def recover_interrupted_jobs(self) -> RecoveryResponse:
-        from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import SQLiteSimulationJobRepository
+        from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import (
+            SQLiteSimulationJobRepository,
+        )
 
         # Only the real SQLite job store owns this additive detached history.
         # Reconciliation neither completes markers nor supplies execution authority.

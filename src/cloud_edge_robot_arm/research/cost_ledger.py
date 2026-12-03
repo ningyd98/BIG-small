@@ -35,12 +35,13 @@ class RequestCost(BaseModel):
             self.sent_at is not None and self.sent_at.tzinfo is None
         ):
             raise ValueError("request timestamps must be timezone-aware")
-        if self.sent_at is None and (
-            self.serialized_sent_bytes or self.serialized_received_bytes
-        ):
+        if self.sent_at is None and (self.serialized_sent_bytes or self.serialized_received_bytes):
             raise ValueError("unsent cancellation cannot have wire bytes")
-        if (self.sent_at is not None and self.finished_at is not None
-                and self.finished_at < self.sent_at):
+        if (
+            self.sent_at is not None
+            and self.finished_at is not None
+            and self.finished_at < self.sent_at
+        ):
             raise ValueError("request cannot finish before it was sent")
         if (self.status == "IN_FLIGHT") != (self.finished_at is None):
             raise ValueError("only in-flight requests have no finish timestamp")
@@ -63,9 +64,16 @@ class CostSnapshot(BaseModel):
 
     @property
     def decision_latency_s(self) -> float:
-        return sum((self.queue_s, self.inference_s or 0, self.provider_roundtrip_s,
-                    self.network_s, self.commit_check_s,
-                    self.switch_s))
+        return sum(
+            (
+                self.queue_s,
+                self.inference_s or 0,
+                self.provider_roundtrip_s,
+                self.network_s,
+                self.commit_check_s,
+                self.switch_s,
+            )
+        )
 
 
 class CostLedger:
@@ -84,8 +92,16 @@ class CostLedger:
         with self._lock:
             old = self._requests.get(cost.request_id)
             if old is not None and old != cost:
-                identity = ("request_id", "sent_at", "is_cloud_model", "model_role", "deployment",
-                            "provider_location", "provider_version", "serialized_sent_bytes")
+                identity = (
+                    "request_id",
+                    "sent_at",
+                    "is_cloud_model",
+                    "model_role",
+                    "deployment",
+                    "provider_location",
+                    "provider_version",
+                    "serialized_sent_bytes",
+                )
                 if old.status != "IN_FLIGHT" or any(
                     getattr(old, key) != getattr(cost, key) for key in identity
                 ):
@@ -115,19 +131,24 @@ class CostLedger:
     def export(self) -> dict:
         """Publish request rows and totals from one locked ledger state."""
         with self._lock:
-            return {"summary": self.snapshot().model_dump(),
-                    "requests": [r.model_dump(mode="json") for r in self._requests.values()]}
+            return {
+                "summary": self.snapshot().model_dump(),
+                "requests": [r.model_dump(mode="json") for r in self._requests.values()],
+            }
 
     def snapshot(self) -> CostSnapshot:
         with self._lock:
             sent = [row for row in self._requests.values() if row.sent_at is not None]
-            return CostSnapshot.model_validate({
-                "model_requests": len(sent),
-                "cloud_model_requests": sum(row.is_cloud_model for row in sent),
-                "requests_by_role": dict(Counter(row.model_role for row in sent)),
-                "telemetry_messages": self._telemetry_messages,
-                "application_bytes": self._telemetry_bytes + sum(
-                    row.serialized_sent_bytes + row.serialized_received_bytes for row in sent
-                ),
-                **self._timings,
-            })
+            return CostSnapshot.model_validate(
+                {
+                    "model_requests": len(sent),
+                    "cloud_model_requests": sum(row.is_cloud_model for row in sent),
+                    "requests_by_role": dict(Counter(row.model_role for row in sent)),
+                    "telemetry_messages": self._telemetry_messages,
+                    "application_bytes": self._telemetry_bytes
+                    + sum(
+                        row.serialized_sent_bytes + row.serialized_received_bytes for row in sent
+                    ),
+                    **self._timings,
+                }
+            )

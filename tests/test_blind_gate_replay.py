@@ -76,8 +76,9 @@ def test_blind_scoring_rejects_reordered_or_missing_results_and_cross_method_mix
         with pytest.raises(ValueError, match="whole fixed set"):
             summarize_blind_gate_replay(values, modified, labels, method_id="B3")
     with pytest.raises(ValueError, match="whole fixed set"):
-        summarize_blind_gate_replay(values, records, {values[0].opportunity_id: "UNKNOWN"},
-                                    method_id="B3")
+        summarize_blind_gate_replay(
+            values, records, {values[0].opportunity_id: "UNKNOWN"}, method_id="B3"
+        )
     joint = replay_blind_opportunities(values, "JOINT")
     with pytest.raises(ValueError, match="mixed or unexpected"):
         summarize_blind_gate_replay(values, [*records[:-1], joint[-1]], labels, method_id="B3")

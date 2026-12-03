@@ -12,8 +12,11 @@ from tests.test_recovery_lifecycle_module import authorization_proof, detected_r
 
 @pytest.fixture(params=["memory", "sqlite"])
 def repo(request, tmp_path):
-    value = (SQLiteEventAutonomyRepository(tmp_path / "consumer.sqlite")
-             if request.param == "sqlite" else InMemoryEventAutonomyRepository())
+    value = (
+        SQLiteEventAutonomyRepository(tmp_path / "consumer.sqlite")
+        if request.param == "sqlite"
+        else InMemoryEventAutonomyRepository()
+    )
     yield value
     if request.param == "sqlite":
         value.close()

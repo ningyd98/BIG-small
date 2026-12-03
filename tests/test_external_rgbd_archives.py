@@ -278,9 +278,12 @@ def test_zip_complete_crc_and_hash_inspection_then_selected_atomic_publish(tmp_p
     assert result["archive_hashes"] == inspected["archive_hashes"]
     assert (destination / "task/success_episodes/one/data/trajectory.hdf5").read_bytes() == b"rgbd"
     assert not (destination / "extra.bin").exists()
-    assert mod.extract_archive(
-        [path], destination, selected_members=["task/"], minimum_free_bytes=0
-    )["status"] == "REUSED"
+    assert (
+        mod.extract_archive([path], destination, selected_members=["task/"], minimum_free_bytes=0)[
+            "status"
+        ]
+        == "REUSED"
+    )
 
 
 @pytest.mark.parametrize("name", ["../escape", "/escape", "C:/escape", "x\\escape"])

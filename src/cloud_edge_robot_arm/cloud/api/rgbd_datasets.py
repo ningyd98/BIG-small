@@ -33,15 +33,18 @@ from cloud_edge_robot_arm.vision.offline_reader import (
 )
 
 router = APIRouter(prefix="/api/v1/rgbd-datasets", tags=["rgbd-datasets"])
-PRESETS = {"SMOKE": "dataset_smoke.yaml", "VALIDATION": "dataset_validation.yaml",
-           "FULL": "dataset_full.yaml"}
+PRESETS = {
+    "SMOKE": "dataset_smoke.yaml",
+    "VALIDATION": "dataset_validation.yaml",
+    "FULL": "dataset_full.yaml",
+}
 
 
 class DatasetJobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     config_id: Literal["SMOKE", "VALIDATION", "FULL"] = "SMOKE"
     groups: int = Field(default=100, ge=1, le=10000)
-    seed: int = Field(default=0, ge=0, le=2**31-1)
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
     width: int = Field(default=320, ge=1, le=1280)
     height: int = Field(default=240, ge=1, le=720)
 
@@ -113,8 +116,11 @@ def _published_records(root: Path) -> list[SampleRecord]:
         return []
     if not (root / "config.json").exists():
         initializing = root / "episodes"
-        if not initializing.exists() or (initializing.is_dir() and not initializing.is_symlink()
-                                         and not any(initializing.iterdir())):
+        if not initializing.exists() or (
+            initializing.is_dir()
+            and not initializing.is_symlink()
+            and not any(initializing.iterdir())
+        ):
             return []
     config = DatasetConfig.model_validate_json(resolve_payload(root, "config.json").read_bytes())
     episodes = root / "episodes"
@@ -131,12 +137,17 @@ def _published_records(root: Path) -> list[SampleRecord]:
         prefix = f"episodes/{episode.name}/"
         commit = json.loads(resolve_payload(root, prefix + "COMMIT.json").read_bytes())
         payload = resolve_payload(root, prefix + "records.jsonl").read_bytes()
-        if (commit.get("schema_version") != "rgbd.dataset.v1"
-                or commit.get("config_hash") != config.config_hash
-                or commit.get("records_sha256") != hashlib.sha256(payload).hexdigest()):
+        if (
+            commit.get("schema_version") != "rgbd.dataset.v1"
+            or commit.get("config_hash") != config.config_hash
+            or commit.get("records_sha256") != hashlib.sha256(payload).hexdigest()
+        ):
             raise ValueError("published metadata checksum/config mismatch")
-        rows = [SampleRecord.model_validate_json(line).model_copy(update={"root": root})
-                for line in payload.splitlines() if line.strip()]
+        rows = [
+            SampleRecord.model_validate_json(line).model_copy(update={"root": root})
+            for line in payload.splitlines()
+            if line.strip()
+        ]
         if len(rows) != commit.get("sample_count") or not rows:
             raise ValueError("published sample count mismatch")
         for row in rows:
@@ -161,17 +172,22 @@ def _view(request: Request, job: SimulationJobRecord) -> DatasetJobView:
         records = _published_records(root)
         splits = _splits(root)
         groups = {row.group_id for row in records}
-        split_counts = Counter(splits.group_assignments[g] for g in groups
-                               if splits and g in splits.group_assignments)
+        split_counts = Counter(
+            splits.group_assignments[g] for g in groups if splits and g in splits.group_assignments
+        )
         return DatasetJobView(
-            job_id=job.job_id, dataset_id=job.run_id, status=str(job.status),
+            job_id=job.job_id,
+            dataset_id=job.run_id,
+            status=str(job.status),
             requested_groups=int(job.draft["dataset_config"]["groups"]),
-            published_groups=len(groups), published_samples=len(records),
+            published_groups=len(groups),
+            published_samples=len(records),
             positive_samples=sum(r.status == "POSITIVE" for r in records),
             negative_samples=sum(r.status == "NEGATIVE" for r in records),
             sample_ids=[r.sample_id for r in records],
             split_group_counts={str(k): v for k, v in split_counts.items()},
-            cancel_requested=job.cancel_requested, error_code=job.error_code,
+            cancel_requested=job.cancel_requested,
+            error_code=job.error_code,
         )
     except (OSError, ValueError, KeyError) as exc:
         raise HTTPException(409, "dataset_published_evidence_invalid") from exc
@@ -182,14 +198,28 @@ async def create_job(request: Request, body: DatasetJobRequest) -> DatasetJobVie
     enforce_dashboard_role(request, {UserRole.EXPERIMENT_OPERATOR})
     try:
         preset = yaml.safe_load((Path("configs/rgbd") / PRESETS[body.config_id]).read_text())
-        config = DatasetConfig.model_validate({**preset, "dataset_id": f"ui-{uuid.uuid4().hex}",
-            "groups": body.groups, "seed": body.seed, "width": body.width, "height": body.height})
-        draft = ExperimentDraft.model_validate({
-            "backend": "MUJOCO", "job_type": "DATASET_GENERATION", "input_mode": "RGBD",
-            "execution_scope": "CAPTURE_ONLY", "scenarios": ["S01_NORMAL_STATIC"],
-            "control_modes": ["PCSC"], "seeds": [body.seed],
-            "dataset_config": config.model_dump(mode="json"),
-        })
+        config = DatasetConfig.model_validate(
+            {
+                **preset,
+                "dataset_id": f"ui-{uuid.uuid4().hex}",
+                "groups": body.groups,
+                "seed": body.seed,
+                "width": body.width,
+                "height": body.height,
+            }
+        )
+        draft = ExperimentDraft.model_validate(
+            {
+                "backend": "MUJOCO",
+                "job_type": "DATASET_GENERATION",
+                "input_mode": "RGBD",
+                "execution_scope": "CAPTURE_ONLY",
+                "scenarios": ["S01_NORMAL_STATIC"],
+                "control_modes": ["PCSC"],
+                "seeds": [body.seed],
+                "dataset_config": config.model_dump(mode="json"),
+            }
+        )
         run = await asyncio.to_thread(_service(request).create_run, draft)
         job = _job(request, run.run_id, dataset=True)
         return await asyncio.to_thread(_view, request, job)
@@ -224,7 +254,9 @@ def _sample(request: Request, dataset_id: str, sample_id: str) -> DatasetSampleV
         valid = depth[depth > 0]
         splits = _splits(root)
         return DatasetSampleView(
-            dataset_id=dataset_id, sample_id=sample_id, group_id=record.group_id,
+            dataset_id=dataset_id,
+            sample_id=sample_id,
+            group_id=record.group_id,
             status=record.status,
             split=splits.sample_assignments.get(sample_id) if splits else None,
             rgb_data_url=f"data:image/png;base64,{observation.rgb_png_base64}",

@@ -55,8 +55,14 @@ def _opportunity(payload: dict[str, Any]) -> Opportunity:
 
 def _blind_opportunity(payload: dict[str, Any]) -> BlindOpportunity:
     required = {
-        "opportunity_id", "group_id", "candidate", "provenance_hash", "observation",
-        "action_contract", "replay_at", "replay_calibration_version",
+        "opportunity_id",
+        "group_id",
+        "candidate",
+        "provenance_hash",
+        "observation",
+        "action_contract",
+        "replay_at",
+        "replay_calibration_version",
     }
     if set(payload) != required:
         raise ValueError("blind software replay accepts only fixed RGB-D and action inputs")
@@ -88,14 +94,22 @@ def _software_blind_summary(args: argparse.Namespace, payload: dict[str, Any]) -
         raise ValueError("blind software opportunity artifact hash mismatch")
     records = replay_blind_opportunities([_blind_opportunity(value) for value in raw], args.method)
     with (args.output / "gate-records.json").open("x") as stream:
-        stream.write(canonical_json({
-            "schema_version": "ced.blind-gate-records.v1",
-            "evidence_kind": "MOCK",
-            "source_hash": payload["content_hash"],
-            "records": [asdict(row) for row in records],
-        }) + "\n")
-    return {"status": "SOFTWARE_ONLY", "evidence_kind": "MOCK",
-            "replayed_opportunities": len(records)}
+        stream.write(
+            canonical_json(
+                {
+                    "schema_version": "ced.blind-gate-records.v1",
+                    "evidence_kind": "MOCK",
+                    "source_hash": payload["content_hash"],
+                    "records": [asdict(row) for row in records],
+                }
+            )
+            + "\n"
+        )
+    return {
+        "status": "SOFTWARE_ONLY",
+        "evidence_kind": "MOCK",
+        "replayed_opportunities": len(records),
+    }
 
 
 def main(argv: list[str] | None = None) -> int:

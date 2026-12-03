@@ -104,7 +104,9 @@ class InitialPlanningRequest(BaseModel):
         default="EVENT_TRIGGERED_EDGE_AUTONOMY",
         pattern=r"^(PERIODIC_CLOUD_SUPERVISION|EVENT_TRIGGERED_EDGE_AUTONOMY|AUTO)$",
     )
-    scene: SceneSummary = Field(default_factory=lambda: SceneSummary(scene_version=1, updated_at=datetime.now(UTC)))
+    scene: SceneSummary = Field(
+        default_factory=lambda: SceneSummary(scene_version=1, updated_at=datetime.now(UTC))
+    )
     observation: RGBDObservation | None = None
     capabilities: RobotCapabilities = Field(default_factory=lambda: RobotCapabilities())
     safety_policy: SafetyPolicyReference | None = None

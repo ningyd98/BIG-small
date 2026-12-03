@@ -64,18 +64,36 @@ class VisualRepairContext:
         object.__setattr__(self, "dependencies", tuple(replace(step) for step in self.dependencies))
         object.__setattr__(self, "invalid_evidence_ids", frozenset(self.invalid_evidence_ids))
         online = self.online_evidence
-        object.__setattr__(self, "online_evidence", OnlineEvidenceSnapshot(
-            online.observation.model_copy(deep=True), online.robot_state.model_copy(deep=True),
-            _copy_data(online.visual_facts), online.plan_version, online.command_seq,
-            online.context_hash,
-        ))
-        object.__setattr__(self, "completed_effect_conditions", MappingProxyType({
-            identity: tuple(ConditionSpec(
-                spec.name, spec.target_id, _copy_data(spec.tolerances),
-                tuple(spec.sensor_requirements),
-            ) for spec in specs)
-            for identity, specs in self.completed_effect_conditions.items()
-        }))
+        object.__setattr__(
+            self,
+            "online_evidence",
+            OnlineEvidenceSnapshot(
+                online.observation.model_copy(deep=True),
+                online.robot_state.model_copy(deep=True),
+                _copy_data(online.visual_facts),
+                online.plan_version,
+                online.command_seq,
+                online.context_hash,
+            ),
+        )
+        object.__setattr__(
+            self,
+            "completed_effect_conditions",
+            MappingProxyType(
+                {
+                    identity: tuple(
+                        ConditionSpec(
+                            spec.name,
+                            spec.target_id,
+                            _copy_data(spec.tolerances),
+                            tuple(spec.sensor_requirements),
+                        )
+                        for spec in specs
+                    )
+                    for identity, specs in self.completed_effect_conditions.items()
+                }
+            ),
+        )
 
 
 @dataclass(frozen=True)
@@ -83,10 +101,16 @@ class RepairProposal:
     replacements: Mapping[str, TaskStep]
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "replacements", MappingProxyType({
-            identity: TaskStep.model_validate(step.model_dump())
-            for identity, step in self.replacements.items()
-        }))
+        object.__setattr__(
+            self,
+            "replacements",
+            MappingProxyType(
+                {
+                    identity: TaskStep.model_validate(step.model_dump())
+                    for identity, step in self.replacements.items()
+                }
+            ),
+        )
 
 
 RepairProvider = Callable[
@@ -96,7 +120,8 @@ RepairProvider = Callable[
 
 def repair_window(context: VisualRepairContext) -> RepairWindow:
     return find_repair_window(
-        context.dependencies, set(context.invalid_evidence_ids),
+        context.dependencies,
+        set(context.invalid_evidence_ids),
         expected_plan_version=context.active_contract.plan_version,
         expected_command_seq=context.active_contract.command_seq,
     )
@@ -116,42 +141,66 @@ def _payload(value: Any) -> Any:
 
 
 def _hash(value: Any) -> str:
-    return hashlib.sha256(json.dumps(
-        _payload(value), sort_keys=True, separators=(",", ":"), allow_nan=False,
-    ).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(
+            _payload(value),
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode()
+    ).hexdigest()
 
 
 def _copy(context: VisualRepairContext) -> VisualRepairContext:
     return VisualRepairContext(
-        context.active_contract, context.checkpoint, context.dependencies,
-        context.invalid_evidence_ids, context.online_evidence, context.completed_effect_conditions,
+        context.active_contract,
+        context.checkpoint,
+        context.dependencies,
+        context.invalid_evidence_ids,
+        context.online_evidence,
+        context.completed_effect_conditions,
     )
 
 
 def _inputs_valid(
-    request: LocalReplanningRequest, window: RepairWindow, observation: RGBDObservation,
-    context: VisualRepairContext, now: datetime,
+    request: LocalReplanningRequest,
+    window: RepairWindow,
+    observation: RGBDObservation,
+    context: VisualRepairContext,
+    now: datetime,
 ) -> bool:
     contract, checkpoint, online = (
-        context.active_contract, context.checkpoint, context.online_evidence,
+        context.active_contract,
+        context.checkpoint,
+        context.online_evidence,
     )
-    if now.tzinfo is None or request.requested_at.tzinfo is None or (
-        request.task_id != contract.task_id or checkpoint.task_id != contract.task_id
-        or request.plan_id != checkpoint.plan_id or request.robot_id != checkpoint.robot_id
-        or (request.current_plan_version, request.current_command_seq)
-        != (contract.plan_version, contract.command_seq)
-        or (checkpoint.plan_version, checkpoint.command_seq)
-        != (contract.plan_version, contract.command_seq)
-        or (online.plan_version, online.command_seq)
-        != (contract.plan_version, contract.command_seq)
-        or request.completed_step_ids != checkpoint.completed_step_ids
-        or observation.checksum_sha256 != online.observation.checksum_sha256
-        or not observation.episode_id or not observation.calibration_version
-        or not request.requested_at < observation.captured_at <= now < contract.valid_until
-        or (now - observation.captured_at).total_seconds() > 5
-        or request.requested_replan_scope not in {
-            "FAILED_STEP_AND_REMAINING", "REMAINING_STEPS", "FULL_PLAN_REQUIRED",
-        }
+    if (
+        now.tzinfo is None
+        or request.requested_at.tzinfo is None
+        or (
+            request.task_id != contract.task_id
+            or checkpoint.task_id != contract.task_id
+            or request.plan_id != checkpoint.plan_id
+            or request.robot_id != checkpoint.robot_id
+            or (request.current_plan_version, request.current_command_seq)
+            != (contract.plan_version, contract.command_seq)
+            or (checkpoint.plan_version, checkpoint.command_seq)
+            != (contract.plan_version, contract.command_seq)
+            or (online.plan_version, online.command_seq)
+            != (contract.plan_version, contract.command_seq)
+            or request.completed_step_ids != checkpoint.completed_step_ids
+            or observation.checksum_sha256 != online.observation.checksum_sha256
+            or not observation.episode_id
+            or not observation.calibration_version
+            or not request.requested_at < observation.captured_at <= now < contract.valid_until
+            or (now - observation.captured_at).total_seconds() > 5
+            or request.requested_replan_scope
+            not in {
+                "FAILED_STEP_AND_REMAINING",
+                "REMAINING_STEPS",
+                "FULL_PLAN_REQUIRED",
+            }
+        )
     ):
         return False
     # Revalidate transport bytes instead of trusting model_copy's cached checksum.
@@ -163,7 +212,7 @@ def _inputs_valid(
     completed = set(checkpoint.completed_step_ids)
     if (
         len(identities) != len(set(identities))
-        or identities[:len(completed)] != checkpoint.completed_step_ids
+        or identities[: len(completed)] != checkpoint.completed_step_ids
         or [step.step_id for step in context.dependencies] != identities
         or any(step.completed != (step.step_id in completed) for step in context.dependencies)
         or request.failed_step_id not in window.replace_step_ids
@@ -173,7 +222,9 @@ def _inputs_valid(
         if step.step_id not in completed:
             continue
         if dependency.physical_effect_id is None and step.skill.value in {
-            "GRASP", "PLACE", "RELEASE",
+            "GRASP",
+            "PLACE",
+            "RELEASE",
         }:
             return False
         if dependency.physical_effect_id is None:
@@ -183,8 +234,11 @@ def _inputs_valid(
             return False
         for spec in specs:
             if spec.target_id is not None:
-                target = (contract.task_target.target_region_id if spec.name == "tcp_above_region"
-                          else contract.task_target.object_id)
+                target = (
+                    contract.task_target.target_region_id
+                    if spec.name == "tcp_above_region"
+                    else contract.task_target.object_id
+                )
                 if spec.target_id != target:
                     return False
         verdicts = evaluate_conditions(specs, online, now=now)
@@ -194,9 +248,14 @@ def _inputs_valid(
 
 
 def build_visual_repair(
-    request: LocalReplanningRequest, window: RepairWindow, observation: RGBDObservation,
-    *, context: VisualRepairContext | None = None, provider: RepairProvider | None = None,
-    full_remaining: bool = False, clock: Callable[[], datetime] | None = None,
+    request: LocalReplanningRequest,
+    window: RepairWindow,
+    observation: RGBDObservation,
+    *,
+    context: VisualRepairContext | None = None,
+    provider: RepairProvider | None = None,
+    full_remaining: bool = False,
+    clock: Callable[[], datetime] | None = None,
 ) -> LocalReplanningResponse:
     """Return a validated candidate or an explicit response with no executable steps.
 
@@ -208,14 +267,20 @@ def build_visual_repair(
     request = LocalReplanningRequest.model_validate(request.model_dump())
 
     def unavailable(
-        reason: str, outcome: str = "MORE_OBSERVATION_REQUIRED",
-        *, now: datetime | None = None,
+        reason: str,
+        outcome: str = "MORE_OBSERVATION_REQUIRED",
+        *,
+        now: datetime | None = None,
     ) -> LocalReplanningResponse:
         return LocalReplanningResponse(
-            request_id=request.request_id, outcome=outcome, reason=reason,
+            request_id=request.request_id,
+            outcome=outcome,
+            reason=reason,
             new_plan_version=request.current_plan_version,
-            new_command_seq=request.current_command_seq, created_at=now or acquired_clock(),
-            planner_name="visual-repair-unavailable", correlation_id=request.correlation_id,
+            new_command_seq=request.current_command_seq,
+            created_at=now or acquired_clock(),
+            planner_name="visual-repair-unavailable",
+            correlation_id=request.correlation_id,
         )
 
     if context is None or provider is None:
@@ -228,16 +293,21 @@ def build_visual_repair(
         if full_remaining:
             pending = tuple(step.step_id for step in current.dependencies if not step.completed)
             selected_window = RepairWindow(
-                pending[0], pending,
+                pending[0],
+                pending,
                 tuple(step.step_id for step in current.dependencies if step.completed),
-                window.expected_plan_version, window.expected_command_seq,
+                window.expected_plan_version,
+                window.expected_command_seq,
             )
         provider_request, provider_context = request.model_copy(deep=True), _copy(current)
         provider_observation = observation.model_copy(deep=True)
         before = _hash((provider_request, provider_context, selected_window, provider_observation))
         try:
             proposal = provider(
-                provider_request, selected_window, provider_observation, provider_context,
+                provider_request,
+                selected_window,
+                provider_observation,
+                provider_context,
             )
         except Exception:
             return unavailable("actual_provider_failed", "PLANNER_FAILED")
@@ -250,8 +320,10 @@ def build_visual_repair(
             set(proposal.replacements) != set(selected_window.replace_step_ids)
         ):
             return unavailable("provider_changed_authorized_window", "PLANNER_FAILED")
-        replacements = {identity: TaskStep.model_validate(step.model_dump())
-                        for identity, step in proposal.replacements.items()}
+        replacements = {
+            identity: TaskStep.model_validate(step.model_dump())
+            for identity, step in proposal.replacements.items()
+        }
         pending_steps: list[TaskStep] = []
         for step in current.active_contract.steps:
             if step.step_id in current.checkpoint.completed_step_ids:
@@ -266,15 +338,20 @@ def build_visual_repair(
         if not _inputs_valid(request, window, observation, current, published_at):
             return unavailable("evidence_expired_at_publication", now=published_at)
         response = LocalReplanningResponse(
-            request_id=request.request_id, outcome="REPLANNED", new_steps=pending_steps,
+            request_id=request.request_id,
+            outcome="REPLANNED",
+            new_steps=pending_steps,
             new_plan_version=request.current_plan_version + 1,
-            new_command_seq=request.current_command_seq + 1, created_at=published_at,
+            new_command_seq=request.current_command_seq + 1,
+            created_at=published_at,
             planner_name="visual-repair-b4" if full_remaining else "visual-repair-local",
             reason="source_bound_candidate_requires_submit_revalidation",
             correlation_id=request.correlation_id,
         )
         valid, errors = ReplanMergeValidator().validate_candidate(
-            request=request, response=response, active_contract=current.active_contract,
+            request=request,
+            response=response,
+            active_contract=current.active_contract,
             checkpoint=current.checkpoint,
         )
         return response if valid else unavailable(";".join(errors), "PLANNER_FAILED")

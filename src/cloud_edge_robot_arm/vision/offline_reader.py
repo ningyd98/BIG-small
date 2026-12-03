@@ -40,7 +40,15 @@ def verified_payloads(record: SampleRecord) -> dict[str, bytes]:
     if record.root is None:
         raise ValueError("offline record must be bound to its dataset root")
     required = {
-        "rgb", "depth", "depth_vis", "valid_mask", "instance", "camera", "scene", "labels", "state"
+        "rgb",
+        "depth",
+        "depth_vis",
+        "valid_mask",
+        "instance",
+        "camera",
+        "scene",
+        "labels",
+        "state",
     }
     if not required <= record.paths.keys() or record.paths.keys() != record.file_hashes.keys():
         raise ValueError("payload paths and checksums must cover every required file")

@@ -1,4 +1,5 @@
 """R365 finite strict-copy semantics and delegating Mapping classification count."""
+
 from collections.abc import Mapping
 import hashlib
 import json
@@ -18,12 +19,21 @@ def test_strict_copy_contract_and_exact_dict_dispatch(monkeypatch, tmp_path, req
     effects = []
     source = Path(local.__file__)
     before = source.read_bytes()
-    packet = {"schema": "bigsmall.r365.copy-dispatch-case.v1", "nodeid": request.node.nodeid,
-              "command_id": os.environ.get("BIGSMALL_R158_COMMAND"), "pid": os.getpid(),
-              "product_source": {"path": str(source), "bytes": len(before),
-                                 "sha256": hashlib.sha256(before).hexdigest()},
-              "semantic_assertions_completed": False, "exact_dict_classifications": None,
-              "observer_restored": False, "poll_lifecycles": "NOT_APPLICABLE_BY_PLAN"}
+    packet = {
+        "schema": "bigsmall.r365.copy-dispatch-case.v1",
+        "nodeid": request.node.nodeid,
+        "command_id": os.environ.get("BIGSMALL_R158_COMMAND"),
+        "pid": os.getpid(),
+        "product_source": {
+            "path": str(source),
+            "bytes": len(before),
+            "sha256": hashlib.sha256(before).hexdigest(),
+        },
+        "semantic_assertions_completed": False,
+        "exact_dict_classifications": None,
+        "observer_restored": False,
+        "poll_lifecycles": "NOT_APPLICABLE_BY_PLAN",
+    }
 
     class DelegatingMeta(type):
         def __instancecheck__(cls, value):
@@ -96,8 +106,19 @@ def test_strict_copy_contract_and_exact_dict_dispatch(monkeypatch, tmp_path, req
     try:
         with monkeypatch.context() as patch:
             patch.setattr(local, "Mapping", DelegatingMapping)
-            for value in (None, True, False, "", "strict", -(2**63) + 1, 0, 2**63 - 1,
-                          -0.0, 0.25, -1.75):
+            for value in (
+                None,
+                True,
+                False,
+                "",
+                "strict",
+                -(2**63) + 1,
+                0,
+                2**63 - 1,
+                -0.0,
+                0.25,
+                -1.75,
+            ):
                 copied = local._copy(value)
                 assert type(copied) is type(value) and copied == value
                 if type(value) is float and value == 0:
@@ -106,9 +127,19 @@ def test_strict_copy_contract_and_exact_dict_dispatch(monkeypatch, tmp_path, req
                 rejected(value, ValueError, "bounded integral JSON required")
             for value in (float("nan"), float("inf"), float("-inf")):
                 rejected(value, ValueError, "finite JSON required")
-            for value in (StrictString("x"), StrictInteger(1), StrictFloat(1.0), StrictList([1]),
-                          object(), (1,), {1}, b"bytes"):
-                rejected(value, ValueError, "detached JSON data required; live objects are forbidden")
+            for value in (
+                StrictString("x"),
+                StrictInteger(1),
+                StrictFloat(1.0),
+                StrictList([1]),
+                object(),
+                (1,),
+                {1},
+                b"bytes",
+            ):
+                rejected(
+                    value, ValueError, "detached JSON data required; live objects are forbidden"
+                )
             for key in (1, True, None, StrictString("key")):
                 rejected({key: 1}, ValueError, "unique strict JSON keys required")
             assert local._copy({}) == {} and local._copy([]) == []
@@ -125,7 +156,11 @@ def test_strict_copy_contract_and_exact_dict_dispatch(monkeypatch, tmp_path, req
             assert first["left"]["items"] is not first["right"]["items"]
             first["left"]["items"][1]["leaf"] = "output-change"
             assert shared["items"][1]["leaf"] == "original"
-            assert first["right"]["items"][1]["leaf"] == second["left"]["items"][1]["leaf"] == "original"
+            assert (
+                first["right"]["items"][1]["leaf"]
+                == second["left"]["items"][1]["leaf"]
+                == "original"
+            )
             shared["items"].append(7)
             assert len(first["right"]["items"]) == len(second["left"]["items"]) == 2
             siblings = local._copy([shared, shared])
@@ -135,14 +170,27 @@ def test_strict_copy_contract_and_exact_dict_dispatch(monkeypatch, tmp_path, req
             for cls, effect in ((CustomMapping, "custom-items"), (DictSubclass, "subclass-items")):
                 mark, calls = len(effects), len(classified)
                 copied = local._copy(cls([("second", [2]), ("first", {"a": 1})]))
-                assert copied == {"second": [2], "first": {"a": 1}} and list(copied) == ["second", "first"]
+                assert copied == {"second": [2], "first": {"a": 1}} and list(copied) == [
+                    "second",
+                    "first",
+                ]
                 assert effects[mark:] == [effect]
-                assert any(name == cls.__name__ and answer is True for name, answer in classified[calls:])
-                rejected(cls([("same", 1), ("same", object())]), ValueError,
-                         "unique strict JSON keys required")
-                rejected(cls([(StrictString("key"), 1)]), ValueError,
-                         "unique strict JSON keys required")
-                for error in (ValueError("items-value"), RuntimeError("items-runtime"), Abort("items-abort")):
+                assert any(
+                    name == cls.__name__ and answer is True for name, answer in classified[calls:]
+                )
+                rejected(
+                    cls([("same", 1), ("same", object())]),
+                    ValueError,
+                    "unique strict JSON keys required",
+                )
+                rejected(
+                    cls([(StrictString("key"), 1)]), ValueError, "unique strict JSON keys required"
+                )
+                for error in (
+                    ValueError("items-value"),
+                    RuntimeError("items-runtime"),
+                    Abort("items-abort"),
+                ):
                     mark = len(effects)
                     rejected(cls([], error), type(error), str(error))
                     assert effects[mark:] == [effect]
@@ -164,7 +212,9 @@ def test_strict_copy_contract_and_exact_dict_dispatch(monkeypatch, tmp_path, req
         assert not cost, "R365_RED_REDUNDANT_EXACT_DICT_MAPPING_CLASSIFICATIONS"
     finally:
         kind, error, _ = sys.exc_info()
-        packet["test_exit_exception"] = None if kind is None else {"type": kind.__name__, "message": str(error)}
+        packet["test_exit_exception"] = (
+            None if kind is None else {"type": kind.__name__, "message": str(error)}
+        )
         packet["observer_restored"] = local.Mapping is real_mapping
         packet["custom_items_effects"] = effects
         packet["classification_count_all_phases"] = len(classified)

@@ -292,12 +292,27 @@ class PublicationStatusView(BaseModel):
         if (self.confirmation_state == "CONFIRMED") is not self.accepted:
             raise ValueError("confirmed archival status and accepted flag must agree")
         if self.accepted:
-            if (self.confirmation_state != "CONFIRMED" or not self.confirmed_artifact_paths
-                    or not self.operation_id or not self.epoch or self.attempt is None
-                    or self.generation is None or any(
-                        value is None or len(value) != 64 or any(c not in "0123456789abcdef" for c in value)
-                        for value in (self.job_receipt_hash, self.event_receipt_hash, self.artifact_manifest_sha256))):
-                raise ValueError("accepted archival publication requires complete confirmation joins")
+            if (
+                self.confirmation_state != "CONFIRMED"
+                or not self.confirmed_artifact_paths
+                or not self.operation_id
+                or not self.epoch
+                or self.attempt is None
+                or self.generation is None
+                or any(
+                    value is None
+                    or len(value) != 64
+                    or any(c not in "0123456789abcdef" for c in value)
+                    for value in (
+                        self.job_receipt_hash,
+                        self.event_receipt_hash,
+                        self.artifact_manifest_sha256,
+                    )
+                )
+            ):
+                raise ValueError(
+                    "accepted archival publication requires complete confirmation joins"
+                )
         elif self.confirmed_artifact_paths:
             raise ValueError("unaccepted publication cannot expose confirmed artifact paths")
         return self

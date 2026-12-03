@@ -41,10 +41,24 @@ def _observation(
         rgb_png_base64=base64.b64encode(png.getvalue()).decode("ascii"),
         depth_float32_base64=base64.b64encode(struct.pack("<f", 1.0)).decode("ascii"),
         intrinsics=(1.0, 1.0, 0.0, 0.0),
-        camera_to_world=(1.0, 0.0, 0.0, 0.0,
-                         0.0, 1.0, 0.0, 0.0,
-                         0.0, 0.0, 1.0, 0.0,
-                         0.0, 0.0, 0.0, 1.0),
+        camera_to_world=(
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        ),
         source="mujoco_camera",
         scene_id=scene_id,
         episode_id=episode_id,
@@ -101,40 +115,58 @@ def _dataset(root: Path) -> Path:
         recorder = EpisodeRecorder()
         for before, after in zip(observations, observations[1:], strict=False):
             action = build_action_result(
-                action_type="OBSERVE", success=True, state_before={}, state_after={},
+                action_type="OBSERVE",
+                success=True,
+                state_before={},
+                state_after={},
                 duration_ms=4,
                 details={"physics_steps": 1, "teacher_source": "GROUND_TRUTH_TEACHER"},
             )
-            recorder.append(TrajectoryFrame(
-                observation=before, action=action, next_observation=after,
-                sim_time_s=after.sim_time_s, skill_boundary=True,
-            ))
+            recorder.append(
+                TrajectoryFrame(
+                    observation=before,
+                    action=action,
+                    next_observation=after,
+                    sim_time_s=after.sim_time_s,
+                    skill_boundary=True,
+                )
+            )
         recorder.physical_samples = [_physical_sample(episode_id, step) for step in range(3)]
         recorder.evaluation_start_step = 0
         outcome = evaluate_evidence(
-            recorder.physical_samples, CompletionCriteria("object", "target_region"),
+            recorder.physical_samples,
+            CompletionCriteria("object", "target_region"),
             evaluation_start_step=0,
         )
         assert outcome.status == "FAILED"
         recorder._finish(outcome)
         payload = _payload_for_episode(
-            assignment, recorder, status=outcome.status, reason=outcome.failure_reason,
-            elapsed_wall_s=0.1, protocol_hash=protocol_hash,
+            assignment,
+            recorder,
+            status=outcome.status,
+            reason=outcome.failure_reason,
+            elapsed_wall_s=0.1,
+            protocol_hash=protocol_hash,
         )
         digest = _write_episode(root, assignment, payload)
         assignment.update(
             status=outcome.status,
             episode_path=f"episodes/{assignment['index']:04d}/episode.json.gz",
-            sha256=digest, execution_verified=False, physical_success=False,
+            sha256=digest,
+            execution_verified=False,
+            physical_success=False,
         )
     manifest = {
         "schema_version": "rgbd.trajectory.manifest.v1",
         "dataset_id": config.dataset_id,
         "config": config.model_dump(mode="json"),
-        "config_hash": content_digest({
-            "config": config.model_dump(mode="json"), "asset": asset_hash,
-            "protocol_hash": protocol_hash,
-        }),
+        "config_hash": content_digest(
+            {
+                "config": config.model_dump(mode="json"),
+                "asset": asset_hash,
+                "protocol_hash": protocol_hash,
+            }
+        ),
         "asset_sha256": asset_hash,
         "protocol_hash": protocol_hash,
         "protocol": protocol,
@@ -168,7 +200,8 @@ def test_generator_resumes_json_round_tripped_protocol_without_rendering(tmp_pat
 
     root = _dataset(tmp_path / "teacher")
     manifest = generate_trajectories(
-        TrajectorySmokeConfig(episodes=2, seed=31, width=16, height=16), root,
+        TrajectorySmokeConfig(episodes=2, seed=31, width=16, height=16),
+        root,
     )
     assert manifest["status"] == "COMPLETE"
     assert all(assignment["sha256"] for assignment in manifest["assignments"])
@@ -178,9 +211,16 @@ def test_validator_direct_script_cli_emits_json_report(tmp_path: Path) -> None:
     root = _dataset(tmp_path / "teacher")
     repository = Path(__file__).resolve().parents[1]
     result = subprocess.run(
-        [sys.executable, str(repository / "scripts/validate_rgbd_trajectories.py"),
-         "--dataset", str(root)],
-        cwd=repository, capture_output=True, text=True, check=False,
+        [
+            sys.executable,
+            str(repository / "scripts/validate_rgbd_trajectories.py"),
+            "--dataset",
+            str(root),
+        ],
+        cwd=repository,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     report = json.loads(result.stdout)
     assert result.returncode == 2  # Both synthetic controls fail, so batch is not accepted.
@@ -237,9 +277,7 @@ def test_validator_rejects_status_that_disagrees_with_independent_replay(tmp_pat
 
 
 @pytest.mark.parametrize("corruption", ["missing_measurement", "checked_pairs"])
-def test_validator_rejects_incomplete_or_changed_outcome(
-    tmp_path: Path, corruption: str
-) -> None:
+def test_validator_rejects_incomplete_or_changed_outcome(tmp_path: Path, corruption: str) -> None:
     from scripts.validate_rgbd_trajectories import validate_trajectory_dataset
 
     root = _dataset(tmp_path / "teacher")

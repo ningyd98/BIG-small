@@ -27,8 +27,12 @@ def _scene(source: Literal["mujoco_camera", "rgbd_camera", "isaac_camera"]) -> R
         for u in range(28, 37):
             depths[v * 64 + u] = 1.92
     return RGBDObservation(
-        frame_id="scope-test", captured_at=datetime.now(UTC), sim_time_s=0,
-        width=64, height=64, rgb_png_base64=base64.b64encode(png.getvalue()).decode(),
+        frame_id="scope-test",
+        captured_at=datetime.now(UTC),
+        sim_time_s=0,
+        width=64,
+        height=64,
+        rgb_png_base64=base64.b64encode(png.getvalue()).decode(),
         depth_float32_base64=base64.b64encode(struct.pack("<4096f", *depths)).decode(),
         intrinsics=(64, 64, 31.5, 31.5),
         camera_to_world=(1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 3, 0, 0, 0, 1),
@@ -41,10 +45,19 @@ def _decision(monkeypatch: pytest.MonkeyPatch, label: str) -> None:
         if path == "/api/show":
             return {"capabilities": ["vision"]}
         assert path == "/api/chat"
-        return {"message": {"content": json.dumps({
-            "target_pixel": [32, 32], "destination_pixel": [8, 8],
-            "target_label": label, "reported_confidence": 0.95, "skills": REQUIRED_SKILLS,
-        })}}
+        return {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "target_pixel": [32, 32],
+                        "destination_pixel": [8, 8],
+                        "target_label": label,
+                        "reported_confidence": 0.95,
+                        "skills": REQUIRED_SKILLS,
+                    }
+                )
+            }
+        }
 
     monkeypatch.setattr(RGBDPlannerAdapter, "_post", staticmethod(fake_post))
 
@@ -53,7 +66,8 @@ def _request(
     source: Literal["mujoco_camera", "rgbd_camera", "isaac_camera"],
 ) -> InitialPlanningRequest:
     return InitialPlanningRequest(
-        request_id="scope-test", user_instruction="Move the requested object",
+        request_id="scope-test",
+        user_instruction="Move the requested object",
         observation=_scene(source),
         scene=SceneSummary(scene_version=1, updated_at=datetime.now(UTC)),
     )
@@ -76,12 +90,15 @@ def test_invalid_grasp_profile_is_rejected(profile: Any) -> None:
 @pytest.mark.parametrize("label", ["red cube", "fragile glass cup"])
 @pytest.mark.parametrize("with_snapshot", [False, True])
 def test_model_label_cannot_enable_an_unconfigured_grasp(
-    monkeypatch: pytest.MonkeyPatch, label: str, with_snapshot: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    label: str,
+    with_snapshot: bool,
 ) -> None:
     _decision(monkeypatch, label)
     planner = (
         resolve_visual_planner(_snapshot(image_size=(64, 64)))
-        if with_snapshot else RGBDPlannerAdapter()
+        if with_snapshot
+        else RGBDPlannerAdapter()
     )
     draft = planner.plan(_request("mujoco_camera"))
     assert draft.observed_scene is None

@@ -90,13 +90,17 @@ def _fixed_scene(config: TrajectorySmokeConfig, asset_hash: str) -> SceneSpec:
     # never an assumed success label: only the independent evaluator decides.
     params: dict[str, Any] = {
         "target": {
-            "position": [0.45, 0.0, 0.043], "half_size": [0.035] * 3,
-            "rgba": [0.9, 0.12, 0.08, 1.0], "color_name": "red",
-            "mass_kg": 0.08, "friction": 0.8,
+            "position": [0.45, 0.0, 0.043],
+            "half_size": [0.035] * 3,
+            "rgba": [0.9, 0.12, 0.08, 1.0],
+            "color_name": "red",
+            "mass_kg": 0.08,
+            "friction": 0.8,
         },
         "distractors": [],
         "destination": {
-            "position": [0.2, 0.25, 0.002], "half_size": [0.08, 0.08, 0.002],
+            "position": [0.2, 0.25, 0.002],
+            "half_size": [0.08, 0.08, 0.002],
             "rgba": [0.1, 0.6, 0.2, 1.0],
         },
         "camera": {
@@ -136,20 +140,22 @@ def _assignments(config: TrajectorySmokeConfig, asset_hash: str) -> list[dict[st
         else:
             scene = sample_scene(random_config, config.seed + index)
             case, source = "NORMAL", "SAMPLED_CURRENT_ASSET"
-        assignments.append({
-            "index": index,
-            "case": case,
-            "scene_source": source,
-            "seed": scene.seed,
-            "group_id": scene.group_id,
-            "scene_hash": scene.scene_hash,
-            "scene": scene.model_dump(mode="json"),
-            "status": "PENDING",
-            "episode_path": None,
-            "sha256": None,
-            "execution_verified": False,
-            "physical_success": False,
-        })
+        assignments.append(
+            {
+                "index": index,
+                "case": case,
+                "scene_source": source,
+                "seed": scene.seed,
+                "group_id": scene.group_id,
+                "scene_hash": scene.scene_hash,
+                "scene": scene.model_dump(mode="json"),
+                "status": "PENDING",
+                "episode_path": None,
+                "sha256": None,
+                "execution_verified": False,
+                "physical_success": False,
+            }
+        )
     return assignments
 
 
@@ -167,8 +173,13 @@ def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
 
 
 def _payload_for_episode(
-    assignment: dict[str, Any], recorder: EpisodeRecorder | None,
-    *, status: str, reason: str | None, elapsed_wall_s: float, protocol_hash: str,
+    assignment: dict[str, Any],
+    recorder: EpisodeRecorder | None,
+    *,
+    status: str,
+    reason: str | None,
+    elapsed_wall_s: float,
+    protocol_hash: str,
 ) -> dict[str, Any]:
     return {
         "schema_version": "rgbd.trajectory.v1",
@@ -186,10 +197,12 @@ def _payload_for_episode(
         "execution_verified": bool(recorder and recorder.execution_verified),
         "outcome": asdict(recorder.outcome) if recorder and recorder.outcome else None,
         "frames": [frame.model_dump(mode="json") for frame in recorder.frames] if recorder else [],
-        "unframed_actions": [action.model_dump(mode="json")
-                             for action in recorder.unframed_actions] if recorder else [],
+        "unframed_actions": [action.model_dump(mode="json") for action in recorder.unframed_actions]
+        if recorder
+        else [],
         "physical_samples": [asdict(sample) for sample in recorder.physical_samples]
-                            if recorder else [],
+        if recorder
+        else [],
         "elapsed_wall_s": elapsed_wall_s,
     }
 
@@ -250,11 +263,13 @@ def generate_trajectories(config: TrajectorySmokeConfig, output: Path) -> dict[s
     assignments = _assignments(config, asset_hash)
     protocol = _protocol_snapshot()
     protocol_hash = content_digest(protocol)
-    config_hash = content_digest({
-        "config": config.model_dump(mode="json"),
-        "asset": asset_hash,
-        "protocol_hash": protocol_hash,
-    })
+    config_hash = content_digest(
+        {
+            "config": config.model_dump(mode="json"),
+            "asset": asset_hash,
+            "protocol_hash": protocol_hash,
+        }
+    )
     manifest_path = output / "manifest.json"
     if output.exists() and any(output.iterdir()) and not manifest_path.exists():
         raise ValueError("output contains unrecognized evidence and cannot be overwritten")
@@ -276,8 +291,18 @@ def generate_trajectories(config: TrajectorySmokeConfig, output: Path) -> dict[s
         ):
             raise ValueError("existing trajectory manifest has different config or asset")
         for existing, planned in zip(manifest["assignments"], assignments, strict=True):
-            if any(existing.get(key) != planned[key] for key in
-                   ("index", "case", "scene_source", "seed", "group_id", "scene_hash", "scene")):
+            if any(
+                existing.get(key) != planned[key]
+                for key in (
+                    "index",
+                    "case",
+                    "scene_source",
+                    "seed",
+                    "group_id",
+                    "scene_hash",
+                    "scene",
+                )
+            ):
                 raise ValueError("existing trajectory assignment differs from current plan")
         assignments = manifest["assignments"]
     else:
@@ -324,14 +349,20 @@ def generate_trajectories(config: TrajectorySmokeConfig, output: Path) -> dict[s
                         session.apply_scene(scene)
                         recorder = EpisodeRecorder()
                         outcome = run_teacher_episode(
-                            scene, MuJoCoSkillRobot(session._backend), recorder,
-                            case=assignment["case"], settle_steps=config.settle_steps,
+                            scene,
+                            MuJoCoSkillRobot(session._backend),
+                            recorder,
+                            case=assignment["case"],
+                            settle_steps=config.settle_steps,
                         )
                         status, reason = str(outcome.status), outcome.failure_reason
                     except (ImportError, OSError, RuntimeError, ValueError) as exc:
                         status, reason = "INFRASTRUCTURE_ERROR", str(exc)
                     payload = _payload_for_episode(
-                        assignment, recorder, status=status, reason=reason,
+                        assignment,
+                        recorder,
+                        status=status,
+                        reason=reason,
                         elapsed_wall_s=time.monotonic() - started,
                         protocol_hash=protocol_hash,
                     )
@@ -345,9 +376,11 @@ def generate_trajectories(config: TrajectorySmokeConfig, output: Path) -> dict[s
             return manifest
 
     manifest["status"] = (
-        "COMPLETE" if all(a["status"] in
-                          {"SUCCESS", "FAILED", "INCOMPLETE", "SAFETY_VIOLATION"}
-                          for a in assignments)
+        "COMPLETE"
+        if all(
+            a["status"] in {"SUCCESS", "FAILED", "INCOMPLETE", "SAFETY_VIOLATION"}
+            for a in assignments
+        )
         else "INCOMPLETE"
     )
     manifest["reason"] = None if manifest["status"] == "COMPLETE" else "UNEXECUTED_ASSIGNMENTS"
@@ -373,12 +406,17 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, yaml.YAMLError, FileNotFoundError) as exc:
         print(json.dumps({"status": "FAILED", "reason": str(exc)}, ensure_ascii=False))
         return 2
-    print(json.dumps({
-        "output": str(args.output.resolve()),
-        "status": manifest["status"],
-        "summary": manifest.get("summary"),
-        "reason": manifest.get("reason"),
-    }, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "output": str(args.output.resolve()),
+                "status": manifest["status"],
+                "summary": manifest.get("summary"),
+                "reason": manifest.get("reason"),
+            },
+            ensure_ascii=False,
+        )
+    )
     return {"COMPLETE": 0, "BLOCKED": 3}.get(manifest["status"], 4)
 
 

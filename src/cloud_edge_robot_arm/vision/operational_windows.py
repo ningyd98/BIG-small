@@ -204,15 +204,21 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
     if mode == "LOCAL_TEMPORAL_PUBLICATION_V1":
         session = worker._operational_lease_session
         with worker.repository._local_read_scope(
-            session, job_id=current.job_id, purpose="startup", operation_sha256=_hash(["startup", current.job_id])
+            session,
+            job_id=current.job_id,
+            purpose="startup",
+            operation_sha256=_hash(["startup", current.job_id]),
         ) as view:
             observed = session.evaluate_locked(view)
             attempt = observed.attempt
             acquired = observed.original_acquisition["event_id"]
     else:
         lease = read_visual_worker_lease(
-            worker.repository, job_id=current.job_id, run_id=current.run_id,
-            worker_id=worker.worker_id, lease_id=current.lease_id,
+            worker.repository,
+            job_id=current.job_id,
+            run_id=current.run_id,
+            worker_id=worker.worker_id,
+            lease_id=current.lease_id,
         )
         attempt, acquired = lease.attempt, lease.acquired_at
     binding = worker.visual_role_binding
@@ -411,19 +417,30 @@ class OperationalWindowOwner:
         """Check the original issuer and D_app only; never compare broker numbers."""
         s = self._startup
         worker = s.worker
-        if (self._closed or _OWNERS.get(worker) is not self
-                or threading.get_ident() != s.thread_id or worker.repository is not s.repository
-                or worker.active_job_id != s.job_id or worker.visual_role_binding is not s.binding
-                or worker._frozen_operational_time_mode != s.mode):
+        if (
+            self._closed
+            or _OWNERS.get(worker) is not self
+            or threading.get_ident() != s.thread_id
+            or worker.repository is not s.repository
+            or worker.active_job_id != s.job_id
+            or worker.visual_role_binding is not s.binding
+            or worker._frozen_operational_time_mode != s.mode
+        ):
             raise OperationalTimeError("current exact app owner/startup source unavailable")
-        if _hash(s.binding.evidence()) != s.binding_hash or _job_source(s.repository.get_job(s.job_id)) != s.job_source:
+        if (
+            _hash(s.binding.evidence()) != s.binding_hash
+            or _job_source(s.repository.get_job(s.job_id)) != s.job_source
+        ):
             raise OperationalTimeError("original app source/policy changed")
         if self._origin_tuple is not None and worker._active_task_origin != self._origin_tuple:
             raise OperationalTimeError("original task origin changed")
         _ = self._clock.domain
         if self._source_hashes is not None:
-            pin_worker_source_inventory(self._source_root, self._source_hashes,
-                                        required_paths=frozenset(self._source_hashes))
+            pin_worker_source_inventory(
+                self._source_root,
+                self._source_hashes,
+                required_paths=frozenset(self._source_hashes),
+            )
         if require_origin:
             if self.task_origin is None or self.task_origin_token is None or not self._hard:
                 raise OperationalTimeError("original app origin unavailable")
@@ -451,7 +468,10 @@ class OperationalWindowOwner:
         return seconds
 
     def _check_local_locked(self, view, *, purpose: str, operation_sha256: str):
-        from cloud_edge_robot_arm.simulation_runtime.operational_lease import LockedLeaseView, _view_record
+        from cloud_edge_robot_arm.simulation_runtime.operational_lease import (
+            LockedLeaseView,
+            _view_record,
+        )
         from cloud_edge_robot_arm.vision.local_temporal import LocalAuthorityDecision
 
         self._check_app_live()
@@ -460,8 +480,12 @@ class OperationalWindowOwner:
             raise OperationalTimeError("private genuine locked view required")
         issued = _view_record(view)
         session = s.worker._operational_lease_session
-        if (issued.session is not session or issued.repository is not s.repository
-                or view.purpose != purpose or view.operation_sha256 != operation_sha256):
+        if (
+            issued.session is not session
+            or issued.repository is not s.repository
+            or view.purpose != purpose
+            or view.operation_sha256 != operation_sha256
+        ):
             raise OperationalTimeError("private local view/source operation mismatch")
         observed = session.evaluate_locked(view)
         if observed.status != "VALID" or observed.attempt != s.attempt:
@@ -470,27 +494,49 @@ class OperationalWindowOwner:
         if frozen is None or _json(self._local_original) != frozen:
             raise OperationalTimeError("registered immutable local original source changed")
         original = json.loads(frozen)
-        if (dict(observed.original_acquisition) != original["lease_identity"]["original_acquisition"]
-                or observed.source_identity != self._source_identity):
+        if (
+            dict(observed.original_acquisition)
+            != original["lease_identity"]["original_acquisition"]
+            or observed.source_identity != self._source_identity
+        ):
             raise OperationalTimeError("original broker acquisition/source changed")
         self._check_app_live()
         current = self._clock.read_current(after=self.task_origin_token)
         row = dict(view.snapshot)
-        return LocalAuthorityDecision.from_payload(_descriptor_plain({
-            "schema_version": "visual.local-two-authority-decision.v1",
-            "operation_id": purpose, "operation_sha256": operation_sha256,
-            "original_time_hash": _hash(original), "app_domain": asdict(self._clock.domain),
-            "app_current": {"domain": asdict(current.domain), "lower_ns": current.lower_ns,
-                            "upper_ns": current.upper_ns, "event_identity": self.task_origin_token.event_identity},
-            "app_verdict": {"status": "VALID", "reasons": []},
-            "app_references": [self.export_record(self.task_window)],
-            "lease_observation": _descriptor_plain({**observed.__dict__, "domain": asdict(observed.domain)}),
-            "lease_epoch": session.epoch, "lease_generation": row["generation"],
-            "lease_row_revision": row["row_revision"], "lease_row_digest": row["proposed_row_digest"],
-            "source_identity": observed.source_identity, "job_id": s.job_id, "run_id": s.run_id,
-            "worker_id": s.worker.worker_id, "lease_id": s.lease_id, "attempt": s.attempt,
-            "disposition": "VALID", "reasons": [],
-        }))
+        return LocalAuthorityDecision.from_payload(
+            _descriptor_plain(
+                {
+                    "schema_version": "visual.local-two-authority-decision.v1",
+                    "operation_id": purpose,
+                    "operation_sha256": operation_sha256,
+                    "original_time_hash": _hash(original),
+                    "app_domain": asdict(self._clock.domain),
+                    "app_current": {
+                        "domain": asdict(current.domain),
+                        "lower_ns": current.lower_ns,
+                        "upper_ns": current.upper_ns,
+                        "event_identity": self.task_origin_token.event_identity,
+                    },
+                    "app_verdict": {"status": "VALID", "reasons": []},
+                    "app_references": [self.export_record(self.task_window)],
+                    "lease_observation": _descriptor_plain(
+                        {**observed.__dict__, "domain": asdict(observed.domain)}
+                    ),
+                    "lease_epoch": session.epoch,
+                    "lease_generation": row["generation"],
+                    "lease_row_revision": row["row_revision"],
+                    "lease_row_digest": row["proposed_row_digest"],
+                    "source_identity": observed.source_identity,
+                    "job_id": s.job_id,
+                    "run_id": s.run_id,
+                    "worker_id": s.worker.worker_id,
+                    "lease_id": s.lease_id,
+                    "attempt": s.attempt,
+                    "disposition": "VALID",
+                    "reasons": [],
+                }
+            )
+        )
 
     def issue(
         self, kind: str, event: OperationalBracket, *, budget_ns: int, parent_ids: tuple[str, ...]
@@ -593,8 +639,11 @@ class OperationalWindowOwner:
         upper = min([deadline, *(age["expiry_upper_ns"] for age in ages)])
         s = self._startup
         return {
-            "schema_version": ("simulation.operational-window.local.v1"
-                               if s.mode == "LOCAL_TEMPORAL_PUBLICATION_V1" else _SCHEMA),
+            "schema_version": (
+                "simulation.operational-window.local.v1"
+                if s.mode == "LOCAL_TEMPORAL_PUBLICATION_V1"
+                else _SCHEMA
+            ),
             "window_id": window_id,
             "kind": window.kind,
             "kind_policy": (
@@ -621,8 +670,11 @@ class OperationalWindowOwner:
             "deadline_ns": deadline,
             "deadline_semantics": "HARD_OPEN",
             "effective_upper": {"value_ns": upper, "inclusive": upper < deadline},
-            "lease_deadline_domain": ("SEPARATE_D_LEASE_DECISION"
-                                      if s.mode == "LOCAL_TEMPORAL_PUBLICATION_V1" else "UTC_LEGACY_VETO"),
+            "lease_deadline_domain": (
+                "SEPARATE_D_LEASE_DECISION"
+                if s.mode == "LOCAL_TEMPORAL_PUBLICATION_V1"
+                else "UTC_LEGACY_VETO"
+            ),
             "live_authority": "NOT_EXPORTED",
         }
 
@@ -783,7 +835,9 @@ def _check_reference(reference: object) -> EvidenceVerdict:
             raise OperationalTimeError("descriptive reference has no live owner")
         mode = owner._startup.mode
         if mode == "LOCAL_TEMPORAL_PUBLICATION_V1":
-            from cloud_edge_robot_arm.vision.local_temporal import _reference as _validate_local_reference
+            from cloud_edge_robot_arm.vision.local_temporal import (
+                _reference as _validate_local_reference,
+            )
 
             _validate_local_reference(reference)
         elif mode in {"UTC_LEGACY_VETO", "OPERATIONAL_LEASE_FOUNDATION_V1"}:
@@ -825,7 +879,9 @@ def _check_observation(
             return False
         mode = owner._startup.mode
         if mode == "LOCAL_TEMPORAL_PUBLICATION_V1":
-            from cloud_edge_robot_arm.vision.local_temporal import _reference as _validate_local_reference
+            from cloud_edge_robot_arm.vision.local_temporal import (
+                _reference as _validate_local_reference,
+            )
 
             _validate_local_reference(reference)
         elif mode in {"UTC_LEGACY_VETO", "OPERATIONAL_LEASE_FOUNDATION_V1"}:

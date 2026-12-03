@@ -403,8 +403,7 @@ def test_reader_verifies_raw_physics_linkage(tmp_path):
         load_offline_observation(record)
 
 
-@pytest.mark.parametrize("passes", [(), ("state-hash",), ("state-hash",) * 2,
-                                    ("state-hash",) * 4])
+@pytest.mark.parametrize("passes", [(), ("state-hash",), ("state-hash",) * 2, ("state-hash",) * 4])
 def test_writer_requires_three_synchronized_passes(tmp_path, passes):
     from dataclasses import replace
 
@@ -417,8 +416,7 @@ def test_writer_requires_three_synchronized_passes(tmp_path, passes):
         writer.write_episode([record])
 
 
-@pytest.mark.parametrize("passes", [(), ("state-hash",), ("state-hash",) * 2,
-                                    ("state-hash",) * 4])
+@pytest.mark.parametrize("passes", [(), ("state-hash",), ("state-hash",) * 2, ("state-hash",) * 4])
 def test_writer_requires_three_raw_passes(tmp_path, passes):
     from dataclasses import replace
 
@@ -435,8 +433,9 @@ def test_empty_physics_hash_is_not_sync_evidence(tmp_path, empty_hash):
 
     record = sample_record()
     record.physics_state_hash = empty_hash
-    record.captured_frame = replace(record.captured_frame, physics_state_hash=empty_hash,
-                                    pass_state_hashes=(empty_hash,) * 3)
+    record.captured_frame = replace(
+        record.captured_frame, physics_state_hash=empty_hash, pass_state_hashes=(empty_hash,) * 3
+    )
     writer = storage().DatasetWriter(tmp_path, models().DatasetConfig(dataset_id="empty-hash"))
     with pytest.raises(ValueError, match="render passes"):
         writer.write_episode([record])
@@ -480,13 +479,19 @@ def test_all_invalid_depth_keeps_black_visualization_and_replays(tmp_path):
 
     record = sample_record()
     frame = record.captured_frame
-    observation = RGBDObservation.model_validate({
-        **frame.observation.model_dump(),
-        "depth_float32_base64": base64.b64encode(np.zeros((3, 4), dtype="<f4").tobytes()).decode(),
-        "valid_mask_base64": None, "checksum_sha256": "",
-    })
+    observation = RGBDObservation.model_validate(
+        {
+            **frame.observation.model_dump(),
+            "depth_float32_base64": base64.b64encode(
+                np.zeros((3, 4), dtype="<f4").tobytes()
+            ).decode(),
+            "valid_mask_base64": None,
+            "checksum_sha256": "",
+        }
+    )
     record = models().SampleRecord.from_capture(
-        record.scene, replace(frame, observation=observation), record.labels)
+        record.scene, replace(frame, observation=observation), record.labels
+    )
     writer = storage().DatasetWriter(tmp_path, models().DatasetConfig(dataset_id="invalid"))
     writer.write_episode([record])
     saved = writer.records[0]

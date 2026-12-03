@@ -326,9 +326,9 @@ def test_real_repositories_are_used_by_capture_plan_adoption_and_native_stop(
         records = [item["record"] for item in packet["records"]]
         assert [record["boundary"] for record in records] == ["CLOUD_RETURN"] * 3
         assert [record["ordinal"] for record in records] == [1, 2, 3]
-        assert [
-            record["online"]["observation"]["frame_id"] for record in records
-        ] == [f"software-integration-frame-{i}" for i in range(1, 4)]
+        assert [record["online"]["observation"]["frame_id"] for record in records] == [
+            f"software-integration-frame-{i}" for i in range(1, 4)
+        ]
         assert all(record["result"]["status"] == "UNKNOWN" for record in records)
         assert all(
             record["worker"] == {"job_id": owner.source.job_id, "run_id": owner.source.run_id}

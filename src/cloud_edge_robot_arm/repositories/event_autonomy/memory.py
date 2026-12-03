@@ -184,12 +184,16 @@ class InMemoryEventAutonomyRepository:
             original = self._visual_original_locked(task_id, prior.checkpoint.plan_version)
             ancestor = (
                 self._visual_record_locked(task_id, prior.owner_revision - 1)
-                if prior.owner_revision > 1 else None
+                if prior.owner_revision > 1
+                else None
             )
-            if (original is None or not self._visual_versions_match(original)
+            if (
+                original is None
+                or not self._visual_versions_match(original)
                 or not current_supervision_publication(
                     prior, original, *self._visual_group_locked(task_id), ancestor, now=_utc_now()
-                )):
+                )
+            ):
                 return None
             return prior.detached()
 
@@ -207,7 +211,9 @@ class InMemoryEventAutonomyRepository:
         definition = VisualSupervisionDefinition.from_payload(definition.to_payload())
         task = definition.task_id
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "initialize_visual_supervision_if_absent", (definition,), {})
+            _local_legacy_write_guard_unlocked(
+                self, "initialize_visual_supervision_if_absent", (definition,), {}
+            )
             stored = self._visual_supervision_locked(task)
             if stored is not None:
                 if stored.definition.digest() != definition.digest():
@@ -219,14 +225,23 @@ class InMemoryEventAutonomyRepository:
             original = self._visual_original_locked(task, prior.checkpoint.plan_version)
             ancestor = (
                 self._visual_record_locked(task, prior.owner_revision - 1)
-                if prior.owner_revision > 1 else None
+                if prior.owner_revision > 1
+                else None
             )
-            if (original is None or not self._visual_versions_match(original)
+            if (
+                original is None
+                or not self._visual_versions_match(original)
                 or not validate_initial_supervision(
-                    definition, original, prior, ancestor, *self._visual_group_locked(task),
-                    cancelled=self._replan_cancelled_locked(task), now=_utc_now(),
+                    definition,
+                    original,
+                    prior,
+                    ancestor,
+                    *self._visual_group_locked(task),
+                    cancelled=self._replan_cancelled_locked(task),
+                    now=_utc_now(),
                     bootstrap=self._visual_bootstrap_for_original_locked(original),
-                )):
+                )
+            ):
                 raise IdempotencyConflictError("supervision original source is unavailable")
             record = VisualSupervisionRecord.start(definition)
             self._visual_supervision[task] = record.to_json()
@@ -249,7 +264,9 @@ class InMemoryEventAutonomyRepository:
         request = VisualSupervisionTransitionInput.from_json(request.to_json())
         task = request.task_id
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "transition_visual_supervision_if_current", (), {'request': request})
+            _local_legacy_write_guard_unlocked(
+                self, "transition_visual_supervision_if_current", (), {"request": request}
+            )
             stored = self._visual_supervision_locked(task)
             prior = self._visual_record_locked(task)
             if stored is None or prior is None:
@@ -259,11 +276,18 @@ class InMemoryEventAutonomyRepository:
                 return None
             ancestor = (
                 self._visual_record_locked(task, prior.owner_revision - 1)
-                if prior.owner_revision > 1 else None
+                if prior.owner_revision > 1
+                else None
             )
             result = derive_supervision(
-                stored, request, original, prior, ancestor, *self._visual_group_locked(task),
-                cancelled=self._replan_cancelled_locked(task), now=_utc_now(),
+                stored,
+                request,
+                original,
+                prior,
+                ancestor,
+                *self._visual_group_locked(task),
+                cancelled=self._replan_cancelled_locked(task),
+                now=_utc_now(),
             )
             if result is not None and result.write_disposition == "NEW_COMMIT":
                 self._visual_supervision[task] = result.record.to_json()
@@ -295,7 +319,9 @@ class InMemoryEventAutonomyRepository:
         definition = VisualBootstrapDefinition.from_payload(definition.to_payload())
         initial = VisualBootstrapRecord.start(definition)
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "initialize_visual_bootstrap_if_absent", (definition,), {})
+            _local_legacy_write_guard_unlocked(
+                self, "initialize_visual_bootstrap_if_absent", (definition,), {}
+            )
             existing = self._visual_bootstrap_locked(definition.bootstrap_id)
             if existing is not None:
                 if existing.definition.digest() != definition.digest():
@@ -341,7 +367,9 @@ class InMemoryEventAutonomyRepository:
         request = VisualBootstrapTransitionInput.from_payload(request.to_payload())
         body = request.to_payload()
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "transition_visual_bootstrap_if_current", (), {'request': request})
+            _local_legacy_write_guard_unlocked(
+                self, "transition_visual_bootstrap_if_current", (), {"request": request}
+            )
             current = self._visual_bootstrap_locked(body["bootstrap_id"])
             if current is None:
                 return None
@@ -500,7 +528,12 @@ class InMemoryEventAutonomyRepository:
                 raise IdempotencyConflictError("promotion differs from incoming full original")
         task = original.identity.task_id
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "initialize_visual_owner_if_absent", (original, checkpoint, verification_state, retry_budget), {'bootstrap_promotion': bootstrap_promotion})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "initialize_visual_owner_if_absent",
+                (original, checkpoint, verification_state, retry_budget),
+                {"bootstrap_promotion": bootstrap_promotion},
+            )
             bootstrap = self._visual_bootstrap_for_original_locked(original)
             first = self._visual_record_locked(task, 1)
             promoted: VisualBootstrapRecord | None = None
@@ -673,7 +706,21 @@ class InMemoryEventAutonomyRepository:
             state_generation=state_generation,
         )
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "publish_visual_boundary_if_current", (), {'task_id': task_id, 'owner_epoch': owner_epoch, 'expected_owner_revision': expected_owner_revision, 'expected_contract_hash': expected_contract_hash, 'expected_checkpoint_hash': expected_checkpoint_hash, 'checkpoint': checkpoint, 'grounding': grounding, 'state_generation': state_generation})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "publish_visual_boundary_if_current",
+                (),
+                {
+                    "task_id": task_id,
+                    "owner_epoch": owner_epoch,
+                    "expected_owner_revision": expected_owner_revision,
+                    "expected_contract_hash": expected_contract_hash,
+                    "expected_checkpoint_hash": expected_checkpoint_hash,
+                    "checkpoint": checkpoint,
+                    "grounding": grounding,
+                    "state_generation": state_generation,
+                },
+            )
             duplicate = self._visual_record_locked(task_id, expected_owner_revision + 1)
             if duplicate is not None and duplicate.to_payload()["operation_hash"] == key:
                 return duplicate.detached()
@@ -776,7 +823,9 @@ class InMemoryEventAutonomyRepository:
         request = VisualVerificationRouteInput.from_json(request.to_json())
         task_id = request.task_id
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "route_visual_verification_if_current", (), {'request': request})
+            _local_legacy_write_guard_unlocked(
+                self, "route_visual_verification_if_current", (), {"request": request}
+            )
             raw = self._visual_verification_routes.get((task_id, request.event_key))
             same_event = raw is not None
             if raw is None:
@@ -854,7 +903,9 @@ class InMemoryEventAutonomyRepository:
 
     def mark_event_handled(self, event_id: str, handled_at: datetime | None = None) -> bool:
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "mark_event_handled", (event_id, handled_at), {})
+            _local_legacy_write_guard_unlocked(
+                self, "mark_event_handled", (event_id, handled_at), {}
+            )
             return event_id in self._events
 
     # ── Retry Budget ────────────────────────────────────────────────────
@@ -875,7 +926,9 @@ class InMemoryEventAutonomyRepository:
         """Create a frozen task pool once without resetting spent counts or its deadline."""
         budget = RecoveryBudget.model_validate(budget.model_dump())
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "initialize_retry_budget_if_absent", (budget,), {})
+            _local_legacy_write_guard_unlocked(
+                self, "initialize_retry_budget_if_absent", (budget,), {}
+            )
             existing = self._budgets.get(budget.task_id)
             if existing is None:
                 existing = budget.model_copy(deep=True)
@@ -891,7 +944,12 @@ class InMemoryEventAutonomyRepository:
         event_id: str = "",
     ) -> tuple[bool, RecoveryBudget | None]:
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "consume_retry_if_available", (task_id, step_id, skill, expected_count, event_id), {})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "consume_retry_if_available",
+                (task_id, step_id, skill, expected_count, event_id),
+                {},
+            )
             return self._consume_retry_locked(task_id, step_id, skill, expected_count, event_id)
 
     def _consume_retry_locked(
@@ -962,7 +1020,9 @@ class InMemoryEventAutonomyRepository:
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValueError("nonempty task identity required")
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "initialize_verification_budget_if_absent", (task_id, state), {})
+            _local_legacy_write_guard_unlocked(
+                self, "initialize_verification_budget_if_absent", (task_id, state), {}
+            )
             existing = self._verification_budgets.get(task_id)
             if existing is None:
                 existing = VerificationBudgetRecord.create(task_id, state)
@@ -1058,7 +1118,17 @@ class InMemoryEventAutonomyRepository:
         from cloud_edge_robot_arm.edge.recovery.lifecycle import transition_values
 
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "advance_recovery_if_current", (record,), {'expected_state': expected_state, 'expected_revision': expected_revision, 'expected_budget_revision': expected_budget_revision, 'verified_transition': verified_transition})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "advance_recovery_if_current",
+                (record,),
+                {
+                    "expected_state": expected_state,
+                    "expected_revision": expected_revision,
+                    "expected_budget_revision": expected_budget_revision,
+                    "verified_transition": verified_transition,
+                },
+            )
             current = self._recoveries.get(record.recovery_id)
             pool = self._verification_budgets.get(current.task_id) if current else None
             if not (
@@ -1107,7 +1177,17 @@ class InMemoryEventAutonomyRepository:
         )
 
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "reserve_reobservation_if_current", (), {'recovery_id': recovery_id, 'expected_revision': expected_revision, 'expected_budget_revision': expected_budget_revision, 'reservation': reservation})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "reserve_reobservation_if_current",
+                (),
+                {
+                    "recovery_id": recovery_id,
+                    "expected_revision": expected_revision,
+                    "expected_budget_revision": expected_budget_revision,
+                    "reservation": reservation,
+                },
+            )
             current = self._recoveries.get(recovery_id)
             pool = self._verification_budgets.get(current.task_id) if current else None
             if not (
@@ -1159,7 +1239,20 @@ class InMemoryEventAutonomyRepository:
         )
 
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "consume_retry_and_authorize_recovery_if_current", (), {'recovery_id': recovery_id, 'expected_recovery_revision': expected_recovery_revision, 'expected_verification_budget_revision': expected_verification_budget_revision, 'expected_retry_count': expected_retry_count, 'step_id': step_id, 'skill': skill, 'authorization': authorization})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "consume_retry_and_authorize_recovery_if_current",
+                (),
+                {
+                    "recovery_id": recovery_id,
+                    "expected_recovery_revision": expected_recovery_revision,
+                    "expected_verification_budget_revision": expected_verification_budget_revision,
+                    "expected_retry_count": expected_retry_count,
+                    "step_id": step_id,
+                    "skill": skill,
+                    "authorization": authorization,
+                },
+            )
             record = self._recoveries.get(recovery_id)
             pool = self._verification_budgets.get(record.task_id) if record else None
             budget = self._budgets.get(record.task_id) if record else None
@@ -1232,7 +1325,9 @@ class InMemoryEventAutonomyRepository:
 
     def save_state(self, task_id: str, state: str, reason: str, event_id: str = "") -> None:
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "save_state", (task_id, state, reason, event_id), {})
+            _local_legacy_write_guard_unlocked(
+                self, "save_state", (task_id, state, reason, event_id), {}
+            )
             self._states[task_id] = state
 
     def get_state(self, task_id: str) -> str | None:
@@ -1243,7 +1338,9 @@ class InMemoryEventAutonomyRepository:
         self, task_id: str, from_state: str, to_state: str, reason: str, event_id: str = ""
     ) -> None:
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "save_state_transition", (task_id, from_state, to_state, reason, event_id), {})
+            _local_legacy_write_guard_unlocked(
+                self, "save_state_transition", (task_id, from_state, to_state, reason, event_id), {}
+            )
             entry: dict[str, object] = {
                 "from_state": from_state,
                 "to_state": to_state,
@@ -1392,7 +1489,18 @@ class InMemoryEventAutonomyRepository:
         correlation_id: str = "",
     ) -> ActiveTaskContractRecord:
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "save_active_contract", (contract,), {'plan_id': plan_id, 'robot_id': robot_id, 'status': status, 'based_on_plan_version': based_on_plan_version, 'correlation_id': correlation_id})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "save_active_contract",
+                (contract,),
+                {
+                    "plan_id": plan_id,
+                    "robot_id": robot_id,
+                    "status": status,
+                    "based_on_plan_version": based_on_plan_version,
+                    "correlation_id": correlation_id,
+                },
+            )
             h = _contract_hash(contract)
             existing = self._version_record(contract.task_id, contract.plan_version)
             if existing is not None:
@@ -1466,7 +1574,23 @@ class InMemoryEventAutonomyRepository:
     ) -> ActiveTaskContractRecord | None:
         new_contract = TaskContract.model_validate(new_contract.model_dump())
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "advance_active_contract_if_current", (), {'task_id': task_id, 'expected_plan_version': expected_plan_version, 'expected_command_seq': expected_command_seq, 'new_contract': new_contract, 'plan_id': plan_id, 'robot_id': robot_id, 'based_on_plan_version': based_on_plan_version, 'correlation_id': correlation_id, 'replan_record': replan_record, 'activation_guard': activation_guard})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "advance_active_contract_if_current",
+                (),
+                {
+                    "task_id": task_id,
+                    "expected_plan_version": expected_plan_version,
+                    "expected_command_seq": expected_command_seq,
+                    "new_contract": new_contract,
+                    "plan_id": plan_id,
+                    "robot_id": robot_id,
+                    "based_on_plan_version": based_on_plan_version,
+                    "correlation_id": correlation_id,
+                    "replan_record": replan_record,
+                    "activation_guard": activation_guard,
+                },
+            )
             active = self._active_contracts.get(task_id)
             if active is None:
                 return None
@@ -1623,7 +1747,16 @@ class InMemoryEventAutonomyRepository:
         new_checkpoint: ExecutionCheckpoint,
     ) -> bool:
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "compare_and_set_checkpoint", (), {'checkpoint_id': checkpoint_id, 'expected_checkpoint_hash': expected_checkpoint_hash, 'new_checkpoint': new_checkpoint})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "compare_and_set_checkpoint",
+                (),
+                {
+                    "checkpoint_id": checkpoint_id,
+                    "expected_checkpoint_hash": expected_checkpoint_hash,
+                    "new_checkpoint": new_checkpoint,
+                },
+            )
             existing = self._checkpoints.get(checkpoint_id)
             if existing is None:
                 return False
@@ -1692,7 +1825,12 @@ class InMemoryEventAutonomyRepository:
     ) -> ReplanApplyRecord | None:
         record = ReplanApplyRecord.model_validate(record.model_dump())
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "update_replan_apply_record_if_current", (record,), {'expected_status': expected_status})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "update_replan_apply_record_if_current",
+                (record,),
+                {"expected_status": expected_status},
+            )
             previous = self._apply_records.get(record.apply_id)
             if previous is None:
                 return None
@@ -1861,7 +1999,18 @@ class InMemoryEventAutonomyRepository:
         new_command_seq: int,
     ) -> bool:
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "advance_plan_version_if_current", (task_id, expected_plan_version, expected_command_seq, new_plan_version, new_command_seq), {})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "advance_plan_version_if_current",
+                (
+                    task_id,
+                    expected_plan_version,
+                    expected_command_seq,
+                    new_plan_version,
+                    new_command_seq,
+                ),
+                {},
+            )
             if new_plan_version <= expected_plan_version or new_command_seq <= expected_command_seq:
                 return False
             current = self._plan_versions.get(task_id)
@@ -1877,7 +2026,9 @@ class InMemoryEventAutonomyRepository:
 
     def record_audit_event(self, task_id: str, event_type: str, details: dict[str, object]) -> None:
         with self._lock:
-            _local_legacy_write_guard_unlocked(self, "record_audit_event", (task_id, event_type, details), {})
+            _local_legacy_write_guard_unlocked(
+                self, "record_audit_event", (task_id, event_type, details), {}
+            )
             entry: dict[str, object] = {
                 "event_type": event_type,
                 "details": deepcopy(details),

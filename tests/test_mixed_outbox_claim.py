@@ -1,4 +1,5 @@
 """R317/R318 mixed outbox compatibility; descriptive rows create no authority."""
+
 from datetime import UTC, datetime
 import hashlib
 import json
@@ -28,61 +29,121 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
     from cloud_edge_robot_arm.simulation_runtime import operational_lease as lease
     from cloud_edge_robot_arm.vision import operational_windows as windows
 
-    registries = [(name, getattr(module, name)) for module, names in (
-        (windows, ("_OWNERS", "_PENDING", "_HANDOFFS", "_SCOPES", "_TRANSITIONS")),
-        (lease, ("_SESSIONS", "_VIEWS", "_PROPOSALS", "_ACKS"))) for name in names]
+    registries = [
+        (name, getattr(module, name))
+        for module, names in (
+            (windows, ("_OWNERS", "_PENDING", "_HANDOFFS", "_SCOPES", "_TRANSITIONS")),
+            (lease, ("_SESSIONS", "_VIEWS", "_PROPOSALS", "_ACKS")),
+        )
+        for name in names
+    ]
     registry_before = [dict(value) for _, value in registries]
-    packet = {"round": "R317", "lock_clarification": "R318", "backend": backend,
-              "fixture_kind": "descriptive persisted storage only, no private capability",
-              "sources": [_pin(ROOT / "src/cloud_edge_robot_arm/repositories/event_autonomy" / name)
-                          for name in ("protocol.py", "memory.py", "sqlite.py")],
-              "inputs": [_pin(ROOT / "artifacts/research/process/20261004-ced-development/astra-rounds" / name / "plan.json")
-                         for name in ("round317-p6-mixed-outbox-candidate-claim-20261023",
-                                      "round318-p6-memory-original-lock-clarification-20261023")],
-              "test_source": _pin(Path(__file__)),
-              "checks": {}, "operations": [], "fixture_preparations": [],
-              "waited_binding": {"phases": []}, "cleanup_errors": [],
-              "resources": {"repository_attempted": False, "repository_constructed": False,
-                  "repository_closed": False, "sqlite_connections_attempted": 0,
-                  "sqlite_connections_opened": 0, "sqlite_connections_closed": 0,
-                  "sqlite_connections_peak": 0,
-                  "claimant_threads_attempted": 0, "claimant_threads_started": 0,
-                  "claimant_threads_joined": 0}, "live_authority_created": False}
+    packet = {
+        "round": "R317",
+        "lock_clarification": "R318",
+        "backend": backend,
+        "fixture_kind": "descriptive persisted storage only, no private capability",
+        "sources": [
+            _pin(ROOT / "src/cloud_edge_robot_arm/repositories/event_autonomy" / name)
+            for name in ("protocol.py", "memory.py", "sqlite.py")
+        ],
+        "inputs": [
+            _pin(
+                ROOT
+                / "artifacts/research/process/20261004-ced-development/astra-rounds"
+                / name
+                / "plan.json"
+            )
+            for name in (
+                "round317-p6-mixed-outbox-candidate-claim-20261023",
+                "round318-p6-memory-original-lock-clarification-20261023",
+            )
+        ],
+        "test_source": _pin(Path(__file__)),
+        "checks": {},
+        "operations": [],
+        "fixture_preparations": [],
+        "waited_binding": {"phases": []},
+        "cleanup_errors": [],
+        "resources": {
+            "repository_attempted": False,
+            "repository_constructed": False,
+            "repository_closed": False,
+            "sqlite_connections_attempted": 0,
+            "sqlite_connections_opened": 0,
+            "sqlite_connections_closed": 0,
+            "sqlite_connections_peak": 0,
+            "claimant_threads_attempted": 0,
+            "claimant_threads_started": 0,
+            "claimant_threads_joined": 0,
+        },
+        "live_authority_created": False,
+    }
     repo = holder = claimant = original_lock = original_connection = None
     holder_lock_held = False
     proceed = threading.Event()
     resources = packet["resources"]
 
     def message(key, *, task=None, backoff=0, status=MessageStatus.PENDING):
-        return PendingMessage(message_id=key, task_id=task or ("legacy-" + key),
-            idempotency_key=key, message_type="R317_DESCRIPTION", payload={"label": key},
-            backoff_base_ms=backoff, max_retries=5, status=status)
+        return PendingMessage(
+            message_id=key,
+            task_id=task or ("legacy-" + key),
+            idempotency_key=key,
+            message_type="R317_DESCRIPTION",
+            payload={"label": key},
+            backoff_base_ms=backoff,
+            max_retries=5,
+            status=status,
+        )
 
     def snapshot_unlocked(connection=None):
         if backend == "memory":
-            local_rows = [{"category": category, "record_key": key, "value_json": raw,
-                           "value_utf8_hex": raw.encode().hex()}
-                          for (category, key), raw in sorted(repo._local_tasks.items())]
-            receipt_rows = [{"operation_id": key, "raw_json": raw, "raw_utf8_hex": raw.encode().hex()}
-                            for key, raw in sorted(repo._local_publications.items())]
-            legacy = {key: {"payload_json": value.model_dump_json(),
-                           "payload_hash": repo._outbox_hashes[key]}
-                      for key, value in repo._outbox.items()}
+            local_rows = [
+                {
+                    "category": category,
+                    "record_key": key,
+                    "value_json": raw,
+                    "value_utf8_hex": raw.encode().hex(),
+                }
+                for (category, key), raw in sorted(repo._local_tasks.items())
+            ]
+            receipt_rows = [
+                {"operation_id": key, "raw_json": raw, "raw_utf8_hex": raw.encode().hex()}
+                for key, raw in sorted(repo._local_publications.items())
+            ]
+            legacy = {
+                key: {
+                    "payload_json": value.model_dump_json(),
+                    "payload_hash": repo._outbox_hashes[key],
+                }
+                for key, value in repo._outbox.items()
+            }
         else:
             conn = connection if connection is not None else repo._conn
-            local_rows = [dict(row) for row in conn.execute(
-                "SELECT category,record_key,task_id,value_json FROM visual_local_tasks_v1 ORDER BY category,record_key")]
+            local_rows = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT category,record_key,task_id,value_json FROM visual_local_tasks_v1 ORDER BY category,record_key"
+                )
+            ]
             for row in local_rows:
                 row["value_utf8_hex"] = row["value_json"].encode().hex()
-            receipt_rows = [dict(row) for row in conn.execute(
-                "SELECT * FROM visual_local_publications_v1 ORDER BY operation_id")]
+            receipt_rows = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT * FROM visual_local_publications_v1 ORDER BY operation_id"
+                )
+            ]
             for row in receipt_rows:
                 row["payload_utf8_hex"] = row["payload_json"].encode().hex()
-            legacy = {row["message_id"]: dict(row) for row in conn.execute("SELECT * FROM event_outbox ORDER BY id")}
+            legacy = {
+                row["message_id"]: dict(row)
+                for row in conn.execute("SELECT * FROM event_outbox ORDER BY id")
+            }
         return {"local_tasks": local_rows, "publication_receipts": receipt_rows, "legacy": legacy}
 
     def snapshot():
-        with (repo._lock if backend == "memory" else repo._write_lock):
+        with repo._lock if backend == "memory" else repo._write_lock:
             return snapshot_unlocked()
 
     def same_local(before, after):
@@ -102,7 +163,9 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
             row["exception"] = {"type": type(actual).__name__, "message": str(actual)}
         row["after"] = snapshot()
         same_local(before, row["after"])
-        row["returned"] = result.model_dump(mode="json") if isinstance(result, PendingMessage) else result
+        row["returned"] = (
+            result.model_dump(mode="json") if isinstance(result, PendingMessage) else result
+        )
         return result, error, row
 
     def refused(label, operation):
@@ -126,31 +189,48 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
         new = row["after"]["legacy"]
         assert set(old) == set(new)
         assert {key: value for key, value in old.items() if key != expected.message_id} == {
-            key: value for key, value in new.items() if key != expected.message_id}
+            key: value for key, value in new.items() if key != expected.message_id
+        }
         stored = PendingMessage.model_validate_json(new[expected.message_id]["payload_json"])
         assert stored == result
         return result
 
     def binding_unlocked(task, connection=None):
-        raw = json.dumps({"task_id": task, "fixture": "descriptive binding, no live authority"}, indent=2)
+        raw = json.dumps(
+            {"task_id": task, "fixture": "descriptive binding, no live authority"}, indent=2
+        )
         if backend == "memory":
             repo._local_tasks[("binding", task)] = raw
         else:
             conn = connection if connection is not None else repo._conn
-            conn.execute("INSERT INTO visual_local_tasks_v1(category,record_key,task_id,value_json) VALUES('binding',?,?,?)",
-                         (task, task, raw))
+            conn.execute(
+                "INSERT INTO visual_local_tasks_v1(category,record_key,task_id,value_json) VALUES('binding',?,?,?)",
+                (task, task, raw),
+            )
 
     def prepare_local(status):
-        with (repo._lock if backend == "memory" else repo._write_lock):
+        with repo._lock if backend == "memory" else repo._write_lock:
             before = snapshot_unlocked()
             local_message = message("local-message", task="local-task", status=status)
             raw = local_message.model_dump_json(indent=2)
             assert PendingMessage.model_validate_json(raw) == local_message
-            receipt = {"operation_id": "fixture-local-publication", "operation_sha256": "1" * 64,
-                "job_id": "fixture-job", "attempt": 1, "lease_id": "fixture-lease", "epoch": "fixture-epoch",
-                "generation": 1, "row_revision": 1, "phase": "COMPLETE", "event_record_hash": "2" * 64,
-                "event_receipt_hash": "3" * 64, "job_receipt_hash": "4" * 64,
-                "payload_json": json.dumps({"descriptive_fixture": True, "task_id": "local-task"}, indent=2)}
+            receipt = {
+                "operation_id": "fixture-local-publication",
+                "operation_sha256": "1" * 64,
+                "job_id": "fixture-job",
+                "attempt": 1,
+                "lease_id": "fixture-lease",
+                "epoch": "fixture-epoch",
+                "generation": 1,
+                "row_revision": 1,
+                "phase": "COMPLETE",
+                "event_record_hash": "2" * 64,
+                "event_receipt_hash": "3" * 64,
+                "job_receipt_hash": "4" * 64,
+                "payload_json": json.dumps(
+                    {"descriptive_fixture": True, "task_id": "local-task"}, indent=2
+                ),
+            }
             if backend == "memory":
                 if ("binding", "local-task") not in repo._local_tasks:
                     binding_unlocked("local-task")
@@ -159,15 +239,36 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
             else:
                 with repo._conn:
                     repo._conn.execute("BEGIN IMMEDIATE")
-                    if repo._conn.execute("SELECT 1 FROM visual_local_tasks_v1 WHERE category='binding' AND record_key='local-task'").fetchone() is None:
+                    if (
+                        repo._conn.execute(
+                            "SELECT 1 FROM visual_local_tasks_v1 WHERE category='binding' AND record_key='local-task'"
+                        ).fetchone()
+                        is None
+                    ):
                         binding_unlocked("local-task")
-                    repo._conn.execute("INSERT INTO visual_local_tasks_v1 VALUES('outbox',?,?,?) ON CONFLICT(category,record_key) DO UPDATE SET value_json=excluded.value_json",
-                                       ("local-message", "local-task", raw))
+                    repo._conn.execute(
+                        "INSERT INTO visual_local_tasks_v1 VALUES('outbox',?,?,?) ON CONFLICT(category,record_key) DO UPDATE SET value_json=excluded.value_json",
+                        ("local-message", "local-task", raw),
+                    )
                     columns = tuple(receipt)
-                    repo._conn.execute("INSERT OR REPLACE INTO visual_local_publications_v1(" + ",".join(columns) + ") VALUES(" + ",".join("?" for _ in columns) + ")", tuple(receipt.values()))
+                    repo._conn.execute(
+                        "INSERT OR REPLACE INTO visual_local_publications_v1("
+                        + ",".join(columns)
+                        + ") VALUES("
+                        + ",".join("?" for _ in columns)
+                        + ")",
+                        tuple(receipt.values()),
+                    )
             after = snapshot_unlocked()
-        packet["fixture_preparations"].append({"local_status": status.value, "before": before, "after": after,
-                                             "valid_local_message_json": raw, "no_live_authority": True})
+        packet["fixture_preparations"].append(
+            {
+                "local_status": status.value,
+                "before": before,
+                "after": after,
+                "valid_local_message_json": raw,
+                "no_live_authority": True,
+            }
+        )
 
     try:
         resources["repository_attempted"] = True
@@ -209,23 +310,35 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
         future = message("retry-future-first", backoff=86400000)
         assert repo.enqueue_outbox(future) == future
         claimed("future_first_claim", future)
-        _, error, failed = invoke("public_future_failure", lambda: repo.mark_outbox_failed(future.message_id, "planned retry"))
+        _, error, failed = invoke(
+            "public_future_failure",
+            lambda: repo.mark_outbox_failed(future.message_id, "planned retry"),
+        )
         assert error is None and failed["returned"] is True
-        future_stored = PendingMessage.model_validate_json(failed["after"]["legacy"][future.message_id]["payload_json"])
+        future_stored = PendingMessage.model_validate_json(
+            failed["after"]["legacy"][future.message_id]["payload_json"]
+        )
         assert future_stored.status is MessageStatus.RETRY_WAIT and future_stored.retry_count == 1
         assert future_stored.next_retry_at > datetime.now(UTC)
         due = message("retry-due-second", backoff=0)
         assert repo.enqueue_outbox(due) == due
         claimed("future_skipped_pending_second", due)
-        _, error, due_failed = invoke("public_due_failure", lambda: repo.mark_outbox_failed(due.message_id, "immediate retry"))
+        _, error, due_failed = invoke(
+            "public_due_failure", lambda: repo.mark_outbox_failed(due.message_id, "immediate retry")
+        )
         assert error is None and due_failed["returned"] is True
-        due_stored = PendingMessage.model_validate_json(due_failed["after"]["legacy"][due.message_id]["payload_json"])
+        due_stored = PendingMessage.model_validate_json(
+            due_failed["after"]["legacy"][due.message_id]["payload_json"]
+        )
         assert due_stored.status is MessageStatus.RETRY_WAIT and due_stored.retry_count == 1
         claimed("due_retry_selected_after_future_row", due)
         refused("future_only_not_eligible", repo.claim_outbox_message)
         assert repo.mark_outbox_sent(due.message_id) is True
         refused("local_key_mark_sent", lambda: repo.mark_outbox_sent("local-message"))
-        refused("local_key_mark_failed", lambda: repo.mark_outbox_failed("local-message", "not authorized"))
+        refused(
+            "local_key_mark_failed",
+            lambda: repo.mark_outbox_failed("local-message", "not authorized"),
+        )
         packet["checks"]["retry_backoff_due_order_and_local_mark_refusal"] = True
 
         candidate = message("waited-candidate", task="newly-bound-task")
@@ -234,7 +347,13 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
         wait = packet["waited_binding"]
 
         def phase(name):
-            wait["phases"].append({"name": name, "monotonic_ns": time.monotonic_ns(), "thread_ident": threading.get_ident()})
+            wait["phases"].append(
+                {
+                    "name": name,
+                    "monotonic_ns": time.monotonic_ns(),
+                    "thread_ident": threading.get_ident(),
+                }
+            )
 
         class ObservedLock:
             def __enter__(self):
@@ -259,7 +378,10 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
                 return original_connection.__exit__(*exception)
 
             def execute(self, sql, *arguments):
-                observe = threading.current_thread() is claimant and sql.strip().upper() == "BEGIN IMMEDIATE"
+                observe = (
+                    threading.current_thread() is claimant
+                    and sql.strip().upper() == "BEGIN IMMEDIATE"
+                )
                 if observe:
                     phase("actual_BEGIN_attempt")
                     attempted.set()
@@ -284,8 +406,13 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
 
         if backend == "memory":
             original_lock = repo._lock
-            wait.update(actual_lock_type=type(original_lock).__module__ + "." + type(original_lock).__name__,
-                        actual_lock_identity=id(original_lock), replacement_lock_constructed=False)
+            wait.update(
+                actual_lock_type=type(original_lock).__module__
+                + "."
+                + type(original_lock).__name__,
+                actual_lock_identity=id(original_lock),
+                replacement_lock_constructed=False,
+            )
             original_lock.acquire()
             holder_lock_held = True
             phase("holder_actual_lock_acquired")
@@ -296,7 +423,9 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
             holder = sqlite3.connect(str(repo.path), check_same_thread=False)
             holder.row_factory = sqlite3.Row
             resources["sqlite_connections_opened"] += 1
-            resources["sqlite_connections_peak"] = resources["sqlite_connections_opened"] - resources["sqlite_connections_closed"]
+            resources["sqlite_connections_peak"] = (
+                resources["sqlite_connections_opened"] - resources["sqlite_connections_closed"]
+            )
             holder.execute("BEGIN IMMEDIATE")
             phase("holder_actual_BEGIN_acquired")
             wait["pre_binding_snapshot"] = snapshot_unlocked(holder)
@@ -311,8 +440,13 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
         phase("claimant_observed_blocked")
         binding_unlocked(candidate.task_id, holder)
         wait["holder_post_binding_snapshot"] = snapshot_unlocked(holder)
-        assert wait["pre_binding_snapshot"]["legacy"] == wait["holder_post_binding_snapshot"]["legacy"]
-        assert len(wait["holder_post_binding_snapshot"]["local_tasks"]) == len(wait["pre_binding_snapshot"]["local_tasks"]) + 1
+        assert (
+            wait["pre_binding_snapshot"]["legacy"] == wait["holder_post_binding_snapshot"]["legacy"]
+        )
+        assert (
+            len(wait["holder_post_binding_snapshot"]["local_tasks"])
+            == len(wait["pre_binding_snapshot"]["local_tasks"]) + 1
+        )
         if backend == "memory":
             wait["claimant_before"] = wait["holder_post_binding_snapshot"]
             original_lock.release()
@@ -338,7 +472,9 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
         assert [dict(value) for _, value in registries] == registry_before
     finally:
         error_type, error, _ = sys.exc_info()
-        packet["test_exit_exception"] = None if error_type is None else {"type": error_type.__name__, "message": str(error)}
+        packet["test_exit_exception"] = (
+            None if error_type is None else {"type": error_type.__name__, "message": str(error)}
+        )
         proceed.set()
         if holder_lock_held:
             original_lock.release()
@@ -349,7 +485,13 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
                 holder.close()
                 resources["sqlite_connections_closed"] += 1
             except BaseException as cleanup_error:
-                packet["cleanup_errors"].append({"stage": "holder_close", "type": type(cleanup_error).__name__, "message": str(cleanup_error)})
+                packet["cleanup_errors"].append(
+                    {
+                        "stage": "holder_close",
+                        "type": type(cleanup_error).__name__,
+                        "message": str(cleanup_error),
+                    }
+                )
         if claimant is not None and claimant.ident is not None:
             claimant.join(5)
             packet["claimant_still_alive"] = claimant.is_alive()
@@ -369,14 +511,27 @@ def test_mixed_local_legacy_claim(tmp_path, backend):
                 if backend == "sqlite":
                     resources["sqlite_connections_closed"] += 1
             except BaseException as cleanup_error:
-                packet["cleanup_errors"].append({"stage": "repository_close", "type": type(cleanup_error).__name__, "message": str(cleanup_error)})
+                packet["cleanup_errors"].append(
+                    {
+                        "stage": "repository_close",
+                        "type": type(cleanup_error).__name__,
+                        "message": str(cleanup_error),
+                    }
+                )
         packet["registries_unchanged"] = [dict(value) for _, value in registries] == registry_before
-        packet["registry_counts"] = [{"name": name, "count": len(value)} for name, value in registries]
-        packet["resource_completion"] = resources["repository_closed"] and not packet["cleanup_errors"] and (
-            resources["claimant_threads_started"] == resources["claimant_threads_joined"]) and (
-            resources["sqlite_connections_opened"] == resources["sqlite_connections_closed"])
+        packet["registry_counts"] = [
+            {"name": name, "count": len(value)} for name, value in registries
+        ]
+        packet["resource_completion"] = (
+            resources["repository_closed"]
+            and not packet["cleanup_errors"]
+            and (resources["claimant_threads_started"] == resources["claimant_threads_joined"])
+            and (resources["sqlite_connections_opened"] == resources["sqlite_connections_closed"])
+        )
         raw = (json.dumps(packet, ensure_ascii=False, allow_nan=False, indent=2) + chr(10)).encode()
         assert len(raw) <= 4 * 1024 * 1024, "finite R317 case cap"
         with (tmp_path / "mixed-outbox-case.json").open("xb") as stream:
             stream.write(raw)
-        assert packet["resource_completion"] and packet["registries_unchanged"], "actual resources/registries not restored"
+        assert packet["resource_completion"] and packet["registries_unchanged"], (
+            "actual resources/registries not restored"
+        )

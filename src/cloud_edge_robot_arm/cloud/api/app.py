@@ -195,11 +195,14 @@ def create_app(
         request_planner = None
         if default_visual_pipeline and body.observation is not None:
             from cloud_edge_robot_arm.cloud.api.model_control import _service
+
             try:
                 request_planner = _service(request).visual_planner()
             except RuntimeError as exc:
                 return PlanningResponse(
-                    request_id=body.request_id, outcome="PLANNER_FAILED", reason=str(exc),
+                    request_id=body.request_id,
+                    outcome="PLANNER_FAILED",
+                    reason=str(exc),
                     created_at=datetime.now(UTC).isoformat(),
                 )
         result = pipeline.process(ireq, planner=request_planner)

@@ -122,9 +122,7 @@ def audit_provenance(records: Sequence[RunProvenance]) -> ProvenanceAudit:
             result.physical_success_count += 1
 
     result.cross_split_scene_groups = {
-        group: sorted(splits)
-        for group, splits in splits_by_group.items()
-        if len(splits) > 1
+        group: sorted(splits) for group, splits in splits_by_group.items() if len(splits) > 1
     }
     result.leakage_count = len(online_truth_ids) + len(result.cross_split_scene_groups)
     if result.expected_stage_count:

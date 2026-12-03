@@ -89,8 +89,10 @@ def test_dataset_helper_preserves_generator_status_without_claiming_task_success
     run_dir = tmp_path / "job-artifacts"
     result = run_dataset_job(draft, run_dir, cancelled=lambda: case == "cancelled")
     expected_status = {
-        "complete": "COMPLETE", "cancelled": "CANCELLED",
-        "blocked": "BLOCKED", "incomplete": "INCOMPLETE",
+        "complete": "COMPLETE",
+        "cancelled": "CANCELLED",
+        "blocked": "BLOCKED",
+        "incomplete": "INCOMPLETE",
     }[case]
     assert result["job_type"] == "DATASET_GENERATION"
     assert result["dataset_status"] == expected_status

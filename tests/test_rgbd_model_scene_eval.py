@@ -19,14 +19,20 @@ def _module():
 def _record(case):
     negative = case["kind"] == "negative_absent"
     return {
-        "case_id": case["case_id"], "kind": case["kind"], "complete": True,
-        "scene_sha256": case["scene_sha256"], "rgb_sha256": "b" * 64,
+        "case_id": case["case_id"],
+        "kind": case["kind"],
+        "complete": True,
+        "scene_sha256": case["scene_sha256"],
+        "rgb_sha256": "b" * 64,
         "capture": {"source": "mujoco_camera", "synchronized": True},
         "diagnostics": {},
         "attempt": {
-            "transport_two_images": True, "raw_model_output": "response",
-            "observed_scene_present": not negative, "parsed": not negative,
-            "grounded": not negative, "target_hit": not negative,
+            "transport_two_images": True,
+            "raw_model_output": "response",
+            "observed_scene_present": not negative,
+            "parsed": not negative,
+            "grounded": not negative,
+            "target_hit": not negative,
             "destination_hit": not negative,
             "visual_decision": {"target_pixel": None, "reported_confidence": 0.0},
             "observation_evidence": {
@@ -44,9 +50,7 @@ def test_assignments_are_reproducible_and_instructions_do_not_expose_scene_truth
     first = evaluation.build_assignments()
     assert first == evaluation.build_assignments()
     cases = first["cases"]
-    assert [case["seed"] for case in cases] == list(range(41001, 41013)) + list(
-        range(42001, 42005)
-    )
+    assert [case["seed"] for case in cases] == list(range(41001, 41013)) + list(range(42001, 42005))
     assert len({case["scene_sha256"] for case in cases}) == 16
     from cloud_edge_robot_arm.datasets.rgbd.scene_sampler import sample_scene
 
@@ -60,9 +64,13 @@ def test_assignments_are_reproducible_and_instructions_do_not_expose_scene_truth
             assert case["instruction"] == (
                 "Pick up the purple block and place it in the green region."
             )
-            assert all(obj["color_name"] != "purple" for obj in [
-                scene.scene_parameters["target"], *scene.scene_parameters["distractors"]
-            ])
+            assert all(
+                obj["color_name"] != "purple"
+                for obj in [
+                    scene.scene_parameters["target"],
+                    *scene.scene_parameters["distractors"],
+                ]
+            )
         else:
             assert case["instruction"] == (
                 f"Pick up the {color} block and place it in the green region."
@@ -134,10 +142,17 @@ def test_incomplete_evidence_cannot_pass(missing):
     assert summary["all_cases_pass"] is False
 
 
-@pytest.mark.parametrize("gate", [
-    "transport_two_images", "parsed", "grounded", "target_hit", "destination_hit",
-    "observed_scene_present",
-])
+@pytest.mark.parametrize(
+    "gate",
+    [
+        "transport_two_images",
+        "parsed",
+        "grounded",
+        "target_hit",
+        "destination_hit",
+        "observed_scene_present",
+    ],
+)
 def test_each_positive_requires_every_existing_gate(gate):
     evaluation = _module()
     assignments = evaluation.build_assignments()
@@ -162,7 +177,8 @@ def test_positive_requires_finite_calibrated_tcp_and_negative_requires_explicit_
     assert summary["negative_passed"] == 1
     assert summary["all_cases_pass"] is False
     records[15]["attempt"]["visual_decision"] = {
-        "target_pixel": [0, 0], "reported_confidence": 0.49,
+        "target_pixel": [0, 0],
+        "reported_confidence": 0.49,
     }
     assert evaluation.summarize_results(assignments, records)["negative_passed"] == 1
 
@@ -195,7 +211,8 @@ def test_unapproved_mjcf_is_rejected_before_rendering(tmp_path):
     case = evaluation.build_assignments()["cases"][0]
     with pytest.raises(ValueError, match="calibrated asset"):
         evaluation._evaluate_case(
-            case, tmp_path,
+            case,
+            tmp_path,
             snapshot=SimpleNamespace(grasp_profile="mujoco_upright_box_v1"),
             dataset_config=config,
         )
@@ -204,48 +221,70 @@ def test_unapproved_mjcf_is_rejected_before_rendering(tmp_path):
 def test_offline_diagnostics_use_visible_mask_centroid_without_changing_attempt():
     evaluation = _module()
     observation = SimpleNamespace(
-        width=3, height=2, intrinsics=(1, 1, 0, 0),
+        width=3,
+        height=2,
+        intrinsics=(1, 1, 0, 0),
         camera_to_world=(1, 0, 0, 10, 0, 1, 0, 20, 0, 0, 1, 30, 0, 0, 0, 1),
-        depth_values=lambda: (1., 1., 1., 1., 1., 1.),
+        depth_values=lambda: (1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
         valid_mask_bytes=lambda: bytes([1] * 6),
     )
     frame = SimpleNamespace(
-        observation=observation, instance_ids=(0, 7, 7, 0, 0, 8),
+        observation=observation,
+        instance_ids=(0, 7, 7, 0, 0, 8),
         instance_labels={7: "object_geom", 8: "target_region_geom"},
     )
-    attempt = {"target_offline_check": {
-        "pixel": [1, 0], "world_surface_point_m": {"x": 11., "y": 20., "z": 31.},
-    }}
+    attempt = {
+        "target_offline_check": {
+            "pixel": [1, 0],
+            "world_surface_point_m": {"x": 11.0, "y": 20.0, "z": 31.0},
+        }
+    }
     original = copy.deepcopy(attempt)
     target = evaluation.offline_diagnostics(frame, attempt)["target"]
     assert target["visible_pixel_center"] == [1.5, 0.0]
-    assert target["visible_surface_center_m"] == [11.5, 20., 31.]
+    assert target["visible_surface_center_m"] == [11.5, 20.0, 31.0]
     assert target["pixel_center_error_px"] == 0.5
     assert target["visible_surface_center_error_m"] == 0.5
     assert attempt == original
 
 
 def test_run_writes_matching_provenance_before_attempts_and_preserves_all_failures(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     evaluation = _module()
     config = tmp_path / "candidate.yaml"
-    config.write_text(json.dumps({
-        "provider": "ollama", "model": "qwen3-vl-candidate:4b-instruct",
-        "endpoint": "http://127.0.0.1:11434", "weight_digest": "a" * 64,
-        "quantization": "Q4_K_M", "image_size": [320, 240],
-        "generation_parameters": {"temperature": 0, "think": False},
-        "timeout_s": 180, "coordinate_system": "normalized_1000",
-        "probe": {"scenario_id": "S01_NORMAL_STATIC", "seed": 1,
-                  "instruction": "unused probe instruction", "warm_runs": 3},
-    }), encoding="utf-8")
+    config.write_text(
+        json.dumps(
+            {
+                "provider": "ollama",
+                "model": "qwen3-vl-candidate:4b-instruct",
+                "endpoint": "http://127.0.0.1:11434",
+                "weight_digest": "a" * 64,
+                "quantization": "Q4_K_M",
+                "image_size": [320, 240],
+                "generation_parameters": {"temperature": 0, "think": False},
+                "timeout_s": 180,
+                "coordinate_system": "normalized_1000",
+                "probe": {
+                    "scenario_id": "S01_NORMAL_STATIC",
+                    "seed": 1,
+                    "instruction": "unused probe instruction",
+                    "warm_runs": 3,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     output = tmp_path / "run"
 
     def fail_case(case, directory, **kwargs):
         provenance = json.loads((output / "provenance.json").read_text())
-        for name, key in (("assignments.json", "assignments_sha256"),
-                          ("candidate-config.yaml", "candidate_sha256"),
-                          ("dataset-config.json", "dataset_config_sha256")):
+        for name, key in (
+            ("assignments.json", "assignments_sha256"),
+            ("candidate-config.yaml", "candidate_sha256"),
+            ("dataset-config.json", "dataset_config_sha256"),
+        ):
             assert provenance[key] == hashlib.sha256((output / name).read_bytes()).hexdigest()
         assert kwargs["snapshot"].coordinate_system == "normalized_1000"
         raise RuntimeError("CPU test: rendering deliberately unavailable")
@@ -258,7 +297,8 @@ def test_run_writes_matching_provenance_before_attempts_and_preserves_all_failur
 
 
 def test_scene_attempt_settles_before_capture_and_sends_only_observation_and_instruction(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     from cloud_edge_robot_arm.simulation.models import SensorFrame
     from cloud_edge_robot_arm.vision import capture, model_resolver
@@ -266,16 +306,26 @@ def test_scene_attempt_settles_before_capture_and_sends_only_observation_and_ins
 
     evaluation = _module()
     case = evaluation.build_assignments()["cases"][0]
-    observation = observation_from_sensor_frame(SensorFrame(
-        frame_id="cpu-boundary-fixture", captured_at=datetime.now(UTC), sim_time_s=0.24,
-        width=2, height=2, rgb=bytes((255, 0, 0)) * 4, depth=(1., 1., 1., 1.),
-        intrinsics=(2., 2., 0., 0.),
-        camera_to_world=(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
-    ), source="mujoco_camera")
+    observation = observation_from_sensor_frame(
+        SensorFrame(
+            frame_id="cpu-boundary-fixture",
+            captured_at=datetime.now(UTC),
+            sim_time_s=0.24,
+            width=2,
+            height=2,
+            rgb=bytes((255, 0, 0)) * 4,
+            depth=(1.0, 1.0, 1.0, 1.0),
+            intrinsics=(2.0, 2.0, 0.0, 0.0),
+            camera_to_world=(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
+        ),
+        source="mujoco_camera",
+    )
     frame = capture.CapturedFrame(
-        observation=observation, instance_ids=(1, 1, 2, 2),
+        observation=observation,
+        instance_ids=(1, 1, 2, 2),
         instance_labels={1: "object_geom", 2: "target_region_geom"},
-        physics_state_hash="x", pass_state_hashes=("x", "x", "x"),
+        physics_state_hash="x",
+        pass_state_hashes=("x", "x", "x"),
     )
     events = []
 
@@ -297,7 +347,8 @@ def test_scene_attempt_settles_before_capture_and_sends_only_observation_and_ins
             return frame
 
     snapshot = SimpleNamespace(
-        endpoint="http://127.0.0.1:11434", model="offline-fixture",
+        endpoint="http://127.0.0.1:11434",
+        model="offline-fixture",
         grasp_profile="mujoco_upright_box_v2",
     )
     planner = object()
@@ -321,7 +372,10 @@ def test_scene_attempt_settles_before_capture_and_sends_only_observation_and_ins
     monkeypatch.setattr(model_resolver, "resolve_visual_planner", resolve)
     monkeypatch.setattr(evaluation.probe, "_attempt", attempt)
     record = evaluation._evaluate_case(
-        case, tmp_path, snapshot=snapshot, dataset_config=evaluation.nominal_dataset_config(),
+        case,
+        tmp_path,
+        snapshot=snapshot,
+        dataset_config=evaluation.nominal_dataset_config(),
     )
     assert record["attempt"]["phase"] == "scene_validation"
     assert (tmp_path / "scene.json").exists()

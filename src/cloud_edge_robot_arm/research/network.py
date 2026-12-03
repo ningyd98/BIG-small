@@ -16,7 +16,7 @@ class NetworkSchedule(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     schedule_id: str = Field(min_length=1)
     rtt_ms: float = Field(ge=0, allow_inf_nan=False)
-    jitter_fraction: float = Field(default=.2, ge=0, le=1, allow_inf_nan=False)
+    jitter_fraction: float = Field(default=0.2, ge=0, le=1, allow_inf_nan=False)
     loss_rate: float = Field(default=0, ge=0, le=1, allow_inf_nan=False)
     bandwidth_mbit_s: float = Field(default=10, gt=0, allow_inf_nan=False)
     outages: tuple[tuple[float, float], ...] = ()
@@ -97,8 +97,9 @@ class NetworkInjector:
                 # An HTTP round trip includes provider inference; it cannot identify RTT
                 # or link bandwidth. Injection truth is retained only in offline artifacts.
                 observed_rtt_s=None,
-                observed_roundtrip_s=(sum(self._roundtrips) / len(self._roundtrips)
-                                      if self._roundtrips else None),
+                observed_roundtrip_s=(
+                    sum(self._roundtrips) / len(self._roundtrips) if self._roundtrips else None
+                ),
                 observed_loss_rate=self._lost / self._attempts if self._attempts else None,
                 observed_bandwidth_bytes_s=None,
                 sampled_at=datetime.now(UTC),

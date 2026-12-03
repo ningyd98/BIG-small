@@ -151,9 +151,7 @@ def test_emergency_stop_holds_arm_after_physics_advances(
     from cloud_edge_robot_arm.simulation.mujoco.skill_robot import MuJoCoSkillRobot
 
     robot = MuJoCoSkillRobot(backend)
-    moved = robot.move_above(
-        "object", resolved_target=Pose(x=0.45, y=0.0, z=0.16), timeout_ms=8000
-    )
+    moved = robot.move_above("object", resolved_target=Pose(x=0.45, y=0.0, z=0.16), timeout_ms=8000)
     assert moved.success
     assert robot.emergency_stop().success
     stopped_pose = backend.get_tcp_pose()
@@ -172,9 +170,7 @@ def test_zero_timeout_rejects_motion_without_stepping(backend: MuJoCoPhysicsBack
 
     robot = MuJoCoSkillRobot(backend)
     before = backend.total_physics_steps
-    result = robot.move_above(
-        "object", resolved_target=Pose(x=0.45, y=0.0, z=0.20), timeout_ms=0
-    )
+    result = robot.move_above("object", resolved_target=Pose(x=0.45, y=0.0, z=0.20), timeout_ms=0)
 
     assert not result.success
     assert result.error_code == "INVALID_MOTION_REQUEST"
@@ -228,11 +224,13 @@ def test_empty_hand_cannot_claim_place_or_carry(
     robot = MuJoCoSkillRobot(backend)
     before = backend.total_physics_steps
     carry = robot.move_to_region(
-        "target_region", resolved_target=Pose(x=0.20, y=0.25, z=0.16),
+        "target_region",
+        resolved_target=Pose(x=0.20, y=0.25, z=0.16),
         timeout_ms=10000,
     )
     place = robot.place(
-        "target_region", resolved_target=Pose(x=0.20, y=0.25, z=0.045),
+        "target_region",
+        resolved_target=Pose(x=0.20, y=0.25, z=0.045),
         timeout_ms=10000,
     )
 
@@ -272,9 +270,7 @@ def test_contact_grasp_lifts_object_and_holds(backend: MuJoCoPhysicsBackend) -> 
     )
     assert left and right
 
-    lift = controller.move_tcp(
-        MotionTarget(Pose(x=0.45, y=0.0, z=0.145), downward), timeout_s=8.0
-    )
+    lift = controller.move_tcp(MotionTarget(Pose(x=0.45, y=0.0, z=0.145), downward), timeout_s=8.0)
     assert np.allclose(backend._target_positions, data.qpos[:7], atol=1e-12)
     backend.step(steps=120)  # 0.5 s hold after lifting
     held_z = float(data.xpos[object_id, 2])
@@ -318,11 +314,13 @@ def test_skill_robot_physically_places_object_and_stabilizes(
     assert any(contact.expected for contact in backend.get_contacts())
 
     assert robot.move_to_region(
-        "target_region", resolved_target=Pose(x=0.20, y=0.25, z=0.16),
+        "target_region",
+        resolved_target=Pose(x=0.20, y=0.25, z=0.16),
         timeout_ms=10000,
     ).success
     assert robot.place(
-        "target_region", resolved_target=Pose(x=0.20, y=0.25, z=0.045),
+        "target_region",
+        resolved_target=Pose(x=0.20, y=0.25, z=0.045),
         timeout_ms=8000,
     ).success
     assert robot.release(timeout_ms=1000).success

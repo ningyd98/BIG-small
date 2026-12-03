@@ -783,10 +783,7 @@ class ReplanApplyRecord(BaseModel):
                 or receipt.payload_hash != self.payload_hash
                 or self.stage_ack is None
                 or receipt.started_at < self.stage_ack.timestamp
-                or (
-                    self.resume_ack is not None
-                    and receipt.started_at < self.resume_ack.timestamp
-                )
+                or (self.resume_ack is not None and receipt.started_at < self.resume_ack.timestamp)
                 or self.executing_plan_version != candidate.plan_version
                 or self.executing_command_seq != candidate.command_seq
                 or self.status != "EXECUTION_STARTED"

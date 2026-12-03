@@ -11,8 +11,9 @@ from typing import Any
 
 
 class PeriodicSupervision:
-    def __init__(self, period_s: float, infer: Callable[[Any], Any],
-                 capture: Callable[[], Any]) -> None:
+    def __init__(
+        self, period_s: float, infer: Callable[[Any], Any], capture: Callable[[], Any]
+    ) -> None:
         if not math.isfinite(period_s) or period_s <= 0:
             raise ValueError("finite positive supervision period required")
         self.period_s, self._infer, self._capture = period_s, infer, capture
@@ -29,7 +30,7 @@ class PeriodicSupervision:
     def __enter__(self) -> PeriodicSupervision:
         def tick() -> None:
             deadline = time.monotonic() + self.period_s
-            while not self._stop.wait(max(0., deadline - time.monotonic())):
+            while not self._stop.wait(max(0.0, deadline - time.monotonic())):
                 with self._lock:
                     self._ticks += 1
                 deadline += self.period_s
@@ -80,6 +81,11 @@ class PeriodicSupervision:
         return results
 
     def snapshot(self) -> dict[str, int | bool]:
-        return {"ticks": self._ticks, "sent": self._sent, "merged_pending": self._merged,
-                "inflight": self._worker is not None and self._worker.is_alive(),
-                "pending": self._pending is not None, "closed": self._closed}
+        return {
+            "ticks": self._ticks,
+            "sent": self._sent,
+            "merged_pending": self._merged,
+            "inflight": self._worker is not None and self._worker.is_alive(),
+            "pending": self._pending is not None,
+            "closed": self._closed,
+        }

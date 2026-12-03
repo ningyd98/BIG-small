@@ -1,4 +1,5 @@
 """R315 scoped decode reuse with real frozen histories and delegating validators."""
+
 from collections import Counter
 import contextvars
 import copy
@@ -11,7 +12,9 @@ import pytest
 
 from cloud_edge_robot_arm.vision import local_temporal as local
 
-SEED = Path("/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-rounds/round196-p6-t1-local-promotion-original-task-bindings-20261014/implementation/green63/cases/6d92899340e539991792be9037c073ce65513cc029918750cae4831bd0ef02f4.json")
+SEED = Path(
+    "/home/ningyd/文档/ChatGPT/BIGsmall/artifacts/research/process/20261004-ced-development/astra-rounds/round196-p6-t1-local-promotion-original-task-bindings-20261014/implementation/green63/cases/6d92899340e539991792be9037c073ce65513cc029918750cae4831bd0ef02f4.json"
+)
 SEED_SHA = "20cbbe651d46f5c62428130db2523a413fcccede2f8851a0e6db2fb56126fb79"
 LEAF_SHA = "3e64056f99c608399c22c6f6a36df402c8c777397d0268e476fb8df3f12b14c6"
 OUTER = {"schema_version", "payload", "original_time", "decision", "transaction", "diagnostics"}
@@ -31,9 +34,11 @@ def frozen_projection(value):
         return [frozen_projection(item) for item in value]
     if isinstance(value, dict):
         if set(value) == OUTER and value["schema_version"].endswith(".local.v1"):
-            return {"schema_version": value["schema_version"],
-                    "payload": frozen_projection(value["payload"]),
-                    "original_time": copy.deepcopy(value["original_time"])}
+            return {
+                "schema_version": value["schema_version"],
+                "payload": frozen_projection(value["payload"]),
+                "original_time": copy.deepcopy(value["original_time"]),
+            }
         return {name: frozen_projection(item) for name, item in value.items()}
     return value
 
@@ -42,16 +47,30 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
     from cloud_edge_robot_arm.simulation_runtime import operational_lease as lease
     from cloud_edge_robot_arm.vision import operational_windows as windows
 
-    registries = [(name, getattr(module, name)) for module, names in (
-        (windows, ("_OWNERS", "_PENDING", "_HANDOFFS", "_SCOPES", "_TRANSITIONS")),
-        (lease, ("_SESSIONS", "_VIEWS", "_PROPOSALS", "_ACKS"))) for name in names]
+    registries = [
+        (name, getattr(module, name))
+        for module, names in (
+            (windows, ("_OWNERS", "_PENDING", "_HANDOFFS", "_SCOPES", "_TRANSITIONS")),
+            (lease, ("_SESSIONS", "_VIEWS", "_PROPOSALS", "_ACKS")),
+        )
+        for name in names
+    ]
     before_registries = [dict(value) for _, value in registries]
     source = Path(local.__file__)
     source_bytes = source.read_bytes()
-    packet = {"round": "R315", "seed": {"path": str(SEED), "bytes": 524867, "sha256": SEED_SHA},
-              "source": {"path": str(source), "bytes": len(source_bytes),
-                         "sha256": hashlib.sha256(source_bytes).hexdigest()},
-              "selection": "changed_payload", "checks": {}, "exceptions": [], "live_authority_created": False}
+    packet = {
+        "round": "R315",
+        "seed": {"path": str(SEED), "bytes": 524867, "sha256": SEED_SHA},
+        "source": {
+            "path": str(source),
+            "bytes": len(source_bytes),
+            "sha256": hashlib.sha256(source_bytes).hexdigest(),
+        },
+        "selection": "changed_payload",
+        "checks": {},
+        "exceptions": [],
+        "live_authority_created": False,
+    }
     stack = contextvars.ContextVar("r315_test_decode_stack", default=())
     attempts, successes = Counter(), Counter()
     roots = {}
@@ -106,7 +125,9 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
         try:
             local.LocalEnvelope.from_payload(payload)
         except ValueError as error:
-            packet["exceptions"].append({"label": label, "type": type(error).__name__, "message": str(error)})
+            packet["exceptions"].append(
+                {"label": label, "type": type(error).__name__, "message": str(error)}
+            )
         else:
             pytest.fail("invalid complete envelope accepted: " + label)
 
@@ -114,14 +135,20 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
         seed_bytes = SEED.read_bytes()
         assert len(seed_bytes) == 524867 and hashlib.sha256(seed_bytes).hexdigest() == SEED_SHA
         document = json.loads(seed_bytes)
-        assert document["category"] == "full-promotion:local" and document["test_exit_exception"] is None
+        assert (
+            document["category"] == "full-promotion:local"
+            and document["test_exit_exception"] is None
+        )
         seed = document["changed_payload"]
         assert digest(seed) == LEAF_SHA == document["changed_payload_sha256"]
         expected = canonical(seed)
         decoded, primary = run("primary", seed)
         assert canonical(decoded.to_payload()) == expected and decoded.digest() == LEAF_SHA
-        packet.update(output_payload=decoded.to_payload(), output_digest=decoded.digest(),
-                      frozen_projection_sha256=digest(frozen_projection(seed)))
+        packet.update(
+            output_payload=decoded.to_payload(),
+            output_digest=decoded.digest(),
+            frozen_projection_sha256=digest(frozen_projection(seed)),
+        )
         packet["checks"]["real_full_promotion_decoded_exactly"] = True
         primary_counts = {key: count for key, count in successes.items() if key[0] == primary}
         duplicate = [count for count in primary_counts.values() if count > 1]
@@ -129,8 +156,13 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
         # Sole approved RED on original code: valid inputs were decoded successfully.
         assert not duplicate, "identical scoped envelopes repeated successful semantic validation"
 
-        assert len(primary_counts) <= 128 and sum(2 * len(key[2].encode()) for key in primary_counts) <= 8 * 1024 * 1024
-        assert local._DECODE_MEMO_ENTRY_CAP == 128 and local._DECODE_MEMO_BYTE_CAP == 8 * 1024 * 1024
+        assert (
+            len(primary_counts) <= 128
+            and sum(2 * len(key[2].encode()) for key in primary_counts) <= 8 * 1024 * 1024
+        )
+        assert (
+            local._DECODE_MEMO_ENTRY_CAP == 128 and local._DECODE_MEMO_BYTE_CAP == 8 * 1024 * 1024
+        )
         assert local._DECODE_MEMO.get() is None
         assert local.semantic_projection(seed) == frozen_projection(seed)
         assert canonical(decoded.local_time.to_payload()) == canonical(seed["original_time"])
@@ -157,7 +189,13 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
             pass
 
         invalids = {}
-        for label in ("nested_decision", "nested_transaction", "original_reference", "diagnostic_shape", "exhausted_budget"):
+        for label in (
+            "nested_decision",
+            "nested_transaction",
+            "original_reference",
+            "diagnostic_shape",
+            "exhausted_budget",
+        ):
             bad = copy.deepcopy(seed)
             history = bad["payload"]["history"]
             if label == "nested_decision":
@@ -180,7 +218,9 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
             again = First.from_payload(variant)
             second = Second.from_payload(variant)
             second_again = Second.from_payload(variant)
-            assert type(first) is type(again) is First and type(second) is type(second_again) is Second
+            assert (
+                type(first) is type(again) is First and type(second) is type(second_again) is Second
+            )
             assert len({id(first), id(again), id(second), id(second_again)}) == 4
             for cls in (First, Second):
                 assert successes[(root_id, cls, canonical(variant))] == 1
@@ -190,7 +230,9 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
             before = local.LocalEnvelope.from_payload(variant)
             after = local.LocalEnvelope.from_payload(different)
             assert before.to_payload() == variant and after.to_payload() == different
-            assert before.digest() != after.digest() and frozen_projection(variant) == frozen_projection(different)
+            assert before.digest() != after.digest() and frozen_projection(
+                variant
+            ) == frozen_projection(different)
             assert successes[(root_id, local.LocalEnvelope, canonical(variant))] == 1
             assert successes[(root_id, local.LocalEnvelope, canonical(different))] == 1
             mutable = copy.deepcopy(variant)
@@ -208,7 +250,9 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
                 obj, separate = context.run(run, "isolated_context_" + str(ordinal), variant)
                 assert obj.to_payload() == variant and context.run(local._DECODE_MEMO.get) is None
                 assert successes[(separate, local.LocalEnvelope, canonical(variant))] == 1
-            packet["checks"]["fresh_hits_class_full_content_keys_mutation_rejection_context_isolation"] = True
+            packet["checks"][
+                "fresh_hits_class_full_content_keys_mutation_rejection_context_isolation"
+            ] = True
 
         action[0] = same_scope_checks
         run("same_scope", seed)
@@ -229,13 +273,22 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
         action[0] = abort_after_success
         with pytest.raises(Abort) as caught:
             run("exception_scope", small)
-        packet["exceptions"].append({"label": "BaseException_scope", "type": type(caught.value).__name__, "message": str(caught.value)})
+        packet["exceptions"].append(
+            {
+                "label": "BaseException_scope",
+                "type": type(caught.value).__name__,
+                "message": str(caught.value),
+            }
+        )
         action[0] = None
         assert local._DECODE_MEMO.get() is None
         rejected("top_level_exception", invalids["exhausted_budget"])
         assert local._DECODE_MEMO.get() is None
         value, separate = run("after_exception", variant)
-        assert value.to_payload() == variant and successes[(separate, local.LocalEnvelope, canonical(variant))] == 1
+        assert (
+            value.to_payload() == variant
+            and successes[(separate, local.LocalEnvelope, canonical(variant))] == 1
+        )
         packet["checks"]["top_calls_and_success_BaseException_failure_cleanup"] = True
 
         copied_cases = []
@@ -259,8 +312,13 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
             if exceptional_parent:
                 with pytest.raises(Abort) as copied_abort:
                     run("copied_parent_exception", small)
-                packet["exceptions"].append({"label": "copied_parent_exception",
-                    "type": type(copied_abort.value).__name__, "message": str(copied_abort.value)})
+                packet["exceptions"].append(
+                    {
+                        "label": "copied_parent_exception",
+                        "type": type(copied_abort.value).__name__,
+                        "message": str(copied_abort.value),
+                    }
+                )
             else:
                 run("copied_parent_success", small)
             action[0] = None
@@ -283,11 +341,19 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
             assert child.digest() == captured["parent_value"].digest() == digest(variant)
             assert successes[(child_root, local.LocalEnvelope, canonical(variant))] == 1
             assert context.run(local._DECODE_MEMO.get) is None and local._DECODE_MEMO.get() is None
-            copied_cases.append({"exceptional_parent": exceptional_parent,
-                "stale_parent_memo_was_preserved": True, "fresh_child_memo": True,
-                "successful_revalidations": successes[(child_root, local.LocalEnvelope, canonical(variant))],
-                "fresh_instance": True, "exact_canonical_sha256": child.digest(),
-                "parent_and_copied_context_cleared": True})
+            copied_cases.append(
+                {
+                    "exceptional_parent": exceptional_parent,
+                    "stale_parent_memo_was_preserved": True,
+                    "fresh_child_memo": True,
+                    "successful_revalidations": successes[
+                        (child_root, local.LocalEnvelope, canonical(variant))
+                    ],
+                    "fresh_instance": True,
+                    "exact_canonical_sha256": child.digest(),
+                    "parent_and_copied_context_cleared": True,
+                }
+            )
         packet["checks"]["copied_context_after_normal_and_exceptional_parent_cleanup"] = True
 
         def overflow_checks():
@@ -307,22 +373,38 @@ def test_scoped_decode_memo_contract(tmp_path, monkeypatch):
                 obj, _ = run("overflow_" + name, small)
                 action[0] = None
                 assert obj.to_payload() == small and local._DECODE_MEMO.get() is None
-        assert local._DECODE_MEMO_ENTRY_CAP == 128 and local._DECODE_MEMO_BYTE_CAP == 8 * 1024 * 1024
+        assert (
+            local._DECODE_MEMO_ENTRY_CAP == 128 and local._DECODE_MEMO_BYTE_CAP == 8 * 1024 * 1024
+        )
         assert SEED.read_bytes() == seed_bytes and source.read_bytes() == source_bytes
         assert [dict(value) for _, value in registries] == before_registries
         packet["checks"]["entry_and_byte_overflow_validate_normally_and_originals_unchanged"] = True
     finally:
         exception_type, exception, _ = sys.exc_info()
-        packet["test_exit_exception"] = None if exception_type is None else {
-            "type": exception_type.__name__, "message": str(exception)}
+        packet["test_exit_exception"] = (
+            None
+            if exception_type is None
+            else {"type": exception_type.__name__, "message": str(exception)}
+        )
         packet["validation_counters"] = [
-            {"root_id": root_id, "phase": roots[root_id], "class": cls.__module__ + "." + cls.__qualname__,
-             "class_identity": id(cls), "full_canonical_sha256": hashlib.sha256(text.encode()).hexdigest(),
-             "full_canonical_bytes": len(text.encode()), "attempts": count,
-             "successful": successes[(root_id, cls, text)]}
-            for (root_id, cls, text), count in attempts.items()]
-        packet["registries_unchanged"] = [dict(value) for _, value in registries] == before_registries
-        packet["registry_counts"] = [{"name": name, "count": len(value)} for name, value in registries]
+            {
+                "root_id": root_id,
+                "phase": roots[root_id],
+                "class": cls.__module__ + "." + cls.__qualname__,
+                "class_identity": id(cls),
+                "full_canonical_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "full_canonical_bytes": len(text.encode()),
+                "attempts": count,
+                "successful": successes[(root_id, cls, text)],
+            }
+            for (root_id, cls, text), count in attempts.items()
+        ]
+        packet["registries_unchanged"] = [
+            dict(value) for _, value in registries
+        ] == before_registries
+        packet["registry_counts"] = [
+            {"name": name, "count": len(value)} for name, value in registries
+        ]
         raw = (json.dumps(packet, ensure_ascii=False, allow_nan=False, indent=2) + chr(10)).encode()
         assert len(raw) <= 4 * 1024 * 1024, "finite micro evidence cap"
         with (tmp_path / "decode-memo-case.json").open("xb") as stream:

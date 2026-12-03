@@ -20,8 +20,9 @@ def steps():
 
 
 def window(values, invalid):
-    return api().find_repair_window(values, invalid, expected_plan_version=4,
-                                    expected_command_seq=7)
+    return api().find_repair_window(
+        values, invalid, expected_plan_version=4, expected_command_seq=7
+    )
 
 
 def test_repair_changes_only_dependent_unfinished_suffix():
@@ -34,9 +35,13 @@ def test_repair_changes_only_dependent_unfinished_suffix():
 
 def test_completed_release_never_resubmitted():
     m = api()
-    result = window([m.StepDependency("release", (), ("lost-effect",), "effect", True),
-                     m.StepDependency("verify", ("release",), (), None, False)],
-                    {"lost-effect"})
+    result = window(
+        [
+            m.StepDependency("release", (), ("lost-effect",), "effect", True),
+            m.StepDependency("verify", ("release",), (), None, False),
+        ],
+        {"lost-effect"},
+    )
     assert result.replace_step_ids == ("verify",)
     assert result.preserved_step_ids == ("release",)
 
@@ -47,10 +52,14 @@ def test_invalid_dependency_graph_is_rejected(kind):
     cases = {
         "duplicate": [m.StepDependency("a", (), (), None, False)] * 2,
         "missing": [m.StepDependency("a", ("absent",), (), None, False)],
-        "cycle": [m.StepDependency("a", ("b",), (), None, False),
-                  m.StepDependency("b", ("a",), (), None, False)],
-        "forward": [m.StepDependency("a", ("b",), (), None, False),
-                    m.StepDependency("b", (), (), None, False)],
+        "cycle": [
+            m.StepDependency("a", ("b",), (), None, False),
+            m.StepDependency("b", ("a",), (), None, False),
+        ],
+        "forward": [
+            m.StepDependency("a", ("b",), (), None, False),
+            m.StepDependency("b", (), (), None, False),
+        ],
     }
     with pytest.raises(ValueError):
         window(cases[kind], {"lost"})
@@ -64,8 +73,9 @@ def test_missing_version_binding_cannot_invent_repair_versions():
 @pytest.mark.parametrize("plan,seq", [(True, 7), (4, False), (-1, 7), (4, 0)])
 def test_invalid_version_identity_rejected(plan, seq):
     with pytest.raises(ValueError):
-        api().find_repair_window(steps(), {"target-evidence"},
-                                 expected_plan_version=plan, expected_command_seq=seq)
+        api().find_repair_window(
+            steps(), {"target-evidence"}, expected_plan_version=plan, expected_command_seq=seq
+        )
 
 
 def test_dependency_inputs_are_immutable_copies():
@@ -87,6 +97,10 @@ def test_unknown_invalid_evidence_does_not_replace_anything():
 def test_reusing_completed_effect_under_new_step_identity_is_rejected():
     m = api()
     with pytest.raises(ValueError, match="effect"):
-        window([m.StepDependency("released", (), (), "same-effect", True),
-                m.StepDependency("new-release-id", ("released",), ("lost",),
-                                 "same-effect", False)], {"lost"})
+        window(
+            [
+                m.StepDependency("released", (), (), "same-effect", True),
+                m.StepDependency("new-release-id", ("released",), ("lost",), "same-effect", False),
+            ],
+            {"lost"},
+        )

@@ -139,15 +139,19 @@ class SQLiteEventAutonomyRepository:
         self._create_schema()
         self._migrate_schema()
         with self._conn:
-            self._conn.execute("CREATE TABLE IF NOT EXISTS visual_local_tasks_v1 (category TEXT NOT NULL, "
-                               "record_key TEXT NOT NULL, task_id TEXT NOT NULL, value_json TEXT NOT NULL, "
-                               "PRIMARY KEY(category,record_key))")
-            self._conn.execute("CREATE TABLE IF NOT EXISTS visual_local_publications_v1 ("
-                               "operation_id TEXT PRIMARY KEY, operation_sha256 TEXT NOT NULL, job_id TEXT NOT NULL, "
-                               "attempt INTEGER NOT NULL, lease_id TEXT NOT NULL, epoch TEXT NOT NULL, "
-                               "generation INTEGER NOT NULL, row_revision INTEGER NOT NULL, phase TEXT NOT NULL, "
-                               "event_record_hash TEXT NOT NULL, event_receipt_hash TEXT NOT NULL, "
-                               "job_receipt_hash TEXT NOT NULL, payload_json TEXT NOT NULL)")
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS visual_local_tasks_v1 (category TEXT NOT NULL, "
+                "record_key TEXT NOT NULL, task_id TEXT NOT NULL, value_json TEXT NOT NULL, "
+                "PRIMARY KEY(category,record_key))"
+            )
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS visual_local_publications_v1 ("
+                "operation_id TEXT PRIMARY KEY, operation_sha256 TEXT NOT NULL, job_id TEXT NOT NULL, "
+                "attempt INTEGER NOT NULL, lease_id TEXT NOT NULL, epoch TEXT NOT NULL, "
+                "generation INTEGER NOT NULL, row_revision INTEGER NOT NULL, phase TEXT NOT NULL, "
+                "event_record_hash TEXT NOT NULL, event_receipt_hash TEXT NOT NULL, "
+                "job_receipt_hash TEXT NOT NULL, payload_json TEXT NOT NULL)"
+            )
 
     def _visual_supervision_locked(self, task_id: str) -> VisualSupervisionRecord | None:
         from cloud_edge_robot_arm.repositories.event_autonomy.visual_supervision import (
@@ -159,15 +163,19 @@ class SQLiteEventAutonomyRepository:
         ).fetchone()
         if row is None:
             return None
-        identity = tuple(row[name] for name in (
-            "task_id", "revision", "definition_hash", "record_hash", "payload_json"
-        ))
+        identity = tuple(
+            row[name]
+            for name in ("task_id", "revision", "definition_hash", "record_hash", "payload_json")
+        )
         if self._visual_supervision_verified_bytes.get(task_id) == identity:
             return VisualSupervisionRecord._from_verified_json(row["payload_json"])
         record = VisualSupervisionRecord.from_json(row["payload_json"])
-        if (record.definition.task_id != task_id or record.digest() != row["record_hash"]
+        if (
+            record.definition.task_id != task_id
+            or record.digest() != row["record_hash"]
             or record.definition.digest() != row["definition_hash"]
-            or record.revision != row["revision"]):
+            or record.revision != row["revision"]
+        ):
             raise ValueError("stored supervision row/hash differs")
         self._visual_supervision_verified_bytes[task_id] = identity
         return record
@@ -187,14 +195,21 @@ class SQLiteEventAutonomyRepository:
             original = self._visual_original_locked(task_id, prior.checkpoint.plan_version)
             ancestor = (
                 self._visual_record_locked(task_id, prior.owner_revision - 1)
-                if prior.owner_revision > 1 else None
+                if prior.owner_revision > 1
+                else None
             )
             try:
-                if (original is None or not self._visual_versions_match(original)
+                if (
+                    original is None
+                    or not self._visual_versions_match(original)
                     or not current_supervision_publication(
-                        prior, original, *self._visual_verification_group_locked(task_id),
-                        ancestor, now=datetime.now(UTC)
-                    )):
+                        prior,
+                        original,
+                        *self._visual_verification_group_locked(task_id),
+                        ancestor,
+                        now=datetime.now(UTC),
+                    )
+                ):
                     return None
             except (ValueError, TypeError):
                 return None
@@ -205,8 +220,13 @@ class SQLiteEventAutonomyRepository:
             "INSERT INTO visual_supervision VALUES (?,?,?,?,?) "
             "ON CONFLICT(task_id) DO UPDATE SET revision=excluded.revision,"
             "record_hash=excluded.record_hash,payload_json=excluded.payload_json",
-            (record.definition.task_id, record.revision, record.definition.digest(),
-             record.digest(), record.to_json()),
+            (
+                record.definition.task_id,
+                record.revision,
+                record.definition.digest(),
+                record.digest(),
+                record.to_json(),
+            ),
         )
 
     def initialize_visual_supervision_if_absent(
@@ -224,7 +244,9 @@ class SQLiteEventAutonomyRepository:
         task = definition.task_id
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "initialize_visual_supervision_if_absent", (definition,), {})
+            _local_legacy_write_guard_unlocked(
+                self, "initialize_visual_supervision_if_absent", (definition,), {}
+            )
             stored = self._visual_supervision_locked(task)
             if stored is not None:
                 if stored.definition.digest() != definition.digest():
@@ -236,15 +258,23 @@ class SQLiteEventAutonomyRepository:
             original = self._visual_original_locked(task, prior.checkpoint.plan_version)
             ancestor = (
                 self._visual_record_locked(task, prior.owner_revision - 1)
-                if prior.owner_revision > 1 else None
+                if prior.owner_revision > 1
+                else None
             )
-            if (original is None or not self._visual_versions_match(original)
+            if (
+                original is None
+                or not self._visual_versions_match(original)
                 or not validate_initial_supervision(
-                    definition, original, prior, ancestor,
+                    definition,
+                    original,
+                    prior,
+                    ancestor,
                     *self._visual_verification_group_locked(task),
-                    cancelled=self._replan_cancelled_locked(task), now=datetime.now(UTC),
+                    cancelled=self._replan_cancelled_locked(task),
+                    now=datetime.now(UTC),
                     bootstrap=self._visual_bootstrap_for_original_locked(original),
-                )):
+                )
+            ):
                 raise IdempotencyConflictError("supervision original source is unavailable")
             record = VisualSupervisionRecord.start(definition)
             self._visual_store_supervision_locked(record)
@@ -269,7 +299,9 @@ class SQLiteEventAutonomyRepository:
         task = request.task_id
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "transition_visual_supervision_if_current", (), {'request': request})
+            _local_legacy_write_guard_unlocked(
+                self, "transition_visual_supervision_if_current", (), {"request": request}
+            )
             stored = self._visual_supervision_locked(task)
             prior = self._visual_record_locked(task)
             if stored is None or prior is None:
@@ -279,13 +311,19 @@ class SQLiteEventAutonomyRepository:
                 return None
             ancestor = (
                 self._visual_record_locked(task, prior.owner_revision - 1)
-                if prior.owner_revision > 1 else None
+                if prior.owner_revision > 1
+                else None
             )
             try:
                 result = derive_supervision(
-                    stored, request, original, prior, ancestor,
+                    stored,
+                    request,
+                    original,
+                    prior,
+                    ancestor,
                     *self._visual_verification_group_locked(task),
-                    cancelled=self._replan_cancelled_locked(task), now=datetime.now(UTC),
+                    cancelled=self._replan_cancelled_locked(task),
+                    now=datetime.now(UTC),
                 )
             except (ValueError, TypeError):
                 return None
@@ -344,9 +382,7 @@ class SQLiteEventAutonomyRepository:
             projection = _BootstrapReadProjection.from_verified_json(
                 raw if raw == canonical else canonical
             )
-            self._verified_bootstrap_row = (
-                self._conn, identity, projection
-            )
+            self._verified_bootstrap_row = (self._conn, identity, projection)
         return record
 
     def _visual_store_bootstrap_locked(self, record: VisualBootstrapRecord) -> None:
@@ -381,7 +417,9 @@ class SQLiteEventAutonomyRepository:
         initial = VisualBootstrapRecord.start(definition)
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "initialize_visual_bootstrap_if_absent", (definition,), {})
+            _local_legacy_write_guard_unlocked(
+                self, "initialize_visual_bootstrap_if_absent", (definition,), {}
+            )
             existing = self._visual_bootstrap_locked(definition.bootstrap_id)
             if existing is not None:
                 if existing.definition.digest() != definition.digest():
@@ -435,7 +473,9 @@ class SQLiteEventAutonomyRepository:
         body = request.to_payload()
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "transition_visual_bootstrap_if_current", (), {'request': request})
+            _local_legacy_write_guard_unlocked(
+                self, "transition_visual_bootstrap_if_current", (), {"request": request}
+            )
             current = self._visual_bootstrap_locked(body["bootstrap_id"])
             if current is None:
                 return None
@@ -914,7 +954,9 @@ class SQLiteEventAutonomyRepository:
         now = (handled_at or datetime.now(UTC)).isoformat()
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "mark_event_handled", (event_id, handled_at), {})
+            _local_legacy_write_guard_unlocked(
+                self, "mark_event_handled", (event_id, handled_at), {}
+            )
             cursor = self._conn.execute(
                 "UPDATE edge_events SET handled = 1, updated_at = ? WHERE event_id = ?",
                 (now, event_id),
@@ -1015,7 +1057,9 @@ class SQLiteEventAutonomyRepository:
         budget = RecoveryBudget.model_validate(budget.model_dump())
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "initialize_retry_budget_if_absent", (budget,), {})
+            _local_legacy_write_guard_unlocked(
+                self, "initialize_retry_budget_if_absent", (budget,), {}
+            )
             existing = self._get_retry_budget_unlocked(budget.task_id)
             if existing is not None:
                 return existing.model_copy(deep=True)
@@ -1063,7 +1107,12 @@ class SQLiteEventAutonomyRepository:
     ) -> tuple[bool, RecoveryBudget | None]:
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "consume_retry_if_available", (task_id, step_id, skill, expected_count, event_id), {})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "consume_retry_if_available",
+                (task_id, step_id, skill, expected_count, event_id),
+                {},
+            )
             return self._consume_retry_locked(task_id, step_id, skill, expected_count, event_id)
 
     def _consume_retry_locked(
@@ -1147,7 +1196,9 @@ class SQLiteEventAutonomyRepository:
             raise ValueError("nonempty task identity required")
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "initialize_verification_budget_if_absent", (task_id, state), {})
+            _local_legacy_write_guard_unlocked(
+                self, "initialize_verification_budget_if_absent", (task_id, state), {}
+            )
             existing = self._get_verification_budget_unlocked(task_id)
             if existing is None:
                 existing = VerificationBudgetRecord.create(task_id, state)
@@ -1295,9 +1346,7 @@ class SQLiteEventAutonomyRepository:
             (task_id,),
         ).fetchall()
         return [
-            record
-            for row in rows
-            if (record := self._get_recovery_unlocked(row["recovery_id"]))
+            record for row in rows if (record := self._get_recovery_unlocked(row["recovery_id"]))
         ]
 
     def advance_recovery_if_current(
@@ -1313,7 +1362,17 @@ class SQLiteEventAutonomyRepository:
 
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "advance_recovery_if_current", (record,), {'expected_state': expected_state, 'expected_revision': expected_revision, 'expected_budget_revision': expected_budget_revision, 'verified_transition': verified_transition})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "advance_recovery_if_current",
+                (record,),
+                {
+                    "expected_state": expected_state,
+                    "expected_revision": expected_revision,
+                    "expected_budget_revision": expected_budget_revision,
+                    "verified_transition": verified_transition,
+                },
+            )
             current = self._get_recovery_unlocked(record.recovery_id)
             pool = self._get_verification_budget_unlocked(current.task_id) if current else None
             if not (
@@ -1360,7 +1419,17 @@ class SQLiteEventAutonomyRepository:
 
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "reserve_reobservation_if_current", (), {'recovery_id': recovery_id, 'expected_revision': expected_revision, 'expected_budget_revision': expected_budget_revision, 'reservation': reservation})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "reserve_reobservation_if_current",
+                (),
+                {
+                    "recovery_id": recovery_id,
+                    "expected_revision": expected_revision,
+                    "expected_budget_revision": expected_budget_revision,
+                    "reservation": reservation,
+                },
+            )
             current = self._get_recovery_unlocked(recovery_id)
             pool = self._get_verification_budget_unlocked(current.task_id) if current else None
             if not (
@@ -1410,7 +1479,20 @@ class SQLiteEventAutonomyRepository:
 
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "consume_retry_and_authorize_recovery_if_current", (), {'recovery_id': recovery_id, 'expected_recovery_revision': expected_recovery_revision, 'expected_verification_budget_revision': expected_verification_budget_revision, 'expected_retry_count': expected_retry_count, 'step_id': step_id, 'skill': skill, 'authorization': authorization})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "consume_retry_and_authorize_recovery_if_current",
+                (),
+                {
+                    "recovery_id": recovery_id,
+                    "expected_recovery_revision": expected_recovery_revision,
+                    "expected_verification_budget_revision": expected_verification_budget_revision,
+                    "expected_retry_count": expected_retry_count,
+                    "step_id": step_id,
+                    "skill": skill,
+                    "authorization": authorization,
+                },
+            )
             record = self._get_recovery_unlocked(recovery_id)
             pool = self._get_verification_budget_unlocked(record.task_id) if record else None
             budget = self._get_retry_budget_unlocked(record.task_id) if record else None
@@ -1491,7 +1573,9 @@ class SQLiteEventAutonomyRepository:
         now = _iso_now()
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "save_state", (task_id, state, reason, event_id), {})
+            _local_legacy_write_guard_unlocked(
+                self, "save_state", (task_id, state, reason, event_id), {}
+            )
             self._conn.execute(
                 """INSERT INTO event_mode_states
                    (task_id, current_state, reason, event_id, updated_at)
@@ -1522,7 +1606,9 @@ class SQLiteEventAutonomyRepository:
         now = _iso_now()
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "save_state_transition", (task_id, from_state, to_state, reason, event_id), {})
+            _local_legacy_write_guard_unlocked(
+                self, "save_state_transition", (task_id, from_state, to_state, reason, event_id), {}
+            )
             self._conn.execute(
                 """INSERT INTO event_mode_transitions
                    (task_id, from_state, to_state, reason, event_id, created_at)
@@ -1819,7 +1905,18 @@ class SQLiteEventAutonomyRepository:
     ) -> ActiveTaskContractRecord:
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "save_active_contract", (contract,), {'plan_id': plan_id, 'robot_id': robot_id, 'status': status, 'based_on_plan_version': based_on_plan_version, 'correlation_id': correlation_id})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "save_active_contract",
+                (contract,),
+                {
+                    "plan_id": plan_id,
+                    "robot_id": robot_id,
+                    "status": status,
+                    "based_on_plan_version": based_on_plan_version,
+                    "correlation_id": correlation_id,
+                },
+            )
             return self._save_active_contract_locked(
                 contract,
                 plan_id=plan_id,
@@ -2003,7 +2100,23 @@ class SQLiteEventAutonomyRepository:
         new_contract = TaskContract.model_validate(new_contract.model_dump())
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "advance_active_contract_if_current", (), {'task_id': task_id, 'expected_plan_version': expected_plan_version, 'expected_command_seq': expected_command_seq, 'new_contract': new_contract, 'plan_id': plan_id, 'robot_id': robot_id, 'based_on_plan_version': based_on_plan_version, 'correlation_id': correlation_id, 'replan_record': replan_record, 'activation_guard': activation_guard})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "advance_active_contract_if_current",
+                (),
+                {
+                    "task_id": task_id,
+                    "expected_plan_version": expected_plan_version,
+                    "expected_command_seq": expected_command_seq,
+                    "new_contract": new_contract,
+                    "plan_id": plan_id,
+                    "robot_id": robot_id,
+                    "based_on_plan_version": based_on_plan_version,
+                    "correlation_id": correlation_id,
+                    "replan_record": replan_record,
+                    "activation_guard": activation_guard,
+                },
+            )
             active = self.get_active_contract(task_id)
             if (
                 active is None
@@ -2137,7 +2250,16 @@ class SQLiteEventAutonomyRepository:
     ) -> bool:
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "compare_and_set_checkpoint", (), {'checkpoint_id': checkpoint_id, 'expected_checkpoint_hash': expected_checkpoint_hash, 'new_checkpoint': new_checkpoint})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "compare_and_set_checkpoint",
+                (),
+                {
+                    "checkpoint_id": checkpoint_id,
+                    "expected_checkpoint_hash": expected_checkpoint_hash,
+                    "new_checkpoint": new_checkpoint,
+                },
+            )
             existing = self.get_checkpoint(checkpoint_id)
             if existing is None or existing.checkpoint_hash != expected_checkpoint_hash:
                 return False
@@ -2280,7 +2402,12 @@ class SQLiteEventAutonomyRepository:
         record = ReplanApplyRecord.model_validate(record.model_dump())
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "update_replan_apply_record_if_current", (record,), {'expected_status': expected_status})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "update_replan_apply_record_if_current",
+                (record,),
+                {"expected_status": expected_status},
+            )
             previous = self._get_replan_apply_record_unlocked(record.apply_id)
             if previous is None:
                 return None
@@ -2562,7 +2689,18 @@ class SQLiteEventAutonomyRepository:
         now = _iso_now()
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "advance_plan_version_if_current", (task_id, expected_plan_version, expected_command_seq, new_plan_version, new_command_seq), {})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "advance_plan_version_if_current",
+                (
+                    task_id,
+                    expected_plan_version,
+                    expected_command_seq,
+                    new_plan_version,
+                    new_command_seq,
+                ),
+                {},
+            )
             row = self._conn.execute(
                 "SELECT plan_version, command_seq FROM plan_versions WHERE task_id = ?",
                 (task_id,),
@@ -2602,7 +2740,9 @@ class SQLiteEventAutonomyRepository:
         now = _iso_now()
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "record_audit_event", (task_id, event_type, details), {})
+            _local_legacy_write_guard_unlocked(
+                self, "record_audit_event", (task_id, event_type, details), {}
+            )
             self._conn.execute(
                 """INSERT INTO event_audit_events
                    (task_id, event_type, details_json, created_at)
@@ -2913,7 +3053,9 @@ class SQLiteEventAutonomyRepository:
         task_id = request.task_id
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "route_visual_verification_if_current", (), {'request': request})
+            _local_legacy_write_guard_unlocked(
+                self, "route_visual_verification_if_current", (), {"request": request}
+            )
             stored = self._visual_verification_record_locked(task_id, event_key=request.event_key)
             same_event = stored is not None
             if stored is None:
@@ -3057,7 +3199,12 @@ class SQLiteEventAutonomyRepository:
         task = original.identity.task_id
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "initialize_visual_owner_if_absent", (original, checkpoint, verification_state, retry_budget), {'bootstrap_promotion': bootstrap_promotion})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "initialize_visual_owner_if_absent",
+                (original, checkpoint, verification_state, retry_budget),
+                {"bootstrap_promotion": bootstrap_promotion},
+            )
             bootstrap = self._visual_bootstrap_for_original_locked(original)
             first = self._visual_record_locked(task, 1)
             promoted: VisualBootstrapRecord | None = None
@@ -3246,7 +3393,21 @@ class SQLiteEventAutonomyRepository:
         )
         with self._write_lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            _local_legacy_write_guard_unlocked(self, "publish_visual_boundary_if_current", (), {'task_id': task_id, 'owner_epoch': owner_epoch, 'expected_owner_revision': expected_owner_revision, 'expected_contract_hash': expected_contract_hash, 'expected_checkpoint_hash': expected_checkpoint_hash, 'checkpoint': checkpoint, 'grounding': grounding, 'state_generation': state_generation})
+            _local_legacy_write_guard_unlocked(
+                self,
+                "publish_visual_boundary_if_current",
+                (),
+                {
+                    "task_id": task_id,
+                    "owner_epoch": owner_epoch,
+                    "expected_owner_revision": expected_owner_revision,
+                    "expected_contract_hash": expected_contract_hash,
+                    "expected_checkpoint_hash": expected_checkpoint_hash,
+                    "checkpoint": checkpoint,
+                    "grounding": grounding,
+                    "state_generation": state_generation,
+                },
+            )
             duplicate = self._visual_record_locked(task_id, expected_owner_revision + 1)
             if duplicate is not None and duplicate.to_payload()["operation_hash"] == key:
                 return duplicate.detached()

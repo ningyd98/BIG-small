@@ -30,8 +30,14 @@ import yaml
 from cloud_edge_robot_arm.vision.defaults import DEFAULT_FROZEN_DIR, DEFAULT_MODEL_CONFIG
 
 SNAPSHOT_FIELDS = (
-    "provider", "model", "endpoint", "weight_digest", "quantization", "image_size",
-    "generation_parameters", "timeout_s",
+    "provider",
+    "model",
+    "endpoint",
+    "weight_digest",
+    "quantization",
+    "image_size",
+    "generation_parameters",
+    "timeout_s",
 )
 OPTIONAL_SNAPSHOT_FIELDS = ("coordinate_system", "grasp_profile")
 PROBE_FIELDS = ("scenario_id", "seed", "instruction", "warm_runs")
@@ -52,9 +58,20 @@ def _source_fingerprints() -> dict[str, str]:
     files = [
         "scripts/probe_rgbd_model.py",
         "assets/robots/franka_panda/scene.xml",
-        *[f"src/cloud_edge_robot_arm/vision/{name}.py" for name in
-          ("planner", "messages", "observations", "model_resolver", "capture", "top_grasp",
-           "defaults", "frozen_model", "task_semantics")],
+        *[
+            f"src/cloud_edge_robot_arm/vision/{name}.py"
+            for name in (
+                "planner",
+                "messages",
+                "observations",
+                "model_resolver",
+                "capture",
+                "top_grasp",
+                "defaults",
+                "frozen_model",
+                "task_semantics",
+            )
+        ],
     ]
     return {name: _sha256((root / name).read_bytes()) for name in files}
 
@@ -119,16 +136,23 @@ def can_freeze(report: Mapping[str, Any]) -> bool:
     probe_config = report.get("probe_config", {})
     if not (
         report.get("source") == "mujoco_camera"
-        and isinstance(capture, dict) and capture.get("synchronized") is True
-        and isinstance(model, dict) and model.get("digest_matches") is True
+        and isinstance(capture, dict)
+        and capture.get("synchronized") is True
+        and isinstance(model, dict)
+        and model.get("digest_matches") is True
         and model.get("quantization_matches") is True
         and model.get("vision") is True
-        and isinstance(device, dict) and device.get("cuda") is True
-        and isinstance(timing, dict) and timing.get("warm_samples", 0) >= 3
-        and isinstance(attempts, list) and len(attempts) >= 4
-        and isinstance(snapshot, dict) and _valid_snapshot_fields(snapshot)
+        and isinstance(device, dict)
+        and device.get("cuda") is True
+        and isinstance(timing, dict)
+        and timing.get("warm_samples", 0) >= 3
+        and isinstance(attempts, list)
+        and len(attempts) >= 4
+        and isinstance(snapshot, dict)
+        and _valid_snapshot_fields(snapshot)
         and calibration_asset_sha256(snapshot.get("grasp_profile")) is not None
-        and isinstance(probe_config, dict) and set(probe_config) == set(PROBE_FIELDS)
+        and isinstance(probe_config, dict)
+        and set(probe_config) == set(PROBE_FIELDS)
         and probe_config.get("scenario_id") == "S01_NORMAL_STATIC"
         and model.get("name") == snapshot.get("model")
         and model.get("expected_digest") == snapshot.get("weight_digest")
@@ -159,7 +183,8 @@ def can_freeze(report: Mapping[str, Any]) -> bool:
             isinstance(running, dict)
             and running.get("name") == snapshot["model"]
             and running.get("digest") == snapshot["weight_digest"]
-            and type(running.get("size_vram")) is int and running["size_vram"] > 0
+            and type(running.get("size_vram")) is int
+            and running["size_vram"] > 0
         ):
             return False
         evidence = attempt.get("observation_evidence")
@@ -170,7 +195,8 @@ def can_freeze(report: Mapping[str, Any]) -> bool:
             evidence.get("top_grasp_offset_status") == "CALIBRATED_RGBD_TOP_GRASP_V1"
             and evidence.get("grasp_profile") == snapshot["grasp_profile"]
             and evidence.get("grasp_calibration_asset_sha256") == asset_hash
-            and isinstance(tcp, dict) and set(tcp) == {"x", "y", "z"}
+            and isinstance(tcp, dict)
+            and set(tcp) == {"x", "y", "z"}
             and all(type(value) in {int, float} and math.isfinite(value) for value in tcp.values())
         ):
             return False
@@ -178,19 +204,24 @@ def can_freeze(report: Mapping[str, Any]) -> bool:
         expected = attempt.get("expected_request_summary")
         request_texts = attempt.get("request_texts")
         if not (
-            isinstance(request_texts, list) and len(request_texts) == 2
-            and all(isinstance(message, dict) and set(message) == {"role", "content"}
-                    and isinstance(message["role"], str) and isinstance(message["content"], str)
-                    for message in request_texts)
+            isinstance(request_texts, list)
+            and len(request_texts) == 2
+            and all(
+                isinstance(message, dict)
+                and set(message) == {"role", "content"}
+                and isinstance(message["role"], str)
+                and isinstance(message["content"], str)
+                for message in request_texts
+            )
         ):
             return False
         if not (
             isinstance(summary, dict)
-            and isinstance(expected, dict) and summary == expected
+            and isinstance(expected, dict)
+            and summary == expected
             and summary.get("message_roles") == [message["role"] for message in request_texts]
-            and summary.get("message_text_sha256") == [
-                _sha256(message["content"].encode("utf-8")) for message in request_texts
-            ]
+            and summary.get("message_text_sha256")
+            == [_sha256(message["content"].encode("utf-8")) for message in request_texts]
             and summary.get("model") == snapshot["model"]
             and summary.get("stream") is False
             and summary.get("think") is expected_think
@@ -199,8 +230,10 @@ def can_freeze(report: Mapping[str, Any]) -> bool:
             and len(summary["format_sha256"]) == 64
             and isinstance(summary.get("message_text_sha256"), list)
             and len(summary["message_text_sha256"]) == 2
-            and all(isinstance(value, str) and len(value) == 64
-                    for value in summary["message_text_sha256"])
+            and all(
+                isinstance(value, str) and len(value) == 64
+                for value in summary["message_text_sha256"]
+            )
             and attempt.get("inherited_parameters") == model["inherited_parameters"]
         ):
             return False
@@ -226,22 +259,36 @@ def write_frozen_if_verified(
         "probe_config": report["probe_config"],
         "effective_requests": [attempt["request_summary"] for attempt in report["attempts"]],
         "request_evidence": [
-            {key: attempt[key] for key in (
-                "capture_path", "observation", "request_texts", "request_summary",
-                "expected_request_summary",
-            )}
+            {
+                key: attempt[key]
+                for key in (
+                    "capture_path",
+                    "observation",
+                    "request_texts",
+                    "request_summary",
+                    "expected_request_summary",
+                )
+            }
             for attempt in report["attempts"]
         ],
     }
     with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", prefix=".model-frozen-", suffix=".tmp",
-        dir=target.parent, delete=False,
+        mode="w",
+        encoding="utf-8",
+        prefix=".model-frozen-",
+        suffix=".tmp",
+        dir=target.parent,
+        delete=False,
     ) as stream:
         staged = Path(stream.name)
         stream.write(snapshot_text)
     with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", prefix=".model-frozen-evidence-", suffix=".tmp",
-        dir=target.parent, delete=False,
+        mode="w",
+        encoding="utf-8",
+        prefix=".model-frozen-evidence-",
+        suffix=".tmp",
+        dir=target.parent,
+        delete=False,
     ) as stream:
         staged_evidence = Path(stream.name)
         stream.write(_json_text(frozen_evidence))
@@ -325,9 +372,10 @@ def archive_previous_owned_freeze(output: Path) -> Path | None:
         raise RuntimeError(
             "cannot establish ownership of existing model-frozen.json; use a fresh output directory"
         )
-    archive = output / "previous-probes" / (
-        datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-        + "-" + _sha256(frozen.read_bytes())[:12]
+    archive = (
+        output
+        / "previous-probes"
+        / (datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + "-" + _sha256(frozen.read_bytes())[:12])
     )
     archive.mkdir(parents=True, exist_ok=False)
     previous_report_path.replace(archive / "probe-report.json")
@@ -414,7 +462,8 @@ def _running_model(endpoint: str, model_name: str) -> dict[str, Any] | None:
 
 def _gpu_status() -> dict[str, Any]:
     command = [
-        "nvidia-smi", "--query-gpu=name,driver_version,memory.total,memory.used",
+        "nvidia-smi",
+        "--query-gpu=name,driver_version,memory.total,memory.used",
         "--format=csv,noheader,nounits",
     ]
     result = subprocess.run(command, capture_output=True, text=True, timeout=15, check=True)
@@ -422,16 +471,20 @@ def _gpu_status() -> dict[str, Any]:
     if len(row) != 4:
         raise ValueError("unexpected nvidia-smi CSV output")
     return {
-        "name": row[0], "driver_version": row[1],
-        "total_mib": int(row[2]), "used_mib": int(row[3]),
+        "name": row[0],
+        "driver_version": row[1],
+        "total_mib": int(row[2]),
+        "used_mib": int(row[3]),
     }
 
 
 def _gpu_compute_processes() -> list[str]:
     result = subprocess.run(
-        ["nvidia-smi", "--query-compute-apps=pid,used_gpu_memory",
-         "--format=csv,noheader,nounits"],
-        capture_output=True, text=True, timeout=15, check=True,
+        ["nvidia-smi", "--query-compute-apps=pid,used_gpu_memory", "--format=csv,noheader,nounits"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
     )
     return result.stdout.strip().splitlines()
 
@@ -439,7 +492,10 @@ def _gpu_compute_processes() -> list[str]:
 def _unload_model(endpoint: str, model_name: str) -> dict[str, Any]:
     binary = shutil.which("ollama") or str(Path.home() / ".local/bin/ollama")
     result = subprocess.run(
-        [binary, "stop", model_name], capture_output=True, text=True, timeout=30,
+        [binary, "stop", model_name],
+        capture_output=True,
+        text=True,
+        timeout=30,
         env={**os.environ, "OLLAMA_HOST": endpoint, "OLLAMA_NO_CLOUD": "1"},
     )
     after = _running_model(endpoint, model_name)
@@ -461,12 +517,11 @@ def _percentile_ms(values: list[float], fraction: float) -> float:
     return round(values[lower] + (values[upper] - values[lower]) * (rank - lower), 3)
 
 
-def _pixel_hit(
-    frame: Any, value: Any, expected_label: str
-) -> tuple[bool, dict[str, Any]]:
+def _pixel_hit(frame: Any, value: Any, expected_label: str) -> tuple[bool, dict[str, Any]]:
     observation = frame.observation
     if (
-        not isinstance(value, (list, tuple)) or len(value) != 2
+        not isinstance(value, (list, tuple))
+        or len(value) != 2
         or any(type(coordinate) is not int for coordinate in value)
     ):
         return False, {"reason": "pixel is not a two-integer coordinate"}
@@ -478,14 +533,20 @@ def _pixel_hit(
     geom_id = frame.instance_ids[pixel[1] * observation.width + pixel[0]]
     actual_label = frame.instance_labels.get(geom_id)
     return actual_label == expected_label, {
-        "pixel": list(pixel), "world_surface_point_m": point.model_dump(mode="json"),
-        "offline_geom_id": geom_id, "offline_geom_label": actual_label,
+        "pixel": list(pixel),
+        "world_surface_point_m": point.model_dump(mode="json"),
+        "offline_geom_id": geom_id,
+        "offline_geom_label": actual_label,
         "expected_geom_label": expected_label,
     }
 
 
 def _original_decision_pixel(
-    planner: Any, frame: Any, evidence: Mapping[str, Any], decision: Mapping[str, Any], kind: str,
+    planner: Any,
+    frame: Any,
+    evidence: Mapping[str, Any],
+    decision: Mapping[str, Any],
+    kind: str,
 ) -> Any:
     """Prefer the planner's recorded original pixel, otherwise use its explicit protocol."""
     from cloud_edge_robot_arm.vision.messages import model_to_observation_pixel
@@ -496,13 +557,15 @@ def _original_decision_pixel(
     snapshot = getattr(planner, "model_snapshot", None)
     value = decision.get(f"{kind}_pixel")
     if (
-        not isinstance(value, (list, tuple)) or len(value) != 2
+        not isinstance(value, (list, tuple))
+        or len(value) != 2
         or any(type(coordinate) is not int for coordinate in value)
     ):
         return None
     try:
         return model_to_observation_pixel(
-            (value[0], value[1]), frame.observation,
+            (value[0], value[1]),
+            frame.observation,
             image_size=getattr(snapshot, "image_size", None),
             coordinate_system=getattr(snapshot, "coordinate_system", "pixel"),
         )
@@ -511,8 +574,14 @@ def _original_decision_pixel(
 
 
 def _attempt(
-    *, planner: Any, request: Any, frame: Any, index: int,
-    output: Path, endpoint: str, model_name: str,
+    *,
+    planner: Any,
+    request: Any,
+    frame: Any,
+    index: int,
+    output: Path,
+    endpoint: str,
+    model_name: str,
 ) -> dict[str, Any]:
     from cloud_edge_robot_arm.vision.capture import save_captured_frame
     from cloud_edge_robot_arm.vision.messages import build_visual_messages
@@ -523,26 +592,45 @@ def _attempt(
     snapshot = getattr(planner, "model_snapshot", None)
     schema = VisualDecision.model_json_schema()
     expected_messages = build_visual_messages(
-        request.user_instruction, request.observation,
+        request.user_instruction,
+        request.observation,
         image_size=getattr(snapshot, "image_size", None),
         coordinate_system=getattr(snapshot, "coordinate_system", "pixel"),
         decision_schema=schema,
     )
-    generation = dict(getattr(snapshot, "generation_parameters", {
-        "temperature": 0, "num_ctx": 4096, "num_predict": 512,
-    }))
-    expected_summary = summarize_chat_request({
-        "model": model_name, "messages": expected_messages, "stream": False,
-        "format": schema, "think": generation.pop("think", False), "options": generation,
-    })
+    generation = dict(
+        getattr(
+            snapshot,
+            "generation_parameters",
+            {
+                "temperature": 0,
+                "num_ctx": 4096,
+                "num_predict": 512,
+            },
+        )
+    )
+    expected_summary = summarize_chat_request(
+        {
+            "model": model_name,
+            "messages": expected_messages,
+            "stream": False,
+            "format": schema,
+            "think": generation.pop("think", False),
+            "options": generation,
+        }
+    )
     record: dict[str, Any] = {
-        "index": index, "phase": "cold" if index == 1 else "warm",
+        "index": index,
+        "phase": "cold" if index == 1 else "warm",
         "observation": frame.observation.evidence(),
         "physics_state_hash": frame.physics_state_hash,
         "pass_state_hashes": list(frame.pass_state_hashes),
         "capture_path": str(capture_dir),
         "transport_two_images": False,
-        "parsed": False, "grounded": False, "target_hit": False, "destination_hit": False,
+        "parsed": False,
+        "grounded": False,
+        "target_hit": False,
+        "destination_hit": False,
         "ttft": "NOT_MEASURED",
         "expected_request_summary": expected_summary,
     }
@@ -557,8 +645,7 @@ def _attempt(
             return response
         captured_call["request"] = summarize_chat_request(body)
         captured_call["request_texts"] = [
-            {"role": message["role"], "content": message["content"]}
-            for message in body["messages"]
+            {"role": message["role"], "content": message["content"]} for message in body["messages"]
         ]
         response = original_post(path, body)
         captured_call["response"] = response
@@ -593,11 +680,13 @@ def _attempt(
             decision = {}
         record["visual_decision"] = decision
         record["target_hit"], record["target_offline_check"] = _pixel_hit(
-            frame, _original_decision_pixel(planner, frame, evidence, decision, "target"),
+            frame,
+            _original_decision_pixel(planner, frame, evidence, decision, "target"),
             "object_geom",
         )
         record["destination_hit"], record["destination_offline_check"] = _pixel_hit(
-            frame, _original_decision_pixel(planner, frame, evidence, decision, "destination"),
+            frame,
+            _original_decision_pixel(planner, frame, evidence, decision, "destination"),
             "target_region_geom",
         )
         record["contract_step_count"] = (
@@ -658,12 +747,15 @@ def run_probe(config_path: Path, output: Path) -> dict[str, Any]:
         previous_archive = archive_previous_owned_freeze(output)
     except RuntimeError as exc:
         return {
-            "status": "BLOCKED", "blocked_reason": str(exc),
-            "report_path": None, "frozen_path": None,
+            "status": "BLOCKED",
+            "blocked_reason": str(exc),
+            "report_path": None,
+            "frozen_path": None,
         }
     snapshot_data, probe_data = _read_candidate(config_path)
     report: dict[str, Any] = {
-        "status": "BLOCKED", "started_at": datetime.now(UTC).isoformat(),
+        "status": "BLOCKED",
+        "started_at": datetime.now(UTC).isoformat(),
         "candidate_path": str(config_path),
         "candidate_sha256": _sha256(config_path.read_bytes()),
         "previous_probe_archive": str(previous_archive) if previous_archive else None,
@@ -690,17 +782,18 @@ def run_probe(config_path: Path, output: Path) -> dict[str, Any]:
         version = _local_json(endpoint, "/api/version")
         digest_matches = entry.get("digest") == snapshot_data["weight_digest"]
         quantization_matches = (
-            entry.get("details", {}).get("quantization_level")
-            == snapshot_data["quantization"]
+            entry.get("details", {}).get("quantization_level") == snapshot_data["quantization"]
         )
         vision = "vision" in show.get("capabilities", [])
         report["model"] = {
-            "name": model_name, "installed_digest": entry.get("digest"),
+            "name": model_name,
+            "installed_digest": entry.get("digest"),
             "expected_digest": snapshot_data["weight_digest"],
             "digest_matches": digest_matches,
             "quantization": entry.get("details", {}).get("quantization_level"),
             "quantization_matches": quantization_matches,
-            "capabilities": show.get("capabilities", []), "vision": vision,
+            "capabilities": show.get("capabilities", []),
+            "vision": vision,
             "ollama_version": version.get("version"),
             "size_bytes": entry.get("size"),
             "inherited_parameters": show.get("parameters", ""),
@@ -718,8 +811,10 @@ def run_probe(config_path: Path, output: Path) -> dict[str, Any]:
         config = SimulatorConfig(
             camera_width=snapshot_data["image_size"][0],
             camera_height=snapshot_data["image_size"][1],
-            render_rgb=True, render_depth=True,
-            domain_randomization=False, seed=probe_data["seed"],
+            render_rgb=True,
+            render_depth=True,
+            domain_randomization=False,
+            seed=probe_data["seed"],
         )
         with MuJoCoCaptureSession(config) as session:
             for index in range(1, probe_data["warm_runs"] + 2):
@@ -728,7 +823,8 @@ def run_probe(config_path: Path, output: Path) -> dict[str, Any]:
                 report["source"] = observation.source
                 report["capture"] = {
                     "synchronized": bool(report["capture"].get("synchronized", True))
-                    if index > 1 else True,
+                    if index > 1
+                    else True,
                     "image_size": [observation.width, observation.height],
                     "calibration_version": observation.calibration_version,
                     "episode_id": observation.episode_id,
@@ -747,8 +843,13 @@ def run_probe(config_path: Path, output: Path) -> dict[str, Any]:
                     observation=observation,
                 )
                 attempt = _attempt(
-                    planner=planner, request=request, frame=frame,
-                    index=index, output=output, endpoint=endpoint, model_name=model_name,
+                    planner=planner,
+                    request=request,
+                    frame=frame,
+                    index=index,
+                    output=output,
+                    endpoint=endpoint,
+                    model_name=model_name,
                 )
                 report["attempts"].append(attempt)
                 print(
@@ -759,19 +860,24 @@ def run_probe(config_path: Path, output: Path) -> dict[str, Any]:
                 )
         gpu_after = _gpu_status()
         running = _running_model(endpoint, model_name)
-        report["device"].update({
-            "gpu_after": gpu_after, "ollama_ps": running,
-            "gpu_peak_used_mib": max(
-                [gpu_after["used_mib"]]
-                + [item["gpu_peak_used_mib"] for item in report["attempts"]
-                   if item.get("gpu_peak_used_mib") is not None]
-            ),
-            "gpu_compute_processes_after": _gpu_compute_processes(),
-            "cuda": bool(running and int(running.get("size_vram", 0)) > 0),
-        })
+        report["device"].update(
+            {
+                "gpu_after": gpu_after,
+                "ollama_ps": running,
+                "gpu_peak_used_mib": max(
+                    [gpu_after["used_mib"]]
+                    + [
+                        item["gpu_peak_used_mib"]
+                        for item in report["attempts"]
+                        if item.get("gpu_peak_used_mib") is not None
+                    ]
+                ),
+                "gpu_compute_processes_after": _gpu_compute_processes(),
+                "cuda": bool(running and int(running.get("size_vram", 0)) > 0),
+            }
+        )
         warm = [
-            float(item["wall_latency_ms"]) for item in report["attempts"][1:]
-            if "response" in item
+            float(item["wall_latency_ms"]) for item in report["attempts"][1:] if "response" in item
         ]
         report["timing"] = {
             "cold_wall_ms": report["attempts"][0]["wall_latency_ms"],
@@ -807,9 +913,7 @@ def run_probe(config_path: Path, output: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--config", type=Path, default=DEFAULT_MODEL_CONFIG
-    )
+    parser.add_argument("--config", type=Path, default=DEFAULT_MODEL_CONFIG)
     parser.add_argument("--output", type=Path, default=DEFAULT_FROZEN_DIR)
     parser.add_argument(
         "--verify-frozen", action="store_true", help="Verify a bundle without calls"
@@ -817,17 +921,26 @@ def main() -> int:
     args = parser.parse_args()
     if args.verify_frozen:
         verified = verify_frozen_bundle(args.output)
-        print(_json_text({
-            "status": "VERIFIED" if verified else "BLOCKED", "output": str(args.output),
-        }))
+        print(
+            _json_text(
+                {
+                    "status": "VERIFIED" if verified else "BLOCKED",
+                    "output": str(args.output),
+                }
+            )
+        )
         return 0 if verified else 1
     report = run_probe(args.config, args.output)
-    print(_json_text({
-        "status": report["status"],
-        "report": report.get("report_path"),
-        "frozen": report.get("frozen_path"),
-        "blocked_reason": report.get("blocked_reason"),
-    }))
+    print(
+        _json_text(
+            {
+                "status": report["status"],
+                "report": report.get("report_path"),
+                "frozen": report.get("frozen_path"),
+                "blocked_reason": report.get("blocked_reason"),
+            }
+        )
+    )
     return 0 if report["status"] == "PASS" else 1
 
 

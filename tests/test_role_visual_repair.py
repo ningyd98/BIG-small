@@ -452,9 +452,7 @@ def test_grounded_step_must_preserve_full_bound_proof_and_frozen_parameters(
     assert len(wire.requests) == 1 and result.new_steps == [] and result.outcome != "REPLANNED"
 
 
-@pytest.mark.parametrize(
-    "changed", ["error_tolerance", "required_sensors", "ttl", "duration"]
-)
+@pytest.mark.parametrize("changed", ["error_tolerance", "required_sensors", "ttl", "duration"])
 def test_grounder_preserves_frozen_action_policy_even_when_new_proof_is_valid(
     tmp_path, monkeypatch, changed
 ):

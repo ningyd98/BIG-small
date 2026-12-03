@@ -88,7 +88,10 @@ from cloud_edge_robot_arm.vision.operational_windows import (
     _transition_scope,
 )
 from cloud_edge_robot_arm.vision.owner_registration import (
-    StepGroundingBinding, VisualOriginalPlan, LocalStepGroundingBinding, bind_step_grounding,
+    StepGroundingBinding,
+    VisualOriginalPlan,
+    LocalStepGroundingBinding,
+    bind_step_grounding,
 )
 from cloud_edge_robot_arm.vision.role_models import configuration_hash
 from cloud_edge_robot_arm.vision.runtime_binding import RoleRuntimeBinding
@@ -139,28 +142,50 @@ def _local_scope_for(repository, *, required=False):
         if required:
             raise RuntimeError("registered private operational scope required")
         return None
-    if (not scope.active or scope.runtime.source.event_repository is not repository
-            or _view_record(scope.view).session is not scope.runtime._local_session
-            or scope.runtime._local_session.worker is not scope.runtime._operational_owner._startup.worker):
+    if (
+        not scope.active
+        or scope.runtime.source.event_repository is not repository
+        or _view_record(scope.view).session is not scope.runtime._local_session
+        or scope.runtime._local_session.worker
+        is not scope.runtime._operational_owner._startup.worker
+    ):
         raise RuntimeError("private publication scope identity changed")
     return scope
 
 
 def _local_read_record(repository, name, args, kwargs):
-    from cloud_edge_robot_arm.repositories.event_autonomy.protocol import _LOCAL_MISSING, local_get_unlocked
-    from cloud_edge_robot_arm.edge.recovery.lifecycle import LocalRetryBudgetRecord, LocalVerificationBudgetRecord, RecoveryRecord
-    from cloud_edge_robot_arm.contracts.models import EdgeEvent, LocalReplanningRequest, ReplanApplyRecord
+    from cloud_edge_robot_arm.repositories.event_autonomy.protocol import (
+        _LOCAL_MISSING,
+        local_get_unlocked,
+    )
+    from cloud_edge_robot_arm.edge.recovery.lifecycle import (
+        LocalRetryBudgetRecord,
+        LocalVerificationBudgetRecord,
+        RecoveryRecord,
+    )
+    from cloud_edge_robot_arm.contracts.models import (
+        EdgeEvent,
+        LocalReplanningRequest,
+        ReplanApplyRecord,
+    )
 
     if name == "get_visual_verification_route":
         task = args[0] if args else kwargs["task_id"]
         event = args[1] if len(args) > 1 else kwargs["event_key"]
         raw = local_get_unlocked(repository, "route", digest([task, event]))
-        return _LOCAL_MISSING if raw is None else VisualVerificationRouteRecord.from_json(json.dumps(raw))
+        return (
+            _LOCAL_MISSING
+            if raw is None
+            else VisualVerificationRouteRecord.from_json(json.dumps(raw))
+        )
     mapping = {
         "get_visual_bootstrap": ("bootstrap", VisualBootstrapRecord.from_payload),
         "get_visual_original_plan": ("original", original_from_payload),
         "get_visual_owner_publication": ("publication", VisualOwnerPublicationRecord.from_payload),
-        "get_visual_supervision_source_publication": ("publication", VisualOwnerPublicationRecord.from_payload),
+        "get_visual_supervision_source_publication": (
+            "publication",
+            VisualOwnerPublicationRecord.from_payload,
+        ),
         "get_visual_supervision": ("supervision", VisualSupervisionRecord.from_payload),
         "get_verification_budget": ("pool", LocalVerificationBudgetRecord.from_payload),
         "get_retry_budget": ("retry", LocalRetryBudgetRecord.from_payload),
@@ -185,8 +210,12 @@ def _local_read_record(repository, name, args, kwargs):
 
 def _local_digest(value):
     from cloud_edge_robot_arm.repositories.event_autonomy.protocol import local_value
-    return hashlib.sha256(json.dumps(local_value(value), sort_keys=True,
-                                     separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+    return hashlib.sha256(
+        json.dumps(
+            local_value(value), sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode()
+    ).hexdigest()
 
 
 class VisualWorkerRouteResult(Protocol):
@@ -376,10 +405,14 @@ class VisualWorkerRuntime:
         self._can_capture_effects = False
         self._role_hash = role_binding.bundle.digest()
         self._validate_role_sources(verification_limits)
-        self._local_mode = (self._operational_owner is not None and
-                            self._operational_owner._startup.mode == "LOCAL_TEMPORAL_PUBLICATION_V1")
+        self._local_mode = (
+            self._operational_owner is not None
+            and self._operational_owner._startup.mode == "LOCAL_TEMPORAL_PUBLICATION_V1"
+        )
         if self._local_mode:
-            self._initialize_local(episode_id, instruction, model_snapshot_hash, verification_limits)
+            self._initialize_local(
+                episode_id, instruction, model_snapshot_hash, verification_limits
+            )
             return
         lease = self._read_lease()
         self._frozen_job_configuration_hash = digest(self._job_configuration())
@@ -399,7 +432,8 @@ class VisualWorkerRuntime:
                 registered_at=datetime.now(UTC),
                 operational_windows=(
                     tuple(self._operational_references())
-                    if self._operational_owner is not None else None
+                    if self._operational_owner is not None
+                    else None
                 ),
             )
         else:
@@ -426,76 +460,126 @@ class VisualWorkerRuntime:
 
     def _local_envelope(self, tag, payload, decision=None, transaction=None):
         from cloud_edge_robot_arm.vision.local_temporal import _copy
-        return {"schema_version": tag, "payload": _copy(payload),
-                "original_time": _copy(self._local_original), "decision": decision,
-                "transaction": transaction, "diagnostics": {"utc": {}, "monotonic": None}}
+
+        return {
+            "schema_version": tag,
+            "payload": _copy(payload),
+            "original_time": _copy(self._local_original),
+            "decision": decision,
+            "transaction": transaction,
+            "diagnostics": {"utc": {}, "monotonic": None},
+        }
 
     def _initialize_local(self, episode_id, instruction, model_hash, limits):
         from cloud_edge_robot_arm.vision.local_temporal import bootstrap_source_commitment
-        from cloud_edge_robot_arm.vision.operational_windows import _descriptor_plain, _register_local_original
+        from cloud_edge_robot_arm.vision.operational_windows import (
+            _descriptor_plain,
+            _register_local_original,
+        )
 
         owner = self._operational_owner
         self._local_task_id = episode_id
         self._local_session = owner._startup.worker._operational_lease_session
         lease = self._read_lease()
         self._frozen_job_configuration_hash = digest(self._job_configuration())
-        self._bootstrap_id = digest(["visual.bootstrap.job-run.v1", self.source.job_id, self.source.run_id])
+        self._bootstrap_id = digest(
+            ["visual.bootstrap.job-run.v1", self.source.job_id, self.source.run_id]
+        )
         reference = _descriptor_plain(owner.export_record(owner.task_window))
         domain = _descriptor_plain(asdict(owner._clock.domain))
         origin_event_id = owner.task_origin_token.event_identity
         effective = self._local_definition_limits(limits, reference)
         startup = owner._startup
-        if (type(owner) is not OperationalWindowOwner or not self._local_mode
-                or startup.mode != "LOCAL_TEMPORAL_PUBLICATION_V1" or owner._closed
-                or _OWNERS.get(startup.worker) is not owner
-                or startup.thread_id != threading.get_ident()
-                or startup.binding is not self.role_binding
-                or startup.worker.visual_role_binding is not self.role_binding
-                or startup.repository is not self.source.job_repository
-                or startup.worker.repository is not startup.repository
-                or startup.worker.active_job_id != startup.job_id
-                or startup.worker._frozen_operational_time_mode != startup.mode
-                or (self.source.job_id, self.source.run_id, self.source.worker_id, self.source.lease_id)
-                != (startup.job_id, startup.run_id, startup.worker.worker_id, startup.lease_id)
-                or reference["domain"] != domain
-                or reference["task_origin_event_id"] != origin_event_id
-                or reference["episode_id"] != episode_id
-                or reference["source_hashes"] != dict(self.source.source_hashes)
-                or reference["source_identity"] != owner._source_identity
-                or (reference["job_id"], reference["run_id"], reference["worker_id"],
-                    reference["lease_id"], reference["attempt"], reference["fencing"])
-                != (startup.job_id, startup.run_id, startup.worker.worker_id,
-                    startup.lease_id, startup.attempt, str(startup.acquired_at))
-                or _seconds_ns(self.source.task_timeout_s) != startup.task_ns
-                or _seconds_ns(limits.deadline_s) != startup.verification_ns
-                or reference["budget_ns"] != startup.task_ns
-                or {row["source_id"]: row["budget_ns"] for row in reference["hard_deadlines"]}
-                != {startup.job_source + ":task": startup.task_ns,
-                    startup.binding_hash + ":verification": startup.verification_ns}):
+        if (
+            type(owner) is not OperationalWindowOwner
+            or not self._local_mode
+            or startup.mode != "LOCAL_TEMPORAL_PUBLICATION_V1"
+            or owner._closed
+            or _OWNERS.get(startup.worker) is not owner
+            or startup.thread_id != threading.get_ident()
+            or startup.binding is not self.role_binding
+            or startup.worker.visual_role_binding is not self.role_binding
+            or startup.repository is not self.source.job_repository
+            or startup.worker.repository is not startup.repository
+            or startup.worker.active_job_id != startup.job_id
+            or startup.worker._frozen_operational_time_mode != startup.mode
+            or (self.source.job_id, self.source.run_id, self.source.worker_id, self.source.lease_id)
+            != (startup.job_id, startup.run_id, startup.worker.worker_id, startup.lease_id)
+            or reference["domain"] != domain
+            or reference["task_origin_event_id"] != origin_event_id
+            or reference["episode_id"] != episode_id
+            or reference["source_hashes"] != dict(self.source.source_hashes)
+            or reference["source_identity"] != owner._source_identity
+            or (
+                reference["job_id"],
+                reference["run_id"],
+                reference["worker_id"],
+                reference["lease_id"],
+                reference["attempt"],
+                reference["fencing"],
+            )
+            != (
+                startup.job_id,
+                startup.run_id,
+                startup.worker.worker_id,
+                startup.lease_id,
+                startup.attempt,
+                str(startup.acquired_at),
+            )
+            or _seconds_ns(self.source.task_timeout_s) != startup.task_ns
+            or _seconds_ns(limits.deadline_s) != startup.verification_ns
+            or reference["budget_ns"] != startup.task_ns
+            or {row["source_id"]: row["budget_ns"] for row in reference["hard_deadlines"]}
+            != {
+                startup.job_source + ":task": startup.task_ns,
+                startup.binding_hash + ":verification": startup.verification_ns,
+            }
+        ):
             raise ValueError("local definition requires the exact original startup obligations")
-        definition_body = {"scope": "BOOTSTRAP_SOURCE_ONLY", "episode_id": episode_id,
-                           "user_instruction": instruction, "task_timeout_s": self.source.task_timeout_s,
-                           "verification_limits": asdict(effective), "role_bundle_hash": self._role_hash,
-                           "model_snapshot_hash": model_hash, "source_hashes": dict(self.source.source_hashes)}
-        self._local_original = _descriptor_plain({
-            "schema_version": "visual.local-original-time.v1", "app_domain": domain,
-            "task_origin_event_id": origin_event_id,
-            "task_reference": reference, "verification_reference": reference, "recovery_reference": reference,
-            "lease_identity": {"job_id": self.source.job_id, "run_id": self.source.run_id,
-                               "worker_id": self.source.worker_id, "lease_id": self.source.lease_id,
-                               "attempt": lease.attempt, "epoch": self._local_session.epoch,
-                               "source_identity": lease.source_identity,
-                               "original_acquisition": _descriptor_plain(lease.original_acquisition)},
+        definition_body = {
+            "scope": "BOOTSTRAP_SOURCE_ONLY",
+            "episode_id": episode_id,
+            "user_instruction": instruction,
+            "task_timeout_s": self.source.task_timeout_s,
+            "verification_limits": asdict(effective),
+            "role_bundle_hash": self._role_hash,
+            "model_snapshot_hash": model_hash,
             "source_hashes": dict(self.source.source_hashes),
-            "contract_provenance": {"kind": "LOCAL_BOOTSTRAP_SOURCE_V1",
-                                    "content_sha256": bootstrap_source_commitment(definition_body)},
-        })
+        }
+        self._local_original = _descriptor_plain(
+            {
+                "schema_version": "visual.local-original-time.v1",
+                "app_domain": domain,
+                "task_origin_event_id": origin_event_id,
+                "task_reference": reference,
+                "verification_reference": reference,
+                "recovery_reference": reference,
+                "lease_identity": {
+                    "job_id": self.source.job_id,
+                    "run_id": self.source.run_id,
+                    "worker_id": self.source.worker_id,
+                    "lease_id": self.source.lease_id,
+                    "attempt": lease.attempt,
+                    "epoch": self._local_session.epoch,
+                    "source_identity": lease.source_identity,
+                    "original_acquisition": _descriptor_plain(lease.original_acquisition),
+                },
+                "source_hashes": dict(self.source.source_hashes),
+                "contract_provenance": {
+                    "kind": "LOCAL_BOOTSTRAP_SOURCE_V1",
+                    "content_sha256": bootstrap_source_commitment(definition_body),
+                },
+            }
+        )
         owner._local_original = self._local_original
-        definition = VisualBootstrapDefinition.from_payload(self._local_envelope(
-            "visual.bootstrap.definition.local.v1", definition_body))
+        definition = VisualBootstrapDefinition.from_payload(
+            self._local_envelope("visual.bootstrap.definition.local.v1", definition_body)
+        )
         _register_local_original(owner, definition.local_time.to_payload())
-        with self._local_publication_scope(operation_id="bootstrap-init:" + self._bootstrap_id,
-                                           operation_sha256=_local_digest(definition)):
+        with self._local_publication_scope(
+            operation_id="bootstrap-init:" + self._bootstrap_id,
+            operation_sha256=_local_digest(definition),
+        ):
             self.source.event_repository.initialize_visual_bootstrap_if_absent(definition)
         self._last_observation = self.bootstrap.observation
 
@@ -508,9 +592,13 @@ class VisualWorkerRuntime:
         if key in _LOCAL_SCOPES:
             raise RuntimeError("private publication scopes cannot recursively acquire event locks")
         events = self.source.event_repository
-        event_lock = events._write_lock if type(events) is SQLiteEventAutonomyRepository else events._lock
+        event_lock = (
+            events._write_lock if type(events) is SQLiteEventAutonomyRepository else events._lock
+        )
         with self.source.job_repository._local_read_scope(
-            self._local_session, job_id=self.source.job_id, purpose=operation_id,
+            self._local_session,
+            job_id=self.source.job_id,
+            purpose=operation_id,
             operation_sha256=operation_sha256,
         ) as view:
             acquired = False
@@ -523,7 +611,8 @@ class VisualWorkerRuntime:
                         raise RuntimeError("event repository already has an unowned transaction")
                     events._conn.execute("BEGIN IMMEDIATE")
                 decision = self._operational_owner._check_local_locked(
-                    view, purpose=operation_id, operation_sha256=operation_sha256)
+                    view, purpose=operation_id, operation_sha256=operation_sha256
+                )
                 scope = _LocalPublicationScope(self, view, operation_id, operation_sha256, decision)
                 _LOCAL_SCOPES[key] = scope
                 yield scope
@@ -546,46 +635,83 @@ class VisualWorkerRuntime:
 
     def _local_transaction(self, scope, tag, revision, operation_hash):
         from cloud_edge_robot_arm.vision.local_temporal import _copy
+
         decision = scope.decision.to_payload()
         decision["operation_sha256"] = operation_hash
         row = scope.view.snapshot
         transaction = {
             "schema_version": "visual.local-publication-transaction.v1",
-            "operation_id": scope.operation_id, "operation_sha256": operation_hash,
-            "job_id": self.source.job_id, "attempt": row["attempt"], "lease_id": row["lease_id"],
-            "epoch": row["epoch"], "generation": row["generation"], "row_revision": row["row_revision"],
+            "operation_id": scope.operation_id,
+            "operation_sha256": operation_hash,
+            "job_id": self.source.job_id,
+            "attempt": row["attempt"],
+            "lease_id": row["lease_id"],
+            "epoch": row["epoch"],
+            "generation": row["generation"],
+            "row_revision": row["row_revision"],
             "job_database_id": str(self.source.job_repository.database_path.resolve()),
-            "event_repository_id": (str(self.source.event_repository.path.resolve())
-                                    if type(self.source.event_repository) is SQLiteEventAutonomyRepository
-                                    else "memory:" + str(id(self.source.event_repository))),
-            "event_kind": tag, "event_key": scope.operation_id,
-            "expected_event_revision": revision, "event_revision": revision + 1,
-            "event_record_hash": "0" * 64, "job_receipt_hash": None, "event_receipt_hash": None,
-            "phase": "PENDING", "failure_reason": None,
+            "event_repository_id": (
+                str(self.source.event_repository.path.resolve())
+                if type(self.source.event_repository) is SQLiteEventAutonomyRepository
+                else "memory:" + str(id(self.source.event_repository))
+            ),
+            "event_kind": tag,
+            "event_key": scope.operation_id,
+            "expected_event_revision": revision,
+            "event_revision": revision + 1,
+            "event_record_hash": "0" * 64,
+            "job_receipt_hash": None,
+            "event_receipt_hash": None,
+            "phase": "PENDING",
+            "failure_reason": None,
         }
         return _copy(decision), transaction
 
     def _local_commit(self, scope, updates, transaction, *, _resume=None):
         """Four actual commits; every durable stage remains nonauthorizing alone."""
         from cloud_edge_robot_arm.repositories.event_autonomy.protocol import (
-            local_put_unlocked, local_receipt_unlocked, local_receipt_read_unlocked,
+            local_put_unlocked,
+            local_receipt_unlocked,
+            local_receipt_read_unlocked,
         )
-        from cloud_edge_robot_arm.vision.local_temporal import _canonical, _copy, _hash, LocalEnvelope
+        from cloud_edge_robot_arm.vision.local_temporal import (
+            _canonical,
+            _copy,
+            _hash,
+            LocalEnvelope,
+        )
 
-        events, repo, conn = self.source.event_repository, self.source.job_repository, scope.view._connection
+        events, repo, conn = (
+            self.source.event_repository,
+            self.source.job_repository,
+            scope.view._connection,
+        )
         if _local_scope_for(events, required=True) is not scope:
             raise RuntimeError("original private coordinator unavailable")
-        self._operational_owner._check_local_locked(scope.view, purpose=scope.operation_id,
-                                                    operation_sha256=scope.operation_sha256)
-        base = {"operation_id": scope.operation_id, "operation_sha256": scope.operation_sha256,
-                "job_id": self.source.job_id, "attempt": transaction["attempt"],
-                "lease_id": transaction["lease_id"], "epoch": transaction["epoch"],
-                "generation": transaction["generation"], "row_revision": transaction["row_revision"],
-                "event_record_hash": transaction["event_record_hash"]}
+        self._operational_owner._check_local_locked(
+            scope.view, purpose=scope.operation_id, operation_sha256=scope.operation_sha256
+        )
+        base = {
+            "operation_id": scope.operation_id,
+            "operation_sha256": scope.operation_sha256,
+            "job_id": self.source.job_id,
+            "attempt": transaction["attempt"],
+            "lease_id": transaction["lease_id"],
+            "epoch": transaction["epoch"],
+            "generation": transaction["generation"],
+            "row_revision": transaction["row_revision"],
+            "event_record_hash": transaction["event_record_hash"],
+        }
         pending_hash = _hash({**base, "phase": "PENDING"})
         job_hash = _hash({**base, "phase": "EVENT_COMMITTED", "event_receipt_hash": pending_hash})
-        complete_hash = _hash({**base, "phase": "COMPLETE", "job_receipt_hash": job_hash,
-                               "pending_receipt_hash": pending_hash})
+        complete_hash = _hash(
+            {
+                **base,
+                "phase": "COMPLETE",
+                "job_receipt_hash": job_hash,
+                "pending_receipt_hash": pending_hash,
+            }
+        )
 
         def complete(value):
             if isinstance(value, list):
@@ -593,28 +719,45 @@ class VisualWorkerRuntime:
             if not isinstance(value, dict):
                 return value
             result = {key: complete(item) for key, item in value.items()}
-            if (result.get("schema_version") == "visual.local-publication-transaction.v1"
-                    and result.get("operation_id") == scope.operation_id):
-                result.update(phase="COMPLETE", job_receipt_hash=job_hash, event_receipt_hash=complete_hash)
+            if (
+                result.get("schema_version") == "visual.local-publication-transaction.v1"
+                and result.get("operation_id") == scope.operation_id
+            ):
+                result.update(
+                    phase="COMPLETE", job_receipt_hash=job_hash, event_receipt_hash=complete_hash
+                )
             return result
 
         final_updates = complete(_copy(updates))
         for entry in final_updates.values():
             value = entry["value"]
-            if isinstance(value, dict) and str(value.get("schema_version", "")).endswith(".local.v1"):
+            if isinstance(value, dict) and str(value.get("schema_version", "")).endswith(
+                ".local.v1"
+            ):
                 LocalEnvelope.from_payload(value)
         payload = _canonical({"pending_updates": _copy(updates), "complete_updates": final_updates})
-        receipt = {**base, "phase": "PENDING", "event_receipt_hash": pending_hash,
-                   "job_receipt_hash": "", "payload_json": payload}
+        receipt = {
+            **base,
+            "phase": "PENDING",
+            "event_receipt_hash": pending_hash,
+            "job_receipt_hash": "",
+            "payload_json": payload,
+        }
         if _resume is None:
             for category, entry in updates.items():
-                local_put_unlocked(events, category, entry["key"], entry["value"], self._local_task_id)
-            local_receipt_unlocked(events, receipt)  # event semantic/debit and PENDING really commit first
+                local_put_unlocked(
+                    events, category, entry["key"], entry["value"], self._local_task_id
+                )
+            local_receipt_unlocked(
+                events, receipt
+            )  # event semantic/debit and PENDING really commit first
         else:
-            if (local_receipt_read_unlocked(events, scope.operation_id) != _resume
-                    or any(_resume[field] != value for field, value in base.items())
-                    or _resume["payload_json"] != payload
-                    or _resume["phase"] not in {"PENDING", "EVENT_COMMITTED", "COMPLETE"}):
+            if (
+                local_receipt_read_unlocked(events, scope.operation_id) != _resume
+                or any(_resume[field] != value for field, value in base.items())
+                or _resume["payload_json"] != payload
+                or _resume["phase"] not in {"PENDING", "EVENT_COMMITTED", "COMPLETE"}
+            ):
                 raise RuntimeError("exact pending source changed under private reconciliation")
             # The prior semantic writes/debit are already durable. End only the
             # fresh read transaction; do not repeat, refund or replay any effect.
@@ -626,8 +769,9 @@ class VisualWorkerRuntime:
         actual = repo._operational_row(conn, self.source.job_id)
         if actual != dict(scope.view.snapshot):
             raise RuntimeError("current private job generation changed after receipt commit")
-        self._operational_owner._check_local_locked(scope.view, purpose=scope.operation_id,
-                                                    operation_sha256=scope.operation_sha256)
+        self._operational_owner._check_local_locked(
+            scope.view, purpose=scope.operation_id, operation_sha256=scope.operation_sha256
+        )
         if type(events) is SQLiteEventAutonomyRepository:
             events._conn.execute("BEGIN IMMEDIATE")
         for category, entry in final_updates.items():
@@ -643,44 +787,93 @@ class VisualWorkerRuntime:
         from cloud_edge_robot_arm.vision.local_temporal import _canonical, _copy, _hash
 
         row = scope.view.snapshot
-        if (receipt["operation_id"] != scope.operation_id
-                or receipt["operation_sha256"] != scope.operation_sha256
-                or any(receipt[field] != row[field] for field in ("job_id", "attempt", "lease_id", "epoch"))
-                or receipt["epoch"] != self._local_session.epoch):
+        if (
+            receipt["operation_id"] != scope.operation_id
+            or receipt["operation_sha256"] != scope.operation_sha256
+            or any(
+                receipt[field] != row[field] for field in ("job_id", "attempt", "lease_id", "epoch")
+            )
+            or receipt["epoch"] != self._local_session.epoch
+        ):
             raise RuntimeError("pending operation has no exact current private owner/source")
         payload = json.loads(receipt["payload_json"])
-        if (type(payload) is not dict or set(payload) != {"pending_updates", "complete_updates"}
-                or _canonical(payload) != receipt["payload_json"]):
+        if (
+            type(payload) is not dict
+            or set(payload) != {"pending_updates", "complete_updates"}
+            or _canonical(payload) != receipt["payload_json"]
+        ):
             raise ValueError("pending operation payload changed canonical source")
-        base = {field: receipt[field] for field in (
-            "operation_id", "operation_sha256", "job_id", "attempt", "lease_id", "epoch",
-            "generation", "row_revision", "event_record_hash")}
+        base = {
+            field: receipt[field]
+            for field in (
+                "operation_id",
+                "operation_sha256",
+                "job_id",
+                "attempt",
+                "lease_id",
+                "epoch",
+                "generation",
+                "row_revision",
+                "event_record_hash",
+            )
+        }
         pending_hash = _hash({**base, "phase": "PENDING"})
         job_hash = _hash({**base, "phase": "EVENT_COMMITTED", "event_receipt_hash": pending_hash})
-        complete_hash = _hash({**base, "phase": "COMPLETE", "job_receipt_hash": job_hash,
-                               "pending_receipt_hash": pending_hash})
+        complete_hash = _hash(
+            {
+                **base,
+                "phase": "COMPLETE",
+                "job_receipt_hash": job_hash,
+                "pending_receipt_hash": pending_hash,
+            }
+        )
         phase = receipt["phase"]
-        if ((phase == "PENDING" and (receipt["event_receipt_hash"] != pending_hash or receipt["job_receipt_hash"] != ""))
-                or (phase == "EVENT_COMMITTED" and (receipt["event_receipt_hash"] != pending_hash or receipt["job_receipt_hash"] != job_hash))
-                or (phase == "COMPLETE" and (receipt["event_receipt_hash"] != complete_hash or receipt["job_receipt_hash"] != job_hash))
-                or phase not in {"PENDING", "EVENT_COMMITTED", "COMPLETE"}):
+        if (
+            (
+                phase == "PENDING"
+                and (
+                    receipt["event_receipt_hash"] != pending_hash
+                    or receipt["job_receipt_hash"] != ""
+                )
+            )
+            or (
+                phase == "EVENT_COMMITTED"
+                and (
+                    receipt["event_receipt_hash"] != pending_hash
+                    or receipt["job_receipt_hash"] != job_hash
+                )
+            )
+            or (
+                phase == "COMPLETE"
+                and (
+                    receipt["event_receipt_hash"] != complete_hash
+                    or receipt["job_receipt_hash"] != job_hash
+                )
+            )
+            or phase not in {"PENDING", "EVENT_COMMITTED", "COMPLETE"}
+        ):
             raise ValueError("pending operation receipt phase/hash chain changed")
         job_receipt = scope.view._connection.execute(
-            "SELECT * FROM simulation_local_publications_v1 WHERE operation_id=?", (scope.operation_id,)
+            "SELECT * FROM simulation_local_publications_v1 WHERE operation_id=?",
+            (scope.operation_id,),
         ).fetchone()
         if job_receipt is not None:
             actual = dict(job_receipt)
-            if (any(actual[field] != value for field, value in base.items())
-                    or actual["payload_json"] != receipt["payload_json"]
-                    or actual["job_receipt_hash"] != job_hash
-                    or actual["phase"] not in {"EVENT_COMMITTED", "COMPLETE"}
-                    or (actual["phase"] == "COMPLETE" and phase != "COMPLETE")):
+            if (
+                any(actual[field] != value for field, value in base.items())
+                or actual["payload_json"] != receipt["payload_json"]
+                or actual["job_receipt_hash"] != job_hash
+                or actual["phase"] not in {"EVENT_COMMITTED", "COMPLETE"}
+                or (actual["phase"] == "COMPLETE" and phase != "COMPLETE")
+            ):
                 raise RuntimeError("pending job receipt changed original operation source")
             if phase == "COMPLETE" and actual["phase"] == "COMPLETE":
                 if actual["event_receipt_hash"] != complete_hash:
                     raise RuntimeError("completed receipt pair differs")
                 return _copy(payload["complete_updates"])
-        return self._local_commit(scope, _copy(payload["pending_updates"]), receipt, _resume=receipt)
+        return self._local_commit(
+            scope, _copy(payload["pending_updates"]), receipt, _resume=receipt
+        )
 
     def _local_events(self):
         """Read real task events, joining the existing lock rather than recursing."""
@@ -690,12 +883,19 @@ class VisualWorkerRuntime:
 
         def read():
             if type(events) is SQLiteEventAutonomyRepository:
-                values = [json.loads(row["value_json"]) for row in events._conn.execute(
-                    "SELECT value_json FROM visual_local_tasks_v1 WHERE category='event' AND task_id=?",
-                    (task,))]
+                values = [
+                    json.loads(row["value_json"])
+                    for row in events._conn.execute(
+                        "SELECT value_json FROM visual_local_tasks_v1 WHERE category='event' AND task_id=?",
+                        (task,),
+                    )
+                ]
             else:
-                values = [json.loads(value) for (category, _), value in events._local_tasks.items()
-                          if category == "event" and json.loads(value)["task_id"] == task]
+                values = [
+                    json.loads(value)
+                    for (category, _), value in events._local_tasks.items()
+                    if category == "event" and json.loads(value)["task_id"] == task
+                ]
             return [EdgeEvent.model_validate(value) for value in values]
 
         if _local_scope_for(events) is not None:
@@ -706,22 +906,38 @@ class VisualWorkerRuntime:
 
     def _local_mutate(self, name, args, kwargs):
         from cloud_edge_robot_arm.repositories.event_autonomy.protocol import (
-            local_get_unlocked, local_receipt_read_unlocked, local_value,
+            local_get_unlocked,
+            local_receipt_read_unlocked,
+            local_value,
         )
         from cloud_edge_robot_arm.repositories.event_autonomy.visual_bootstrap import (
-            VisualBootstrapTransitionResult, derive_local_bootstrap,
+            VisualBootstrapTransitionResult,
+            derive_local_bootstrap,
         )
         from cloud_edge_robot_arm.vision.local_temporal import (
-            _hash, _initial_history_state, _history_state_hash, semantic_projection,
+            _hash,
+            _initial_history_state,
+            _history_state_hash,
+            semantic_projection,
         )
 
         events = self.source.event_repository
         scope = _local_scope_for(events, required=True)
         task = self._local_task_id
-        if local_get_unlocked(events, "state", task) in {"CANCELLED", "ABORTED", "STOPPED", "SAFETY_STOPPED", "COMPLETED"}:
-            raise RuntimeError("cancelled operational task cannot regain private positive authority")
-        if any(event.severity == "CRITICAL" or event.event_type.value == "MANUAL_INTERRUPT"
-               for event in self._local_events()):
+        if local_get_unlocked(events, "state", task) in {
+            "CANCELLED",
+            "ABORTED",
+            "STOPPED",
+            "SAFETY_STOPPED",
+            "COMPLETED",
+        }:
+            raise RuntimeError(
+                "cancelled operational task cannot regain private positive authority"
+            )
+        if any(
+            event.severity == "CRITICAL" or event.event_type.value == "MANUAL_INTERRUPT"
+            for event in self._local_events()
+        ):
             raise RuntimeError("current operational event source forbids positive publication")
         old = local_receipt_read_unlocked(events, scope.operation_id)
         if old is not None:
@@ -734,7 +950,9 @@ class VisualWorkerRuntime:
             self._local_resume(scope, old)
             current = local_get_unlocked(events, "bootstrap", self._bootstrap_id)
             if name == "transition_visual_bootstrap_if_current":
-                return VisualBootstrapTransitionResult(VisualBootstrapRecord.from_payload(current), "HISTORICAL_DUPLICATE")
+                return VisualBootstrapTransitionResult(
+                    VisualBootstrapRecord.from_payload(current), "HISTORICAL_DUPLICATE"
+                )
             raise RuntimeError("historical private operation cannot issue new mutation authority")
         updates = {}
 
@@ -743,24 +961,40 @@ class VisualWorkerRuntime:
 
         if name == "initialize_visual_bootstrap_if_absent":
             definition = args[0]
-            if definition.local_time.to_payload() != self._local_original or _local_digest(definition) != scope.operation_sha256:
+            if (
+                definition.local_time.to_payload() != self._local_original
+                or _local_digest(definition) != scope.operation_sha256
+            ):
                 raise RuntimeError("private bootstrap definition/source differs")
             if local_get_unlocked(events, "bootstrap", self._bootstrap_id) is not None:
                 raise ValueError("private original bootstrap cannot be reinitialized")
-            decision, transaction = self._local_transaction(scope, definition._tag, 0, scope.operation_sha256)
-            body = _initial_history_state(definition.to_payload(), self._local_original, bootstrap=True)
-            transaction["event_record_hash"] = _history_state_hash("visual.bootstrap.record.local.v1", body, self._local_original)
+            decision, transaction = self._local_transaction(
+                scope, definition._tag, 0, scope.operation_sha256
+            )
+            body = _initial_history_state(
+                definition.to_payload(), self._local_original, bootstrap=True
+            )
+            transaction["event_record_hash"] = _history_state_hash(
+                "visual.bootstrap.record.local.v1", body, self._local_original
+            )
             transaction["event_revision"] = 0
-            record = self._local_envelope("visual.bootstrap.record.local.v1", body, decision, transaction)
+            record = self._local_envelope(
+                "visual.bootstrap.record.local.v1", body, decision, transaction
+            )
             store("bootstrap", self._bootstrap_id, record)
             store("binding", task, self._local_original)
             result_category = "bootstrap"
         elif name == "transition_visual_bootstrap_if_current":
             request = kwargs["request"]
             source = request.to_payload()
-            if source["payload"]["event_key"] != scope.operation_id or _local_digest(request) != scope.operation_sha256:
+            if (
+                source["payload"]["event_key"] != scope.operation_id
+                or _local_digest(request) != scope.operation_sha256
+            ):
                 raise ValueError("private request operation identity/hash changed")
-            current = VisualBootstrapRecord.from_payload(local_get_unlocked(events, "bootstrap", self._bootstrap_id))
+            current = VisualBootstrapRecord.from_payload(
+                local_get_unlocked(events, "bootstrap", self._bootstrap_id)
+            )
             if current.transaction.to_payload()["phase"] != "COMPLETE":
                 raise RuntimeError("pending original publication cannot issue a subsequent effect")
             kind, claim = source["payload"]["kind"], source["payload"]["claim_id"]
@@ -770,53 +1004,100 @@ class VisualWorkerRuntime:
                 expected_claim = "CAPTURE" if kind == "COMPLETE_CAPTURE" else "PLAN"
                 identifier = self._operational_completed.get(claim)
                 window = self._operational_owner._windows.get(identifier)
-                if (self._claims.get(claim) != expected_claim or window is None
-                        or window.kind != ("capture" if kind == "COMPLETE_CAPTURE" else "plan")
-                        or self._operational_owner.check(
-                            identifier, after=_event_token(self._operational_owner, window.event)
-                        ).status != "VALID"):
-                    raise RuntimeError("complete source requires actual owned original effect receipt")
-            operation = _hash({"schema_version": "visual.local-history-operation.v1", "request": semantic_projection(source)})
-            decision, transaction = self._local_transaction(scope, source["schema_version"], current.revision, operation)
+                if (
+                    self._claims.get(claim) != expected_claim
+                    or window is None
+                    or window.kind != ("capture" if kind == "COMPLETE_CAPTURE" else "plan")
+                    or self._operational_owner.check(
+                        identifier, after=_event_token(self._operational_owner, window.event)
+                    ).status
+                    != "VALID"
+                ):
+                    raise RuntimeError(
+                        "complete source requires actual owned original effect receipt"
+                    )
+            operation = _hash(
+                {
+                    "schema_version": "visual.local-history-operation.v1",
+                    "request": semantic_projection(source),
+                }
+            )
+            decision, transaction = self._local_transaction(
+                scope, source["schema_version"], current.revision, operation
+            )
             record = derive_local_bootstrap(current, request, decision, transaction)
             store("bootstrap", self._bootstrap_id, record)
             result_category = "bootstrap"
         elif name == "initialize_visual_owner_if_absent":
             original, checkpoint, budget, retry = args
             promotion = kwargs["bootstrap_promotion"]
-            pre = VisualBootstrapRecord.from_payload(local_get_unlocked(events, "bootstrap", self._bootstrap_id))
-            if (original.local_time.to_payload() != self._local_original
-                    or original.object("contract_provenance")["bootstrap_record"] != pre.to_payload()
-                    or local_value(budget) != pre.local_state.to_payload()
-                    or checkpoint.task_id != task or checkpoint.plan_version != original.contract.plan_version
-                    or checkpoint.command_seq != original.contract.command_seq
-                    or checkpoint.checkpoint_hash != checkpoint_digest(checkpoint)
-                    or checkpoint.pending_step_ids != [step.step_id for step in original.contract.steps]):
-                raise ValueError("private adoption actual original/prestate/checkpoint/pool source differs")
-            operation = _hash({"schema_version": "visual.local-history-operation.v1",
-                               "request": semantic_projection(promotion.to_payload())})
-            decision, transaction = self._local_transaction(scope, promotion._tag, pre.revision, operation)
+            pre = VisualBootstrapRecord.from_payload(
+                local_get_unlocked(events, "bootstrap", self._bootstrap_id)
+            )
+            if (
+                original.local_time.to_payload() != self._local_original
+                or original.object("contract_provenance")["bootstrap_record"] != pre.to_payload()
+                or local_value(budget) != pre.local_state.to_payload()
+                or checkpoint.task_id != task
+                or checkpoint.plan_version != original.contract.plan_version
+                or checkpoint.command_seq != original.contract.command_seq
+                or checkpoint.checkpoint_hash != checkpoint_digest(checkpoint)
+                or checkpoint.pending_step_ids != [step.step_id for step in original.contract.steps]
+            ):
+                raise ValueError(
+                    "private adoption actual original/prestate/checkpoint/pool source differs"
+                )
+            operation = _hash(
+                {
+                    "schema_version": "visual.local-history-operation.v1",
+                    "request": semantic_projection(promotion.to_payload()),
+                }
+            )
+            decision, transaction = self._local_transaction(
+                scope, promotion._tag, pre.revision, operation
+            )
             promoted = derive_local_bootstrap(pre, promotion, decision, transaction)
             pool_body = {"task_id": task, "state": pre.local_state.to_payload(), "revision": 0}
-            pool_body["content_hash"] = _hash({"schema_version": "recovery.verification-budget.local.v1", **pool_body})
-            pool = self._local_envelope("recovery.verification-budget.local.v1", pool_body, decision, transaction)
+            pool_body["content_hash"] = _hash(
+                {"schema_version": "recovery.verification-budget.local.v1", **pool_body}
+            )
+            pool = self._local_envelope(
+                "recovery.verification-budget.local.v1", pool_body, decision, transaction
+            )
             retry_raw = retry.to_payload()
             retry_raw.update(decision=decision, transaction=transaction)
             publication = {
-                "binding_scope": "DURABLE_BINDING_ONLY", "mode_scope": "NOT_INCLUDED",
-                "identity": original.identity.to_payload(), "original_plan_hash": original.digest(),
-                "contract_hash": _hash(original.contract.model_dump(mode="json")), "owner_revision": 1,
-                "state_generation": 0, "checkpoint": checkpoint.model_dump(mode="json"),
-                "verification_budget": pool, "retry_budget": retry_raw, "grounding": None,
-                "operation_hash": operation, "source_owner_revision": None, "publication_hash": "0" * 64,
+                "binding_scope": "DURABLE_BINDING_ONLY",
+                "mode_scope": "NOT_INCLUDED",
+                "identity": original.identity.to_payload(),
+                "original_plan_hash": original.digest(),
+                "contract_hash": _hash(original.contract.model_dump(mode="json")),
+                "owner_revision": 1,
+                "state_generation": 0,
+                "checkpoint": checkpoint.model_dump(mode="json"),
+                "verification_budget": pool,
+                "retry_budget": retry_raw,
+                "grounding": None,
+                "operation_hash": operation,
+                "source_owner_revision": None,
+                "publication_hash": "0" * 64,
             }
             from cloud_edge_robot_arm.vision.local_temporal import _local_publication_hash
-            publication["publication_hash"] = _local_publication_hash(publication, self._local_original)
+
+            publication["publication_hash"] = _local_publication_hash(
+                publication, self._local_original
+            )
             store("bootstrap", self._bootstrap_id, promoted)
             store("original", task, original)
             store("pool", task, pool)
             store("retry", task, retry_raw)
-            store("publication", task, self._local_envelope("visual.owner.publication.local.v1", publication, decision, transaction))
+            store(
+                "publication",
+                task,
+                self._local_envelope(
+                    "visual.owner.publication.local.v1", publication, decision, transaction
+                ),
+            )
             store("checkpoint", checkpoint.checkpoint_id, checkpoint)
             result_category = "publication"
         else:
@@ -824,179 +1105,340 @@ class VisualWorkerRuntime:
         final = self._local_commit(scope, updates, transaction)
         value = final[result_category]["value"]
         if name == "transition_visual_bootstrap_if_current":
-            return VisualBootstrapTransitionResult(VisualBootstrapRecord.from_payload(value), "NEW_COMMIT")
+            return VisualBootstrapTransitionResult(
+                VisualBootstrapRecord.from_payload(value), "NEW_COMMIT"
+            )
         if result_category == "publication":
             return VisualOwnerPublicationRecord.from_payload(value)
         return VisualBootstrapRecord.from_payload(value)
 
     def _local_adopt(self, robot_state):
-        from cloud_edge_robot_arm.repositories.event_autonomy.visual_bootstrap import compile_local_bootstrap_original
+        from cloud_edge_robot_arm.repositories.event_autonomy.visual_bootstrap import (
+            compile_local_bootstrap_original,
+        )
         from cloud_edge_robot_arm.edge.recovery.lifecycle import LocalRetryBudgetRecord
-        from cloud_edge_robot_arm.vision.local_temporal import _hash, _history_state_hash, semantic_projection
+        from cloud_edge_robot_arm.vision.local_temporal import (
+            _hash,
+            _history_state_hash,
+            semantic_projection,
+        )
 
         self.check_active(robot_state)
         if self.is_adopted:
             return self.original.contract, self.publication
         pre = self.bootstrap
-        original = compile_local_bootstrap_original(pre, plan_id=self.source.plan_id, robot_id=self.source.robot_id)
+        original = compile_local_bootstrap_original(
+            pre, plan_id=self.source.plan_id, robot_id=self.source.robot_id
+        )
         contract, state = original.contract, pre.local_state
         limits = state.limits
-        retry_body = {"budget_id": "bootstrap-retry-" + self._bootstrap_id[:32], "task_id": contract.task_id,
-                      "per_step_retry_limit": max(step.retry_limit for step in contract.steps),
-                      "per_skill_retry_limit": contract.failure_policy.local_retry_limit,
-                      "task_total_retry_limit": limits.max_retries, "retry_count_used": 0,
-                      "task_retry_count": 0, "step_retry_counts": {}, "skill_retry_counts": {},
-                      "event_retry_counts": {}, "retry_cooldown_ms": 0, "retry_backoff_policy": "NONE",
-                      "effective_retry_limit": limits.max_retries, "remaining_retries": state.remaining_retries,
-                      "scene_version": contract.scene_version}
+        retry_body = {
+            "budget_id": "bootstrap-retry-" + self._bootstrap_id[:32],
+            "task_id": contract.task_id,
+            "per_step_retry_limit": max(step.retry_limit for step in contract.steps),
+            "per_skill_retry_limit": contract.failure_policy.local_retry_limit,
+            "task_total_retry_limit": limits.max_retries,
+            "retry_count_used": 0,
+            "task_retry_count": 0,
+            "step_retry_counts": {},
+            "skill_retry_counts": {},
+            "event_retry_counts": {},
+            "retry_cooldown_ms": 0,
+            "retry_backoff_policy": "NONE",
+            "effective_retry_limit": limits.max_retries,
+            "remaining_retries": state.remaining_retries,
+            "scene_version": contract.scene_version,
+        }
         # A pool is a result/evidence envelope; its live commit evidence is added
         # by the real coordinator, before decoding or persistence.
         now = datetime.now(UTC)
         checkpoint = ExecutionCheckpoint(
-            checkpoint_id="visual-initial-" + self._bootstrap_id[:32], task_id=contract.task_id,
-            plan_id=original.identity.plan_id, robot_id=original.identity.robot_id,
-            plan_version=contract.plan_version, command_seq=contract.command_seq, scene_version=contract.scene_version,
-            current_step_id=contract.steps[0].step_id, pending_step_ids=[step.step_id for step in contract.steps],
-            robot_state=robot_state.model_dump(mode="json"), created_at=now, updated_at=now)
-        checkpoint = checkpoint.model_copy(update={"checkpoint_hash": checkpoint_digest(checkpoint)})
-        body = {"scope": "BOOTSTRAP_SOURCE_ONLY", "bootstrap_id": self._bootstrap_id,
-                "definition_hash": _hash(pre.to_payload()["payload"]["definition"]),
-                "expected_record_hash": _history_state_hash(pre._tag, pre.semantic, self._local_original),
-                "event_key": "worker-adopt-" + str(pre.revision), "original": original.to_payload(),
-                "robot_state": robot_state.model_dump(mode="json")}
-        promotion = VisualBootstrapPromotionInput.from_payload(self._local_envelope(
-            "visual.bootstrap.promotion.local.v1", body))
+            checkpoint_id="visual-initial-" + self._bootstrap_id[:32],
+            task_id=contract.task_id,
+            plan_id=original.identity.plan_id,
+            robot_id=original.identity.robot_id,
+            plan_version=contract.plan_version,
+            command_seq=contract.command_seq,
+            scene_version=contract.scene_version,
+            current_step_id=contract.steps[0].step_id,
+            pending_step_ids=[step.step_id for step in contract.steps],
+            robot_state=robot_state.model_dump(mode="json"),
+            created_at=now,
+            updated_at=now,
+        )
+        checkpoint = checkpoint.model_copy(
+            update={"checkpoint_hash": checkpoint_digest(checkpoint)}
+        )
+        body = {
+            "scope": "BOOTSTRAP_SOURCE_ONLY",
+            "bootstrap_id": self._bootstrap_id,
+            "definition_hash": _hash(pre.to_payload()["payload"]["definition"]),
+            "expected_record_hash": _history_state_hash(
+                pre._tag, pre.semantic, self._local_original
+            ),
+            "event_key": "worker-adopt-" + str(pre.revision),
+            "original": original.to_payload(),
+            "robot_state": robot_state.model_dump(mode="json"),
+        }
+        promotion = VisualBootstrapPromotionInput.from_payload(
+            self._local_envelope("visual.bootstrap.promotion.local.v1", body)
+        )
         operation_hash = _local_digest(promotion)
-        with self._local_publication_scope(operation_id=body["event_key"], operation_sha256=operation_hash) as scope:
-            decision, transaction = self._local_transaction(scope, promotion._tag, pre.revision,
-                _hash({"schema_version": "visual.local-history-operation.v1", "request": semantic_projection(promotion.to_payload())}))
-            retry = LocalRetryBudgetRecord.from_payload(self._local_envelope(
-                "recovery.retry-budget.local.v1", retry_body, decision, transaction))
+        with self._local_publication_scope(
+            operation_id=body["event_key"], operation_sha256=operation_hash
+        ) as scope:
+            decision, transaction = self._local_transaction(
+                scope,
+                promotion._tag,
+                pre.revision,
+                _hash(
+                    {
+                        "schema_version": "visual.local-history-operation.v1",
+                        "request": semantic_projection(promotion.to_payload()),
+                    }
+                ),
+            )
+            retry = LocalRetryBudgetRecord.from_payload(
+                self._local_envelope(
+                    "recovery.retry-budget.local.v1", retry_body, decision, transaction
+                )
+            )
             publication = self.source.event_repository.initialize_visual_owner_if_absent(
-                original, checkpoint, state, retry, bootstrap_promotion=promotion)
+                original, checkpoint, state, retry, bootstrap_promotion=promotion
+            )
         self._can_capture_effects = True
         return contract, publication
 
     def _local_generic_mutate(self, scope, name, args, kwargs):
         from cloud_edge_robot_arm.contracts.models import (
-            EdgeEvent, LocalReplanningRequest, ReplanApplyRecord, PendingMessage, MessageStatus,
+            EdgeEvent,
+            LocalReplanningRequest,
+            ReplanApplyRecord,
+            PendingMessage,
+            MessageStatus,
         )
         from cloud_edge_robot_arm.edge.recovery.lifecycle import RecoveryRecord
-        from cloud_edge_robot_arm.repositories.event_autonomy.protocol import local_get_unlocked, local_value
-        from cloud_edge_robot_arm.vision.local_temporal import _hash, _initial_history_state, _history_state_hash
+        from cloud_edge_robot_arm.repositories.event_autonomy.protocol import (
+            local_get_unlocked,
+            local_value,
+        )
+        from cloud_edge_robot_arm.vision.local_temporal import (
+            _hash,
+            _initial_history_state,
+            _history_state_hash,
+        )
 
         task, events = self._local_task_id, self.source.event_repository
         if name == "route_visual_verification_if_current":
             from cloud_edge_robot_arm.repositories.event_autonomy.visual_verification import (
-                derive_local_route, VisualVerificationRouteWriteResult, LocalVisualEffectCompletion,
+                derive_local_route,
+                VisualVerificationRouteWriteResult,
+                LocalVisualEffectCompletion,
             )
+
             request = kwargs["request"]
-            prior = VisualOwnerPublicationRecord.from_payload(local_get_unlocked(events, "publication", task))
+            prior = VisualOwnerPublicationRecord.from_payload(
+                local_get_unlocked(events, "publication", task)
+            )
             if local_get_unlocked(events, "route-source", request.source_key()) is not None:
-                raise RuntimeError("historical route source cannot repeat a debit or issue a fresh capture handle")
-            if (request.event_key != scope.operation_id or _local_digest(request) != scope.operation_sha256
-                    or prior.transaction.to_payload()["phase"] != "COMPLETE"
-                    or request.semantic["publication"] != prior.to_payload()):
+                raise RuntimeError(
+                    "historical route source cannot repeat a debit or issue a fresh capture handle"
+                )
+            if (
+                request.event_key != scope.operation_id
+                or _local_digest(request) != scope.operation_sha256
+                or prior.transaction.to_payload()["phase"] != "COMPLETE"
+                or request.semantic["publication"] != prior.to_payload()
+            ):
                 raise RuntimeError("route current locked source/operation differs")
             if request.semantic["phase"] in {"AFTER_EFFECT", "POST_HOLD", "TERMINAL"}:
-                completion = LocalVisualEffectCompletion.from_payload(request.semantic["completion"])
+                completion = LocalVisualEffectCompletion.from_payload(
+                    request.semantic["completion"]
+                )
                 if self._returned_effects.get(completion.digest()) != completion.to_json():
-                    raise RuntimeError("route requires this live owner's actual returned effect source")
-            decision, transaction = self._local_transaction(scope, "visual.verification.route.local.v1",
-                                                            prior.owner_revision, scope.operation_sha256)
+                    raise RuntimeError(
+                        "route requires this live owner's actual returned effect source"
+                    )
+            decision, transaction = self._local_transaction(
+                scope,
+                "visual.verification.route.local.v1",
+                prior.owner_revision,
+                scope.operation_sha256,
+            )
             record = derive_local_route(request, self.original, prior, decision, transaction)
-            updates = {"route": {"key": digest([task, request.event_key]), "value": record.to_payload()},
-                       "route-source": {"key": request.source_key(), "value": record.to_payload()},
-                       "pool": {"key": task, "value": record.semantic["after_verification_budget"]},
-                       "publication": {"key": task, "value": record.semantic["produced_publication"]}}
+            updates = {
+                "route": {"key": digest([task, request.event_key]), "value": record.to_payload()},
+                "route-source": {"key": request.source_key(), "value": record.to_payload()},
+                "pool": {"key": task, "value": record.semantic["after_verification_budget"]},
+                "publication": {"key": task, "value": record.semantic["produced_publication"]},
+            }
             final = self._local_commit(scope, updates, transaction)
             return VisualVerificationRouteWriteResult(
-                VisualVerificationRouteRecord.from_json(json.dumps(final["route"]["value"])), "NEW_COMMIT")
+                VisualVerificationRouteRecord.from_json(json.dumps(final["route"]["value"])),
+                "NEW_COMMIT",
+            )
         if name == "publish_visual_boundary_if_current":
             from cloud_edge_robot_arm.vision.local_temporal import _local_publication_hash
             from cloud_edge_robot_arm.repositories.event_autonomy.protocol import local_value
 
             source = {"method": name, "args": local_value(args), "kwargs": local_value(kwargs)}
-            current = VisualOwnerPublicationRecord.from_payload(local_get_unlocked(events, "publication", task))
+            current = VisualOwnerPublicationRecord.from_payload(
+                local_get_unlocked(events, "publication", task)
+            )
             binding, checkpoint = kwargs["grounding"], kwargs["checkpoint"]
             if binding is None:
                 return self._local_complete_boundary(scope, kwargs, current, source)
-            if (scope.operation_sha256 != _local_digest(source) or type(binding) is not LocalStepGroundingBinding
-                    or binding.transaction.to_payload()["phase"] != "COMPLETE"
-                    or current.transaction.to_payload()["phase"] != "COMPLETE"
-                    or kwargs["task_id"] != task or kwargs["owner_epoch"] != current.identity.owner_epoch
-                    or kwargs["expected_owner_revision"] != current.owner_revision
-                    or kwargs["expected_contract_hash"] != current.contract_hash
-                    or kwargs["expected_checkpoint_hash"] != current.checkpoint.checkpoint_hash
-                    or binding.owner_revision != current.owner_revision
-                    or binding.state_generation != current.state_generation + 1
-                    or kwargs["state_generation"] != binding.state_generation
-                    or binding.source_checkpoint_hash != current.checkpoint.checkpoint_hash
-                    or binding.original_plan_hash != self.original.digest()
-                    or binding.current_identity != current.identity
-                    or binding.original_requirements.digest() != self.original.requirements[checkpoint.current_step_id].digest()
-                    or checkpoint.checkpoint_hash != checkpoint_digest(checkpoint)):
+            if (
+                scope.operation_sha256 != _local_digest(source)
+                or type(binding) is not LocalStepGroundingBinding
+                or binding.transaction.to_payload()["phase"] != "COMPLETE"
+                or current.transaction.to_payload()["phase"] != "COMPLETE"
+                or kwargs["task_id"] != task
+                or kwargs["owner_epoch"] != current.identity.owner_epoch
+                or kwargs["expected_owner_revision"] != current.owner_revision
+                or kwargs["expected_contract_hash"] != current.contract_hash
+                or kwargs["expected_checkpoint_hash"] != current.checkpoint.checkpoint_hash
+                or binding.owner_revision != current.owner_revision
+                or binding.state_generation != current.state_generation + 1
+                or kwargs["state_generation"] != binding.state_generation
+                or binding.source_checkpoint_hash != current.checkpoint.checkpoint_hash
+                or binding.original_plan_hash != self.original.digest()
+                or binding.current_identity != current.identity
+                or binding.original_requirements.digest()
+                != self.original.requirements[checkpoint.current_step_id].digest()
+                or checkpoint.checkpoint_hash != checkpoint_digest(checkpoint)
+            ):
                 raise ValueError("grounding publication exact original/current CAS differs")
             expected = current.checkpoint.model_dump(mode="json")
             actual = checkpoint.model_dump(mode="json")
-            for key in ("checkpoint_id", "updated_at", "robot_state", "safety_state", "checkpoint_hash"):
-                expected.pop(key); actual.pop(key)
-            if actual != expected or _check_observation(self._last_observation, "grounding",
-                    max_age_s=binding.original_requirements.ordinary_ttl_s) is not True:
+            for key in (
+                "checkpoint_id",
+                "updated_at",
+                "robot_state",
+                "safety_state",
+                "checkpoint_hash",
+            ):
+                expected.pop(key)
+                actual.pop(key)
+            if (
+                actual != expected
+                or _check_observation(
+                    self._last_observation,
+                    "grounding",
+                    max_age_s=binding.original_requirements.ordinary_ttl_s,
+                )
+                is not True
+            ):
                 raise ValueError("grounding cannot replace current checkpoint/policy/window")
-            decision, transaction = self._local_transaction(scope, "visual.owner.publication.local.v1",
-                                                            current.owner_revision, scope.operation_sha256)
+            decision, transaction = self._local_transaction(
+                scope,
+                "visual.owner.publication.local.v1",
+                current.owner_revision,
+                scope.operation_sha256,
+            )
             body = current.semantic
-            body.update(owner_revision=current.owner_revision + 1, state_generation=binding.state_generation,
-                        source_owner_revision=current.owner_revision, checkpoint=checkpoint.model_dump(mode="json"),
-                        grounding=binding.to_payload(), operation_hash=scope.operation_sha256)
+            body.update(
+                owner_revision=current.owner_revision + 1,
+                state_generation=binding.state_generation,
+                source_owner_revision=current.owner_revision,
+                checkpoint=checkpoint.model_dump(mode="json"),
+                grounding=binding.to_payload(),
+                operation_hash=scope.operation_sha256,
+            )
             body["publication_hash"] = _local_publication_hash(body, self._local_original)
             transaction["event_record_hash"] = body["publication_hash"]
-            value = self._local_envelope("visual.owner.publication.local.v1", body, decision, transaction)
-            updates = {"publication": {"key": task, "value": value},
-                       "checkpoint": {"key": checkpoint.checkpoint_id, "value": checkpoint.model_dump(mode="json")}}
+            value = self._local_envelope(
+                "visual.owner.publication.local.v1", body, decision, transaction
+            )
+            updates = {
+                "publication": {"key": task, "value": value},
+                "checkpoint": {
+                    "key": checkpoint.checkpoint_id,
+                    "value": checkpoint.model_dump(mode="json"),
+                },
+            }
             final = self._local_commit(scope, updates, transaction)
             return VisualOwnerPublicationRecord.from_payload(final["publication"]["value"])
         if name == "transition_visual_supervision_if_current":
-            from cloud_edge_robot_arm.repositories.event_autonomy.visual_supervision import derive_local_supervision
+            from cloud_edge_robot_arm.repositories.event_autonomy.visual_supervision import (
+                derive_local_supervision,
+            )
             from cloud_edge_robot_arm.vision.local_temporal import semantic_projection
 
             request = kwargs["request"]
             body = request.semantic
-            current = VisualSupervisionRecord.from_payload(local_get_unlocked(events, "supervision", task))
-            if (body["event_key"] != scope.operation_id or _local_digest(request) != scope.operation_sha256
-                    or current.transaction.to_payload()["phase"] != "COMPLETE"
-                    or body["publication"] != local_get_unlocked(events, "publication", task)
-                    or body["original"] != local_get_unlocked(events, "original", task)):
-                raise RuntimeError("private supervision current publication/operation source differs")
+            current = VisualSupervisionRecord.from_payload(
+                local_get_unlocked(events, "supervision", task)
+            )
+            if (
+                body["event_key"] != scope.operation_id
+                or _local_digest(request) != scope.operation_sha256
+                or current.transaction.to_payload()["phase"] != "COMPLETE"
+                or body["publication"] != local_get_unlocked(events, "publication", task)
+                or body["original"] != local_get_unlocked(events, "original", task)
+            ):
+                raise RuntimeError(
+                    "private supervision current publication/operation source differs"
+                )
             if body["kind"] in {"COMPLETE_CAPTURE", "COMPLETE_PLAN"}:
                 from cloud_edge_robot_arm.vision.operational_windows import _event_token
+
                 identifier = self._operational_completed.get(body["claim_id"])
                 window = self._operational_owner._windows.get(identifier)
                 expected = "capture" if body["kind"] == "COMPLETE_CAPTURE" else "supervision"
-                if (window is None or window.kind != expected or self._operational_owner.check(
-                        identifier, after=_event_token(self._operational_owner, window.event)).status != "VALID"):
-                    raise RuntimeError("supervision completion lacks actual original owned effect receipt")
-            operation = _hash({"schema_version": "visual.local-history-operation.v1",
-                               "request": semantic_projection(request.to_payload())})
-            decision, transaction = self._local_transaction(scope, request._tag, current.revision, operation)
+                if (
+                    window is None
+                    or window.kind != expected
+                    or self._operational_owner.check(
+                        identifier, after=_event_token(self._operational_owner, window.event)
+                    ).status
+                    != "VALID"
+                ):
+                    raise RuntimeError(
+                        "supervision completion lacks actual original owned effect receipt"
+                    )
+            operation = _hash(
+                {
+                    "schema_version": "visual.local-history-operation.v1",
+                    "request": semantic_projection(request.to_payload()),
+                }
+            )
+            decision, transaction = self._local_transaction(
+                scope, request._tag, current.revision, operation
+            )
             result = derive_local_supervision(current, request, decision, transaction)
             updates = {"supervision": {"key": task, "value": result.record.to_payload()}}
             final = self._local_commit(scope, updates, transaction)
             return VisualSupervisionTransitionResult(
-                VisualSupervisionRecord.from_payload(final["supervision"]["value"]), result.claim_id, "NEW_COMMIT")
+                VisualSupervisionRecord.from_payload(final["supervision"]["value"]),
+                result.claim_id,
+                "NEW_COMMIT",
+            )
         if name == "initialize_visual_supervision_if_absent":
             definition = args[0]
-            if (_local_digest(definition) != scope.operation_sha256
-                    or definition.local_time.to_payload() != self._local_original
-                    or definition.original.to_payload() != local_get_unlocked(events, "original", task)
-                    or definition.to_payload()["payload"]["publication"] != local_get_unlocked(events, "publication", task)):
-                raise ValueError("private supervision definition/current publication source differs")
-            decision, transaction = self._local_transaction(scope, definition._tag, 0, scope.operation_sha256)
-            body = _initial_history_state(definition.to_payload(), self._local_original, bootstrap=False)
+            if (
+                _local_digest(definition) != scope.operation_sha256
+                or definition.local_time.to_payload() != self._local_original
+                or definition.original.to_payload() != local_get_unlocked(events, "original", task)
+                or definition.to_payload()["payload"]["publication"]
+                != local_get_unlocked(events, "publication", task)
+            ):
+                raise ValueError(
+                    "private supervision definition/current publication source differs"
+                )
+            decision, transaction = self._local_transaction(
+                scope, definition._tag, 0, scope.operation_sha256
+            )
+            body = _initial_history_state(
+                definition.to_payload(), self._local_original, bootstrap=False
+            )
             transaction["event_revision"] = 0
-            transaction["event_record_hash"] = _history_state_hash("visual.supervision.record.local.v1", body, self._local_original)
-            value = self._local_envelope("visual.supervision.record.local.v1", body, decision, transaction)
+            transaction["event_record_hash"] = _history_state_hash(
+                "visual.supervision.record.local.v1", body, self._local_original
+            )
+            value = self._local_envelope(
+                "visual.supervision.record.local.v1", body, decision, transaction
+            )
             updates = {"supervision": {"key": task, "value": value}}
             final = self._local_commit(scope, updates, transaction)
             return VisualSupervisionRecord.from_payload(final["supervision"]["value"])
@@ -1015,28 +1457,51 @@ class VisualWorkerRuntime:
             item = args[0]
             if type(item) is not model or item.task_id != task:
                 raise ValueError("private operational writer requires the exact current task model")
-            publication = VisualOwnerPublicationRecord.from_payload(local_get_unlocked(events, "publication", task))
+            publication = VisualOwnerPublicationRecord.from_payload(
+                local_get_unlocked(events, "publication", task)
+            )
             contract = self.original.contract
             if name == "initialize_recovery_if_absent":
-                if (item.state != "DETECTED" or item.revision != 0
-                        or item.task_budget_revision != publication.verification_budget_history.revision
-                        or local_value(item.budget_state) != publication.verification_budget_history.state.to_payload()
-                        or item.checkpoint_hash != publication.checkpoint.checkpoint_hash
-                        or item.payload_hash != publication.contract_hash
-                        or local_get_unlocked(events, "event", item.event_id) is None):
-                    raise ValueError("private detected recovery cannot replace/refill original sources")
+                if (
+                    item.state != "DETECTED"
+                    or item.revision != 0
+                    or item.task_budget_revision != publication.verification_budget_history.revision
+                    or local_value(item.budget_state)
+                    != publication.verification_budget_history.state.to_payload()
+                    or item.checkpoint_hash != publication.checkpoint.checkpoint_hash
+                    or item.payload_hash != publication.contract_hash
+                    or local_get_unlocked(events, "event", item.event_id) is None
+                ):
+                    raise ValueError(
+                        "private detected recovery cannot replace/refill original sources"
+                    )
                 value = RecoveryRecord.from_payload(item.to_payload())
             else:
                 value = model.model_validate(item.model_dump(mode="json"))
-            if name == "save_event" and (value.plan_version, value.command_seq) != (contract.plan_version, contract.command_seq):
+            if name == "save_event" and (value.plan_version, value.command_seq) != (
+                contract.plan_version,
+                contract.command_seq,
+            ):
                 raise ValueError("private event current task version differs")
-            if name == "save_replan_request" and (value.current_plan_version, value.current_command_seq) != (contract.plan_version, contract.command_seq):
+            if name == "save_replan_request" and (
+                value.current_plan_version,
+                value.current_command_seq,
+            ) != (contract.plan_version, contract.command_seq):
                 raise ValueError("private replan source version differs")
-            if name == "save_replan_apply_record" and (value.previous_plan_version, value.previous_command_seq,
-                                                       value.checkpoint_hash) != (contract.plan_version, contract.command_seq,
-                                                                                 publication.checkpoint.checkpoint_hash):
+            if name == "save_replan_apply_record" and (
+                value.previous_plan_version,
+                value.previous_command_seq,
+                value.checkpoint_hash,
+            ) != (
+                contract.plan_version,
+                contract.command_seq,
+                publication.checkpoint.checkpoint_hash,
+            ):
                 raise ValueError("private replan audit current checkpoint source differs")
-            if name == "enqueue_outbox" and local_get_unlocked(events, "replan", value.request_id) is None:
+            if (
+                name == "enqueue_outbox"
+                and local_get_unlocked(events, "replan", value.request_id) is None
+            ):
                 raise ValueError("private outbox source request absent")
             key = getattr(value, key_field)
             raw = local_value(value)
@@ -1046,21 +1511,34 @@ class VisualWorkerRuntime:
         elif name == "claim_outbox_message":
             category, model = "outbox", PendingMessage
             if type(events) is SQLiteEventAutonomyRepository:
-                rows = events._conn.execute("SELECT record_key,value_json FROM visual_local_tasks_v1 "
-                                            "WHERE category='outbox' AND task_id=? ORDER BY record_key", (task,)).fetchall()
+                rows = events._conn.execute(
+                    "SELECT record_key,value_json FROM visual_local_tasks_v1 "
+                    "WHERE category='outbox' AND task_id=? ORDER BY record_key",
+                    (task,),
+                ).fetchall()
                 candidates = [(row["record_key"], json.loads(row["value_json"])) for row in rows]
             else:
-                candidates = [(key, json.loads(raw)) for (kind, key), raw in events._local_tasks.items()
-                              if kind == "outbox" and json.loads(raw)["task_id"] == task]
-            selected = [(key, raw) for key, raw in candidates
-                        if raw["status"] == MessageStatus.PENDING.value and raw.get("next_retry_at") is None]
+                candidates = [
+                    (key, json.loads(raw))
+                    for (kind, key), raw in events._local_tasks.items()
+                    if kind == "outbox" and json.loads(raw)["task_id"] == task
+                ]
+            selected = [
+                (key, raw)
+                for key, raw in candidates
+                if raw["status"] == MessageStatus.PENDING.value and raw.get("next_retry_at") is None
+            ]
             if not selected:
                 return None
             key, raw = selected[0]
-            value = PendingMessage.model_validate(raw).model_copy(update={"status": MessageStatus.SENDING}, deep=True)
+            value = PendingMessage.model_validate(raw).model_copy(
+                update={"status": MessageStatus.SENDING}, deep=True
+            )
             raw = value.model_dump(mode="json")
         else:
-            raise RuntimeError("this operational writer requires a separately supported private transition; public/legacy authority rejected")
+            raise RuntimeError(
+                "this operational writer requires a separately supported private transition; public/legacy authority rejected"
+            )
         decision, transaction = self._local_transaction(scope, name, 0, scope.operation_sha256)
         transaction["event_record_hash"] = _hash(raw)
         final = self._local_commit(scope, {category: {"key": key, "value": raw}}, transaction)
@@ -1077,16 +1555,23 @@ class VisualWorkerRuntime:
         existing = self.source.event_repository.get_visual_supervision(self._local_task_id)
         if existing is not None:
             return existing
-        body = {"scope": "SUPERVISION_SOURCE_ONLY", "original": self.original.to_payload(),
-                "publication": self.supervision_source_publication.to_payload(),
-                "task_timeout_s": self.source.task_timeout_s, "supervision_period_s": period_s,
-                "model_snapshot_hash": self.bootstrap.definition.model_snapshot_hash,
-                "role_bundle": self.role_binding.bundle.evidence(),
-                "job_configuration_hash": self._frozen_job_configuration_hash}
-        definition = VisualSupervisionDefinition.from_payload(self._local_envelope(
-            "visual.supervision.definition.local.v1", body))
-        with self._local_publication_scope(operation_id="supervision-init:" + self._local_task_id,
-                                           operation_sha256=_local_digest(definition)):
+        body = {
+            "scope": "SUPERVISION_SOURCE_ONLY",
+            "original": self.original.to_payload(),
+            "publication": self.supervision_source_publication.to_payload(),
+            "task_timeout_s": self.source.task_timeout_s,
+            "supervision_period_s": period_s,
+            "model_snapshot_hash": self.bootstrap.definition.model_snapshot_hash,
+            "role_bundle": self.role_binding.bundle.evidence(),
+            "job_configuration_hash": self._frozen_job_configuration_hash,
+        }
+        definition = VisualSupervisionDefinition.from_payload(
+            self._local_envelope("visual.supervision.definition.local.v1", body)
+        )
+        with self._local_publication_scope(
+            operation_id="supervision-init:" + self._local_task_id,
+            operation_sha256=_local_digest(definition),
+        ):
             return self.source.event_repository.initialize_visual_supervision_if_absent(definition)
 
     def _local_complete_boundary(self, scope, arguments, current, source):
@@ -1095,14 +1580,17 @@ class VisualWorkerRuntime:
 
         checkpoint, original = arguments["checkpoint"], self.original
         step_id = current.checkpoint.current_step_id
-        if (scope.operation_sha256 != _local_digest(source) or arguments["task_id"] != self._local_task_id
-                or arguments["owner_epoch"] != current.identity.owner_epoch
-                or arguments["expected_owner_revision"] != current.owner_revision
-                or arguments["expected_contract_hash"] != current.contract_hash
-                or arguments["expected_checkpoint_hash"] != current.checkpoint.checkpoint_hash
-                or arguments["state_generation"] != current.state_generation + 1
-                or current.transaction.to_payload()["phase"] != "COMPLETE"
-                or checkpoint.checkpoint_hash != checkpoint_digest(checkpoint)):
+        if (
+            scope.operation_sha256 != _local_digest(source)
+            or arguments["task_id"] != self._local_task_id
+            or arguments["owner_epoch"] != current.identity.owner_epoch
+            or arguments["expected_owner_revision"] != current.owner_revision
+            or arguments["expected_contract_hash"] != current.contract_hash
+            or arguments["expected_checkpoint_hash"] != current.checkpoint.checkpoint_hash
+            or arguments["state_generation"] != current.state_generation + 1
+            or current.transaction.to_payload()["phase"] != "COMPLETE"
+            or checkpoint.checkpoint_hash != checkpoint_digest(checkpoint)
+        ):
             raise RuntimeError("local completion current source/CAS differs")
         required = {"AFTER_EFFECT"}
         if original.requirements[step_id].original_step.skill == SkillName.LIFT:
@@ -1112,46 +1600,80 @@ class VisualWorkerRuntime:
         completions, attempts = set(), set()
         for phase in required:
             event_key = self._phase_receipts.get((step_id, phase))
-            raw = local_get_unlocked(self.source.event_repository, "route", digest([self._local_task_id, event_key]))
+            raw = local_get_unlocked(
+                self.source.event_repository, "route", digest([self._local_task_id, event_key])
+            )
             if raw is None:
                 raise RuntimeError("local completion requires every stored canonical phase")
             record = VisualVerificationRouteRecord.from_json(json.dumps(raw))
             incoming = record.semantic["input"]["payload"]
             completion = incoming["completion"]
-            if (record.route != "CONTINUE" or incoming["phase"] != phase or incoming["step_id"] != step_id
-                    or incoming["original"] != original.to_payload() or completion is None
-                    or incoming["online"]["context_hash"] != current.checkpoint.checkpoint_hash
-                    or record.transaction.to_payload()["phase"] != "COMPLETE"):
+            if (
+                record.route != "CONTINUE"
+                or incoming["phase"] != phase
+                or incoming["step_id"] != step_id
+                or incoming["original"] != original.to_payload()
+                or completion is None
+                or incoming["online"]["context_hash"] != current.checkpoint.checkpoint_hash
+                or record.transaction.to_payload()["phase"] != "COMPLETE"
+            ):
                 raise RuntimeError("local completion canonical phase current source differs")
             effect = VisualEffectCompletion.from_payload(completion)
             if self._returned_effects.get(effect.digest()) != effect.to_json():
                 raise RuntimeError("local completion lost the actual returned effect source")
-            completions.add(effect.digest()); attempts.add(effect.attempt)
+            completions.add(effect.digest())
+            attempts.add(effect.attempt)
         if len(completions) != 1 or len(attempts) != 1:
             raise RuntimeError("local canonical phases bind different effect attempts")
         done = [*current.checkpoint.completed_step_ids, step_id]
-        pending = [step.step_id for step in original.contract.steps[len(done):]]
+        pending = [step.step_id for step in original.contract.steps[len(done) :]]
         expected = current.checkpoint.model_dump(mode="json")
-        expected.update(completed_step_ids=done, pending_step_ids=pending, current_step_index=len(done),
-            current_step_id=pending[0] if pending else "", last_successful_step_id=step_id,
+        expected.update(
+            completed_step_ids=done,
+            pending_step_ids=pending,
+            current_step_index=len(done),
+            current_step_id=pending[0] if pending else "",
+            last_successful_step_id=step_id,
             step_attempts={**current.checkpoint.step_attempts, step_id: next(iter(attempts))},
-            execution_state="STEP_SUCCEEDED" if pending else "COMPLETED")
+            execution_state="STEP_SUCCEEDED" if pending else "COMPLETED",
+        )
         actual = checkpoint.model_dump(mode="json")
         for name in ("checkpoint_id", "updated_at", "robot_state", "checkpoint_hash"):
-            expected.pop(name); actual.pop(name)
+            expected.pop(name)
+            actual.pop(name)
         if actual != expected:
             raise RuntimeError("local completion cannot skip/change original checkpoint prefix")
-        decision, transaction = self._local_transaction(scope, "visual.owner.publication.local.v1",
-                                                        current.owner_revision, scope.operation_sha256)
+        decision, transaction = self._local_transaction(
+            scope,
+            "visual.owner.publication.local.v1",
+            current.owner_revision,
+            scope.operation_sha256,
+        )
         body = current.semantic
-        body.update(owner_revision=current.owner_revision + 1, state_generation=current.state_generation + 1,
-                    source_owner_revision=current.owner_revision, checkpoint=checkpoint.model_dump(mode="json"),
-                    grounding=None, operation_hash=scope.operation_sha256)
+        body.update(
+            owner_revision=current.owner_revision + 1,
+            state_generation=current.state_generation + 1,
+            source_owner_revision=current.owner_revision,
+            checkpoint=checkpoint.model_dump(mode="json"),
+            grounding=None,
+            operation_hash=scope.operation_sha256,
+        )
         body["publication_hash"] = _local_publication_hash(body, self._local_original)
         transaction["event_record_hash"] = body["publication_hash"]
-        value = self._local_envelope("visual.owner.publication.local.v1", body, decision, transaction)
-        final = self._local_commit(scope, {"publication": {"key": self._local_task_id, "value": value},
-            "checkpoint": {"key": checkpoint.checkpoint_id, "value": checkpoint.model_dump(mode="json")}}, transaction)
+        value = self._local_envelope(
+            "visual.owner.publication.local.v1", body, decision, transaction
+        )
+        final = self._local_commit(
+            scope,
+            {
+                "publication": {"key": self._local_task_id, "value": value},
+                "checkpoint": {
+                    "key": checkpoint.checkpoint_id,
+                    "value": checkpoint.model_dump(mode="json"),
+                },
+            },
+            transaction,
+        )
         return VisualOwnerPublicationRecord.from_payload(final["publication"]["value"])
 
     def _local_bind_grounding(self, body, observation):
@@ -1162,24 +1684,36 @@ class VisualWorkerRuntime:
         if sys._getframe(1).f_code is not bind_step_grounding.__code__:
             raise RuntimeError("grounding must retain the complete deterministic producer checks")
         publication = self.publication
-        if (body["original_plan_hash"] != self.original.digest()
-                or body["owner_revision"] != publication.owner_revision
-                or body["state_generation"] != publication.state_generation + 1
-                or body["source_checkpoint_hash"] != publication.checkpoint.checkpoint_hash
-                or self._last_observation is None
-                or observation.model_dump(mode="json") != self._last_observation.model_dump(mode="json")):
+        if (
+            body["original_plan_hash"] != self.original.digest()
+            or body["owner_revision"] != publication.owner_revision
+            or body["state_generation"] != publication.state_generation + 1
+            or body["source_checkpoint_hash"] != publication.checkpoint.checkpoint_hash
+            or self._last_observation is None
+            or observation.model_dump(mode="json") != self._last_observation.model_dump(mode="json")
+        ):
             raise RuntimeError("grounding actual current publication/frame source differs")
         requirement = self.original.requirements[publication.checkpoint.current_step_id]
-        ttl = min(requirement.ordinary_ttl_s,
-                  *(condition.tolerances.get("max_age_s", 5.0)
-                    for condition in (*requirement.preconditions, *requirement.postconditions)))
-        _bind_observation_policy(self._operational_owner, observation, "grounding", ttl,
-                                 {"requirement": requirement.to_payload()})
+        ttl = min(
+            requirement.ordinary_ttl_s,
+            *(
+                condition.tolerances.get("max_age_s", 5.0)
+                for condition in (*requirement.preconditions, *requirement.postconditions)
+            ),
+        )
+        _bind_observation_policy(
+            self._operational_owner,
+            observation,
+            "grounding",
+            ttl,
+            {"requirement": requirement.to_payload()},
+        )
         if _check_observation(observation, "grounding", max_age_s=ttl) is not True:
             raise RuntimeError("grounding original acquisition window unavailable")
         operation = digest(["worker-grounding-binding", body])
-        with self._local_publication_scope(operation_id="grounding-bind:" + operation,
-                                           operation_sha256=operation) as scope:
+        with self._local_publication_scope(
+            operation_id="grounding-bind:" + operation, operation_sha256=operation
+        ) as scope:
             if self.publication.digest() != publication.digest():
                 raise RuntimeError("grounding publication changed after both locks")
             existing = local_get_unlocked(self.source.event_repository, "grounding", operation)
@@ -1188,36 +1722,52 @@ class VisualWorkerRuntime:
                 if prior.semantic != body or prior.transaction.to_payload()["phase"] != "COMPLETE":
                     raise RuntimeError("grounding historical source is changed or incomplete")
                 return prior
-            decision, transaction = self._local_transaction(scope, "visual.owner.grounding.local.v1",
-                                                            publication.owner_revision, operation)
+            decision, transaction = self._local_transaction(
+                scope, "visual.owner.grounding.local.v1", publication.owner_revision, operation
+            )
             transaction["event_record_hash"] = _hash(body)
-            binding = LocalStepGroundingBinding.from_payload(self._local_envelope(
-                "visual.owner.grounding.local.v1", body, decision, transaction))
-            final = self._local_commit(scope, {"grounding": {"key": operation, "value": binding.to_payload()}}, transaction)
+            binding = LocalStepGroundingBinding.from_payload(
+                self._local_envelope("visual.owner.grounding.local.v1", body, decision, transaction)
+            )
+            final = self._local_commit(
+                scope, {"grounding": {"key": operation, "value": binding.to_payload()}}, transaction
+            )
             return LocalStepGroundingBinding.from_payload(final["grounding"]["value"])
 
     def begin_effect_source(self, contract, step, robot_state):
         """Record local causality around the existing native executor, never admit it."""
         from cloud_edge_robot_arm.vision.execution import _VisualEpisode
+
         if not self._local_mode or sys._getframe(1).f_code is not _VisualEpisode.execute.__code__:
             raise RuntimeError("only the existing local episode can record an effect source")
         self.check_active(robot_state)
         current, original = self.publication, self.original
         binding = current.grounding
-        if binding is None or binding.grounded_step.model_dump(mode="json") != step.model_dump(mode="json"):
+        if binding is None or binding.grounded_step.model_dump(mode="json") != step.model_dump(
+            mode="json"
+        ):
             raise RuntimeError("effect source lacks the actual current deterministic grounding")
         expected = original.contract.model_dump(mode="json")
-        expected["steps"] = [step.model_dump(mode="json") if row["step_id"] == step.step_id else row
-                             for row in expected["steps"]]
+        expected["steps"] = [
+            step.model_dump(mode="json") if row["step_id"] == step.step_id else row
+            for row in expected["steps"]
+        ]
         if contract.model_dump(mode="json") != expected:
             raise RuntimeError("effect source complete native payload differs from original")
-        if _check_observation(self._last_observation, "grounding",
-                max_age_s=binding.original_requirements.ordinary_ttl_s) is not True:
+        if (
+            _check_observation(
+                self._last_observation,
+                "grounding",
+                max_age_s=binding.original_requirements.ordinary_ttl_s,
+            )
+            is not True
+        ):
             raise RuntimeError("effect source original grounding acquisition expired")
         handle = object()
         operation = digest(["effect-source", current.digest(), step.step_id])
-        with self._local_publication_scope(operation_id="effect-source-start:" + operation,
-                                           operation_sha256=operation):
+        with self._local_publication_scope(
+            operation_id="effect-source-start:" + operation, operation_sha256=operation
+        ):
             if self.publication.digest() != current.digest():
                 raise RuntimeError("effect source publication changed after both locks")
             token = self._operational_owner._clock.begin_event("ACTUAL_EXECUTOR_SOURCE")
@@ -1229,8 +1779,11 @@ class VisualWorkerRuntime:
 
     def complete_effect_source(self, handle, completion, robot_state):
         from cloud_edge_robot_arm.vision.execution import _VisualEpisode
-        from cloud_edge_robot_arm.repositories.event_autonomy.visual_verification import LocalVisualEffectCompletion
+        from cloud_edge_robot_arm.repositories.event_autonomy.visual_verification import (
+            LocalVisualEffectCompletion,
+        )
         from cloud_edge_robot_arm.vision.local_temporal import _hash
+
         if not self._local_mode or sys._getframe(1).f_code is not _VisualEpisode.execute.__code__:
             raise RuntimeError("only the existing local episode can complete an effect source")
         token, publication_hash, payload_hash = self._local_effect_sources.pop(handle)
@@ -1238,30 +1791,56 @@ class VisualWorkerRuntime:
         self.check_active(robot_state)
         source = completion.to_payload()
         current = self.publication
-        if (current.digest() != publication_hash or source["execution_payload_hash"] != payload_hash
-                or source["source_checkpoint_hash"] != current.checkpoint.checkpoint_hash
-                or source["task_id"] != current.identity.task_id
-                or source["step_id"] != current.checkpoint.current_step_id
-                or source["before_observation_id"] != self._last_observation.observation_id):
+        if (
+            current.digest() != publication_hash
+            or source["execution_payload_hash"] != payload_hash
+            or source["source_checkpoint_hash"] != current.checkpoint.checkpoint_hash
+            or source["task_id"] != current.identity.task_id
+            or source["step_id"] != current.checkpoint.current_step_id
+            or source["before_observation_id"] != self._last_observation.observation_id
+        ):
             raise RuntimeError("actual returned effect differs from original recorded source")
-        body = {name: value for name, value in source.items()
-                if name not in {"schema_version", "started_at", "returned_at"}}
+        body = {
+            name: value
+            for name, value in source.items()
+            if name not in {"schema_version", "started_at", "returned_at"}
+        }
         operation = digest(["effect-source-return", body])
-        with self._local_publication_scope(operation_id="effect-source-return:" + operation,
-                                           operation_sha256=operation) as scope:
+        with self._local_publication_scope(
+            operation_id="effect-source-return:" + operation, operation_sha256=operation
+        ) as scope:
             if self.publication.digest() != publication_hash:
                 raise RuntimeError("actual effect publication changed after both locks")
-            decision, transaction = self._local_transaction(scope, "visual.verification.effect-completion.local.v1",
-                                                            current.owner_revision, operation)
+            decision, transaction = self._local_transaction(
+                scope,
+                "visual.verification.effect-completion.local.v1",
+                current.owner_revision,
+                operation,
+            )
             transaction["event_record_hash"] = _hash(body)
-            value = self._local_envelope("visual.verification.effect-completion.local.v1", body, decision, transaction)
-            final = self._local_commit(scope, {"effect": {"key": operation, "value": value}}, transaction)
+            value = self._local_envelope(
+                "visual.verification.effect-completion.local.v1", body, decision, transaction
+            )
+            final = self._local_commit(
+                scope, {"effect": {"key": operation, "value": value}}, transaction
+            )
             result = LocalVisualEffectCompletion.from_payload(final["effect"]["value"])
             self._returned_effects[result.digest()] = result.to_json()
             return result
 
-    def _local_supervision_transition(self, kind, robot_state, *, cursor, claim=None,
-            observation=None, context=None, decision=None, wait_duration_s=None, wait_elapsed_s=None):
+    def _local_supervision_transition(
+        self,
+        kind,
+        robot_state,
+        *,
+        cursor,
+        claim=None,
+        observation=None,
+        context=None,
+        decision=None,
+        wait_duration_s=None,
+        wait_elapsed_s=None,
+    ):
         from cloud_edge_robot_arm.vision.local_temporal import _history_state_hash
 
         self.check_active(robot_state)
@@ -1272,26 +1851,43 @@ class VisualWorkerRuntime:
         publication = self.supervision_source_publication
         if claim is not None and publication.digest() != claim.publication_hash:
             raise RuntimeError("supervision claim current publication changed")
-        body = {"scope": "SUPERVISION_SOURCE_ONLY", "task_id": self.episode_id,
-                "definition_hash": digest(record.semantic["definition"]), "expected_revision": record.revision,
-                "expected_record_hash": _history_state_hash(record._tag, record.semantic, self._local_original),
-                "original": self.original.to_payload(), "publication": publication.to_payload(),
-                "robot_state": robot_state.model_dump(mode="json"),
-                "step_id": publication.checkpoint.current_step_id, "cursor": cursor, "kind": kind,
-                "event_key": digest(["worker-supervision", record.definition.digest(), kind, cursor]),
-                "model_snapshot_hash": self.bootstrap.definition.model_snapshot_hash,
-                "role_bundle": self.role_binding.bundle.evidence(),
-                "claim_id": None if claim is None else claim.claim_id,
-                "observation": None if observation is None else observation.model_dump(mode="json"),
-                "context": None if context is None else context.model_dump(mode="json"),
-                "decision": None if decision is None else decision.model_dump(mode="json"),
-                "wait_duration_s": wait_duration_s, "wait_elapsed_s": wait_elapsed_s}
-        request = VisualSupervisionTransitionInput.from_payload(self._local_envelope(
-            "visual.supervision.transition.local.v1", body))
-        with self._local_publication_scope(operation_id=body["event_key"], operation_sha256=_local_digest(request)):
-            result = self.source.event_repository.transition_visual_supervision_if_current(request=request)
+        body = {
+            "scope": "SUPERVISION_SOURCE_ONLY",
+            "task_id": self.episode_id,
+            "definition_hash": digest(record.semantic["definition"]),
+            "expected_revision": record.revision,
+            "expected_record_hash": _history_state_hash(
+                record._tag, record.semantic, self._local_original
+            ),
+            "original": self.original.to_payload(),
+            "publication": publication.to_payload(),
+            "robot_state": robot_state.model_dump(mode="json"),
+            "step_id": publication.checkpoint.current_step_id,
+            "cursor": cursor,
+            "kind": kind,
+            "event_key": digest(["worker-supervision", record.definition.digest(), kind, cursor]),
+            "model_snapshot_hash": self.bootstrap.definition.model_snapshot_hash,
+            "role_bundle": self.role_binding.bundle.evidence(),
+            "claim_id": None if claim is None else claim.claim_id,
+            "observation": None if observation is None else observation.model_dump(mode="json"),
+            "context": None if context is None else context.model_dump(mode="json"),
+            "decision": None if decision is None else decision.model_dump(mode="json"),
+            "wait_duration_s": wait_duration_s,
+            "wait_elapsed_s": wait_elapsed_s,
+        }
+        request = VisualSupervisionTransitionInput.from_payload(
+            self._local_envelope("visual.supervision.transition.local.v1", body)
+        )
+        with self._local_publication_scope(
+            operation_id=body["event_key"], operation_sha256=_local_digest(request)
+        ):
+            result = self.source.event_repository.transition_visual_supervision_if_current(
+                request=request
+            )
         if result is None or result.write_disposition != "NEW_COMMIT":
-            raise _VisualSupervisionCommitRejected("supervision historical/stale claim cannot repeat effect")
+            raise _VisualSupervisionCommitRejected(
+                "supervision historical/stale claim cannot repeat effect"
+            )
         self.check_active(robot_state)
         self._check_optional_sources()
         return result
@@ -1341,8 +1937,11 @@ class VisualWorkerRuntime:
             if hasattr(self, "_local_original"):
                 current = _local_scope_for(self.source.event_repository)
                 if current is not None:
-                    owner._check_local_locked(current.view, purpose=current.operation_id,
-                                              operation_sha256=current.operation_sha256)
+                    owner._check_local_locked(
+                        current.view,
+                        purpose=current.operation_id,
+                        operation_sha256=current.operation_sha256,
+                    )
                     return self._local_session.evaluate_locked(current.view)
                 with self._local_publication_scope(
                     operation_id="runtime-read:" + self.source.job_id,
@@ -1352,7 +1951,9 @@ class VisualWorkerRuntime:
             owner._check_app_live()
             session = owner._startup.worker._operational_lease_session
             with self.source.job_repository._local_read_scope(
-                session, job_id=self.source.job_id, purpose="runtime-read",
+                session,
+                job_id=self.source.job_id,
+                purpose="runtime-read",
                 operation_sha256=digest(["runtime-read", self.source.job_id]),
             ) as view:
                 observed = session.evaluate_locked(view)
@@ -1400,55 +2001,82 @@ class VisualWorkerRuntime:
         """Pure projection of the retained original HARD_OPEN duration intersection."""
         if type(configured) is not VerificationBudget or not isinstance(reference, Mapping):
             raise ValueError("concrete original verification configuration and reference required")
-        if (reference.get("schema_version") != "simulation.operational-window.local.v1"
-                or reference.get("kind") != "bootstrap"
-                or reference.get("kind_policy") != "HARD_ORIGINAL_TASK_LIFECYCLE"
-                or reference.get("budget_semantics") != "HARD_OPEN"
-                or reference.get("deadline_semantics") != "HARD_OPEN"
-                or reference.get("origin_domain") != "ORIGINAL_TASK_D"
-                or reference.get("lease_deadline_domain") != "SEPARATE_D_LEASE_DECISION"
-                or reference.get("live_authority") != "NOT_EXPORTED"
-                or reference.get("parents") != [] or reference.get("age_constraints") != []):
+        if (
+            reference.get("schema_version") != "simulation.operational-window.local.v1"
+            or reference.get("kind") != "bootstrap"
+            or reference.get("kind_policy") != "HARD_ORIGINAL_TASK_LIFECYCLE"
+            or reference.get("budget_semantics") != "HARD_OPEN"
+            or reference.get("deadline_semantics") != "HARD_OPEN"
+            or reference.get("origin_domain") != "ORIGINAL_TASK_D"
+            or reference.get("lease_deadline_domain") != "SEPARATE_D_LEASE_DECISION"
+            or reference.get("live_authority") != "NOT_EXPORTED"
+            or reference.get("parents") != []
+            or reference.get("age_constraints") != []
+        ):
             raise ValueError("original local hard task reference required")
         origin = reference.get("task_origin_event_id")
         domain, hard = reference.get("domain"), reference.get("hard_deadlines")
-        if (type(origin) is not str or not origin or reference.get("event_id") != origin
-                or type(domain) is not dict or not domain or type(hard) is not list or len(hard) != 2):
+        if (
+            type(origin) is not str
+            or not origin
+            or reference.get("event_id") != origin
+            or type(domain) is not dict
+            or not domain
+            or type(hard) is not list
+            or len(hard) != 2
+        ):
             raise ValueError("complete original same-domain task obligations required")
         budgets, origins, identifiers, deadlines = [], [], set(), []
         for row in hard:
-            if (type(row) is not dict
-                    or set(row) != {"origin_event_id", "source_id", "budget_ns", "deadline_ns", "end_exclusive"}
-                    or row["origin_event_id"] != origin or row["end_exclusive"] is not True
-                    or type(row["source_id"]) is not str or not row["source_id"]
-                    or row["source_id"] in identifiers
-                    or type(row["budget_ns"]) is not int or row["budget_ns"] <= 0
-                    or type(row["deadline_ns"]) is not int or row["deadline_ns"] < row["budget_ns"]):
+            if (
+                type(row) is not dict
+                or set(row)
+                != {"origin_event_id", "source_id", "budget_ns", "deadline_ns", "end_exclusive"}
+                or row["origin_event_id"] != origin
+                or row["end_exclusive"] is not True
+                or type(row["source_id"]) is not str
+                or not row["source_id"]
+                or row["source_id"] in identifiers
+                or type(row["budget_ns"]) is not int
+                or row["budget_ns"] <= 0
+                or type(row["deadline_ns"]) is not int
+                or row["deadline_ns"] < row["budget_ns"]
+            ):
                 raise ValueError("exact positive original hard budget rows required")
             identifiers.add(row["source_id"])
             budgets.append(row["budget_ns"])
             deadlines.append(row["deadline_ns"])
             origins.append(row["deadline_ns"] - row["budget_ns"])
         upper = reference.get("effective_upper")
-        if (len(set(origins)) != 1 or type(reference.get("budget_ns")) is not int
-                or reference["budget_ns"] <= 0 or reference["budget_ns"] not in budgets
-                or type(reference.get("deadline_ns")) is not int or reference["deadline_ns"] != min(deadlines)
-                or type(upper) is not dict or set(upper) != {"value_ns", "inclusive"}
-                or type(upper["value_ns"]) is not int or upper["value_ns"] != min(deadlines)
-                or upper["inclusive"] is not False):
+        if (
+            len(set(origins)) != 1
+            or type(reference.get("budget_ns")) is not int
+            or reference["budget_ns"] <= 0
+            or reference["budget_ns"] not in budgets
+            or type(reference.get("deadline_ns")) is not int
+            or reference["deadline_ns"] != min(deadlines)
+            or type(upper) is not dict
+            or set(upper) != {"value_ns", "inclusive"}
+            or type(upper["value_ns"]) is not int
+            or upper["value_ns"] != min(deadlines)
+            or upper["inclusive"] is not False
+        ):
             raise ValueError("same-origin original hard intersection required")
         bound = min(min(budgets), _seconds_ns(configured.deadline_s))
         duration = configured.deadline_s
         scale = Decimal(1_000_000_000)
         if Decimal(str(duration)) * scale > bound or int(duration * 1_000_000_000) > bound:
             duration = float(Decimal(bound) / scale)
-            if (Decimal(str(duration)) * scale > bound
-                    or int(duration * 1_000_000_000) > bound):
+            if Decimal(str(duration)) * scale > bound or int(duration * 1_000_000_000) > bound:
                 duration = math.nextafter(duration, 0.0)
-        if (type(duration) not in {int, float} or not math.isfinite(duration) or duration <= 0
-                or Decimal(str(duration)) * scale > bound
-                or int(duration * 1_000_000_000) > bound
-                or int((Decimal(str(duration)) * scale).to_integral_value(rounding=ROUND_FLOOR)) <= 0):
+        if (
+            type(duration) not in {int, float}
+            or not math.isfinite(duration)
+            or duration <= 0
+            or Decimal(str(duration)) * scale > bound
+            or int(duration * 1_000_000_000) > bound
+            or int((Decimal(str(duration)) * scale).to_integral_value(rounding=ROUND_FLOOR)) <= 0
+        ):
             raise ValueError("original hard intersection has no conservative supported duration")
         return VerificationBudget(
             max_reobservations=configured.max_reobservations,
@@ -1469,23 +2097,36 @@ class VisualWorkerRuntime:
         capabilities = policy.get("capabilities")
         if local_definition:
             owner = self._operational_owner
-            if (not self._local_mode or type(owner) is not OperationalWindowOwner
-                    or owner._closed or owner._startup.mode != "LOCAL_TEMPORAL_PUBLICATION_V1"):
+            if (
+                not self._local_mode
+                or type(owner) is not OperationalWindowOwner
+                or owner._closed
+                or owner._startup.mode != "LOCAL_TEMPORAL_PUBLICATION_V1"
+            ):
                 raise ValueError("registered local definition provenance required")
             startup = owner._startup
             registered = _LOCAL_ORIGINALS.get(owner)
-            if (registered is None or registered != _json(owner._local_original)
-                    or registered != _json(self._local_original)
-                    or _OWNERS.get(startup.worker) is not owner
-                    or startup.thread_id != threading.get_ident()
-                    or startup.binding is not binding or startup.worker.visual_role_binding is not binding
-                    or startup.repository is not self.source.job_repository
-                    or startup.worker.repository is not startup.repository
-                    or startup.worker.active_job_id != startup.job_id
-                    or startup.worker._frozen_operational_time_mode != startup.mode
-                    or self._local_session is not startup.worker._operational_lease_session
-                    or (self.source.job_id, self.source.run_id, self.source.worker_id, self.source.lease_id)
-                    != (startup.job_id, startup.run_id, startup.worker.worker_id, startup.lease_id)):
+            if (
+                registered is None
+                or registered != _json(owner._local_original)
+                or registered != _json(self._local_original)
+                or _OWNERS.get(startup.worker) is not owner
+                or startup.thread_id != threading.get_ident()
+                or startup.binding is not binding
+                or startup.worker.visual_role_binding is not binding
+                or startup.repository is not self.source.job_repository
+                or startup.worker.repository is not startup.repository
+                or startup.worker.active_job_id != startup.job_id
+                or startup.worker._frozen_operational_time_mode != startup.mode
+                or self._local_session is not startup.worker._operational_lease_session
+                or (
+                    self.source.job_id,
+                    self.source.run_id,
+                    self.source.worker_id,
+                    self.source.lease_id,
+                )
+                != (startup.job_id, startup.run_id, startup.worker.worker_id, startup.lease_id)
+            ):
                 raise ValueError("immutable local owner/runtime/startup description differs")
             original = json.loads(registered)
             reference = original["verification_reference"]
@@ -1494,30 +2135,58 @@ class VisualWorkerRuntime:
                 raise ValueError("complete original role verification policy required")
             configured = VerificationBudget(**raw_limits)
             expected = self._local_definition_limits(configured, reference)
-            if (reference != original["task_reference"] or reference != original["recovery_reference"]
-                    or reference["domain"] != original["app_domain"]
-                    or reference["task_origin_event_id"] != original["task_origin_event_id"]
-                    or original["task_origin_event_id"] != owner.task_origin_token.event_identity
-                    or reference["episode_id"] != self._local_task_id
-                    or reference["source_hashes"] != original["source_hashes"]
-                    or original["source_hashes"] != dict(self.source.source_hashes)
-                    or reference["source_identity"] != owner._source_identity
-                    or (reference["job_id"], reference["run_id"], reference["worker_id"],
-                        reference["lease_id"], reference["attempt"], reference["fencing"])
-                    != (startup.job_id, startup.run_id, startup.worker.worker_id,
-                        startup.lease_id, startup.attempt, str(startup.acquired_at))
-                    or (original["lease_identity"]["job_id"], original["lease_identity"]["run_id"],
-                        original["lease_identity"]["worker_id"], original["lease_identity"]["lease_id"],
-                        original["lease_identity"]["attempt"], original["lease_identity"]["epoch"])
-                    != (startup.job_id, startup.run_id, startup.worker.worker_id,
-                        startup.lease_id, startup.attempt, self._local_session.epoch)
-                    or _seconds_ns(self.source.task_timeout_s) != startup.task_ns
-                    or _seconds_ns(configured.deadline_s) != startup.verification_ns
-                    or reference["budget_ns"] != startup.task_ns
-                    or {row["source_id"]: row["budget_ns"] for row in reference["hard_deadlines"]}
-                    != {startup.job_source + ":task": startup.task_ns,
-                        startup.binding_hash + ":verification": startup.verification_ns}
-                    or asdict(limits) != asdict(expected)):
+            if (
+                reference != original["task_reference"]
+                or reference != original["recovery_reference"]
+                or reference["domain"] != original["app_domain"]
+                or reference["task_origin_event_id"] != original["task_origin_event_id"]
+                or original["task_origin_event_id"] != owner.task_origin_token.event_identity
+                or reference["episode_id"] != self._local_task_id
+                or reference["source_hashes"] != original["source_hashes"]
+                or original["source_hashes"] != dict(self.source.source_hashes)
+                or reference["source_identity"] != owner._source_identity
+                or (
+                    reference["job_id"],
+                    reference["run_id"],
+                    reference["worker_id"],
+                    reference["lease_id"],
+                    reference["attempt"],
+                    reference["fencing"],
+                )
+                != (
+                    startup.job_id,
+                    startup.run_id,
+                    startup.worker.worker_id,
+                    startup.lease_id,
+                    startup.attempt,
+                    str(startup.acquired_at),
+                )
+                or (
+                    original["lease_identity"]["job_id"],
+                    original["lease_identity"]["run_id"],
+                    original["lease_identity"]["worker_id"],
+                    original["lease_identity"]["lease_id"],
+                    original["lease_identity"]["attempt"],
+                    original["lease_identity"]["epoch"],
+                )
+                != (
+                    startup.job_id,
+                    startup.run_id,
+                    startup.worker.worker_id,
+                    startup.lease_id,
+                    startup.attempt,
+                    self._local_session.epoch,
+                )
+                or _seconds_ns(self.source.task_timeout_s) != startup.task_ns
+                or _seconds_ns(configured.deadline_s) != startup.verification_ns
+                or reference["budget_ns"] != startup.task_ns
+                or {row["source_id"]: row["budget_ns"] for row in reference["hard_deadlines"]}
+                != {
+                    startup.job_source + ":task": startup.task_ns,
+                    startup.binding_hash + ":verification": startup.verification_ns,
+                }
+                or asdict(limits) != asdict(expected)
+            ):
                 raise ValueError("local definition limits/original obligations changed")
         elif policy["verification_budget"] != asdict(limits):
             raise ValueError("original verification limits differ from role policy")
@@ -1586,8 +2255,11 @@ class VisualWorkerRuntime:
     @property
     def verification_state(self) -> VerificationBudgetState:
         if self._local_mode:
-            return (self.supervision_source_publication.verification_budget_history.state
-                    if self.is_adopted else self.bootstrap.local_state)
+            return (
+                self.supervision_source_publication.verification_budget_history.state
+                if self.is_adopted
+                else self.bootstrap.local_state
+            )
         return (
             self.supervision_source_publication.verification_budget.state
             if self.is_adopted
@@ -1597,9 +2269,10 @@ class VisualWorkerRuntime:
     def check_active(self, robot_state: RobotState) -> WorkerLeaseObservation:
         lease = self._read_lease()
         owner = self._operational_owner
-        if owner is not None and owner.check(
-            owner.task_window, after=owner.task_origin_token
-        ).status != "VALID":
+        if (
+            owner is not None
+            and owner.check(owner.task_window, after=owner.task_origin_token).status != "VALID"
+        ):
             raise RuntimeError("original operational task/verification window unavailable")
         record = self.bootstrap
         definition = record.definition
@@ -1618,7 +2291,9 @@ class VisualWorkerRuntime:
             # The role check can span a concurrent update to this record.
             record = self.bootstrap
             if record.definition.digest() != definition.digest():
-                raise RuntimeError("visual bootstrap original definition changed during role checks")
+                raise RuntimeError(
+                    "visual bootstrap original definition changed during role checks"
+                )
             terminal_reason = record.terminal_reason
             state = (
                 self.supervision_source_publication.verification_budget.state
@@ -1694,7 +2369,9 @@ class VisualWorkerRuntime:
     def _check_optional_sources(self) -> WorkerLeaseObservation:
         lease = self._read_lease()
         bootstrap = self.bootstrap
-        self._validate_role_sources(bootstrap.definition.verification_limits, local_definition=self._local_mode)
+        self._validate_role_sources(
+            bootstrap.definition.verification_limits, local_definition=self._local_mode
+        )
         self._runtime_option_sources()
         if self.source.event_repository.get_state(self.episode_id) in {
             "CANCELLED",
@@ -1705,7 +2382,8 @@ class VisualWorkerRuntime:
         } or any(
             event.severity == "CRITICAL" or event.event_type.value == "MANUAL_INTERRUPT"
             for event in (
-                self._local_events() if self._local_mode
+                self._local_events()
+                if self._local_mode
                 else self.source.event_repository.list_events(self.episode_id)
             )
         ):
@@ -1755,7 +2433,9 @@ class VisualWorkerRuntime:
         with self._lock:
             self.validates_wait_policy(robot_state)
             bootstrap = self.bootstrap
-            pending = (bootstrap.semantic if self._local_mode else bootstrap.to_payload())["pending"]
+            pending = (bootstrap.semantic if self._local_mode else bootstrap.to_payload())[
+                "pending"
+            ]
             if (
                 self._claims.get(claim_id) != "PLAN"
                 or self.is_adopted
@@ -1830,9 +2510,16 @@ class VisualWorkerRuntime:
     ) -> VisualSupervisionTransitionResult:
         if self._local_mode:
             return self._local_supervision_transition(
-                kind, robot_state, cursor=cursor, claim=claim, observation=observation,
-                context=context, decision=decision, wait_duration_s=wait_duration_s,
-                wait_elapsed_s=wait_elapsed_s)
+                kind,
+                robot_state,
+                cursor=cursor,
+                claim=claim,
+                observation=observation,
+                context=context,
+                decision=decision,
+                wait_duration_s=wait_duration_s,
+                wait_elapsed_s=wait_elapsed_s,
+            )
         lease = self.check_active(robot_state)
         self._check_optional_sources()
         record = self.source.event_repository.get_visual_supervision(self.episode_id)
@@ -1882,9 +2569,10 @@ class VisualWorkerRuntime:
         state = (payload["payload"] if self._local_mode else payload)["claims"][result.claim_id]
         publication, original = self.supervision_source_publication, self.original
         if (
-            (publication.semantic["publication_hash"] if self._local_mode else publication.digest()) != state["publication_hash"]
-            or original.digest() != result.record.definition.original.digest()
-        ):
+            publication.semantic["publication_hash"] if self._local_mode else publication.digest()
+        ) != state[
+            "publication_hash"
+        ] or original.digest() != result.record.definition.original.digest():
             raise RuntimeError("supervision/wait claim source changed after local commit")
         claim = VisualWorkerSupervisionClaim(
             json.dumps(
@@ -1946,8 +2634,11 @@ class VisualWorkerRuntime:
                 _register_observation(self._operational_owner, receipt, observation)
                 requirement = claim.original.requirements[claim.step_id]
                 _bind_observation_policy(
-                    self._operational_owner, observation, "supervision",
-                    requirement.ordinary_ttl_s, {"requirement": requirement.to_payload()},
+                    self._operational_owner,
+                    observation,
+                    "supervision",
+                    requirement.ordinary_ttl_s,
+                    {"requirement": requirement.to_payload()},
                 )
             self._supervision_handles[claim.claim_id] = ("CAPTURED", claim.digest())
             self._supervision_capture_data[claim.claim_id] = (
@@ -1991,25 +2682,38 @@ class VisualWorkerRuntime:
                 self._supervision_handles.get(frame.claim_id) != ("PLAN", frame.digest())
             ):
                 raise RuntimeError("supervisor source frame is not owned by this live coordinator")
-            if not self._local_mode or threading.get_ident() == self._operational_owner._startup.thread_id:
+            if (
+                not self._local_mode
+                or threading.get_ident() == self._operational_owner._startup.thread_id
+            ):
                 self._check_optional_sources()
             record = self.source.event_repository.get_visual_supervision(self.episode_id)
             claim = (
-                (record.semantic if self._local_mode else record.to_payload())["claims"].get(frame.claim_id)
-                if record is not None else None
+                (record.semantic if self._local_mode else record.to_payload())["claims"].get(
+                    frame.claim_id
+                )
+                if record is not None
+                else None
             )
             if (
                 record is None
                 or claim is None
                 or claim["status"] != "PLAN_PENDING"
-                or claim["publication_hash"] != (frame.claim.publication.semantic["publication_hash"]
-                                                 if self._local_mode else frame.publication_hash)
+                or claim["publication_hash"]
+                != (
+                    frame.claim.publication.semantic["publication_hash"]
+                    if self._local_mode
+                    else frame.publication_hash
+                )
                 or claim["observation"] != frame.observation.model_dump(mode="json")
                 or claim["context"] != frame.context.model_dump(mode="json")
             ):
                 raise RuntimeError("supervisor source claim is not exact durable PLAN_PENDING")
             self._assert_supervision_frame_current_source(frame, record)
-            if not self._local_mode or threading.get_ident() == self._operational_owner._startup.thread_id:
+            if (
+                not self._local_mode
+                or threading.get_ident() == self._operational_owner._startup.thread_id
+            ):
                 self._check_optional_sources()
             self._assert_supervision_frame_current_source(frame, record)
 
@@ -2032,8 +2736,12 @@ class VisualWorkerRuntime:
             or original.digest() != receipt_original.digest()
             or publication.original_plan_hash != receipt_original.digest()
             or record.definition.original.digest() != receipt_original.digest()
-            or (publication.verification_budget_history.state if self._local_mode
-                else publication.verification_budget.state).exhausted_reason is not None
+            or (
+                publication.verification_budget_history.state
+                if self._local_mode
+                else publication.verification_budget.state
+            ).exhausted_reason
+            is not None
             or source["model_snapshot_hash"] != self.bootstrap.definition.model_snapshot_hash
             or definition["model_snapshot_hash"] != source["model_snapshot_hash"]
             or definition["role_bundle"] != self.role_binding.bundle.evidence()
@@ -2086,15 +2794,22 @@ class VisualWorkerRuntime:
             original = frame.claim.original
             record = self.source.event_repository.get_visual_supervision(self.episode_id)
             claim = (
-                (record.semantic if self._local_mode else record.to_payload())["claims"].get(frame.claim_id)
-                if record is not None else None
+                (record.semantic if self._local_mode else record.to_payload())["claims"].get(
+                    frame.claim_id
+                )
+                if record is not None
+                else None
             )
             if (
                 record is None
                 or publication.digest() != frame.publication_hash
                 or publication.original_plan_hash != original.digest()
-                or (publication.verification_budget_history.state if self._local_mode
-                    else publication.verification_budget.state).exhausted_reason is not None
+                or (
+                    publication.verification_budget_history.state
+                    if self._local_mode
+                    else publication.verification_budget.state
+                ).exhausted_reason
+                is not None
                 or claim is None
                 or claim["status"] != "PLAN_PENDING"
                 or claim["observation"] != frame.observation.model_dump(mode="json")
@@ -2124,7 +2839,14 @@ class VisualWorkerRuntime:
             if record is None:
                 period, _ = self._runtime_option_sources()
                 record = self.initialize_supervision(period, robot_state)
-            cursor = int((record.semantic if self._local_mode else record.to_payload())["last_wait_cursor"]) + 1
+            cursor = (
+                int(
+                    (record.semantic if self._local_mode else record.to_payload())[
+                        "last_wait_cursor"
+                    ]
+                )
+                + 1
+            )
             result = self._supervision_transition(
                 "RESERVE_WAIT", robot_state, cursor=cursor, wait_duration_s=duration_s
             )
@@ -2159,17 +2881,29 @@ class VisualWorkerRuntime:
             current = self.bootstrap
             from cloud_edge_robot_arm.vision.local_temporal import _history_state_hash
 
-            body = {"scope": "BOOTSTRAP_SOURCE_ONLY", "bootstrap_id": self._bootstrap_id,
-                    "definition_hash": digest(current.to_payload()["payload"]["definition"]),
-                    "expected_record_hash": _history_state_hash(current._tag, current.semantic, self._local_original),
-                    "kind": kind, "event_key": f"worker-{kind.lower()}-{current.revision}",
-                    "robot_state": robot_state.model_dump(mode="json"), "claim_id": claim_id,
-                    "observation": None if observation is None else observation.model_dump(mode="json"),
-                    "draft": None if draft is None else draft.model_dump(mode="json")}
-            request = VisualBootstrapTransitionInput.from_payload(self._local_envelope(
-                "visual.bootstrap.transition.local.v1", body))
-            with self._local_publication_scope(operation_id=body["event_key"], operation_sha256=_local_digest(request)):
-                result = self.source.event_repository.transition_visual_bootstrap_if_current(request=request)
+            body = {
+                "scope": "BOOTSTRAP_SOURCE_ONLY",
+                "bootstrap_id": self._bootstrap_id,
+                "definition_hash": digest(current.to_payload()["payload"]["definition"]),
+                "expected_record_hash": _history_state_hash(
+                    current._tag, current.semantic, self._local_original
+                ),
+                "kind": kind,
+                "event_key": f"worker-{kind.lower()}-{current.revision}",
+                "robot_state": robot_state.model_dump(mode="json"),
+                "claim_id": claim_id,
+                "observation": None if observation is None else observation.model_dump(mode="json"),
+                "draft": None if draft is None else draft.model_dump(mode="json"),
+            }
+            request = VisualBootstrapTransitionInput.from_payload(
+                self._local_envelope("visual.bootstrap.transition.local.v1", body)
+            )
+            with self._local_publication_scope(
+                operation_id=body["event_key"], operation_sha256=_local_digest(request)
+            ):
+                result = self.source.event_repository.transition_visual_bootstrap_if_current(
+                    request=request
+                )
             if result.write_disposition != "NEW_COMMIT":
                 raise RuntimeError("historical source claim cannot replay an effect")
             return result.record
@@ -2233,8 +2967,13 @@ class VisualWorkerRuntime:
                 now = datetime.now(UTC)
                 if type(observation) is not RGBDObservation or (
                     observation.episode_id != self.episode_id
-                    or (not self._local_mode and (not claimed_at <= observation.captured_at <= now
-                                                  or observation.captured_at <= before.captured_at))
+                    or (
+                        not self._local_mode
+                        and (
+                            not claimed_at <= observation.captured_at <= now
+                            or observation.captured_at <= before.captured_at
+                        )
+                    )
                     or observation.frame_id == before.frame_id
                     or camera_source_descriptor_sha256(observation)
                     != camera_source_descriptor_sha256(before)
@@ -2242,7 +2981,10 @@ class VisualWorkerRuntime:
                         self._last_observation is not None
                         and (
                             observation.frame_id == self._last_observation.frame_id
-                            or (not self._local_mode and observation.captured_at <= self._last_observation.captured_at)
+                            or (
+                                not self._local_mode
+                                and observation.captured_at <= self._last_observation.captured_at
+                            )
                         )
                     )
                 ):
@@ -2374,15 +3116,19 @@ class VisualWorkerRuntime:
                     *(spec.tolerances.get("max_age_s", 5.0) for spec in specs),
                 )
                 _bind_observation_policy(
-                    self._operational_owner, online.observation, "condition", ttl,
+                    self._operational_owner,
+                    online.observation,
+                    "condition",
+                    ttl,
                     {"requirement": requirement.to_payload()},
                 )
                 reference = _reference_for_observation(
                     online.observation, "condition", max_age_s=ttl
                 )
-                if _operational_freshness(
-                    replace(online, operational_reference=reference), ttl
-                ) is not True:
+                if (
+                    _operational_freshness(replace(online, operational_reference=reference), ttl)
+                    is not True
+                ):
                     raise RuntimeError("original condition acquisition window unavailable")
             arguments = dict(
                 original=self.original,
@@ -2407,30 +3153,52 @@ class VisualWorkerRuntime:
             )
             if self._local_mode:
                 from cloud_edge_robot_arm.vision.local_temporal import _copy
-                body = {"scope": "SOURCE_ROUTE_ONLY", "original": self.original.to_payload(),
-                    "publication": publication.to_payload(), "online": {
+
+                body = {
+                    "scope": "SOURCE_ROUTE_ONLY",
+                    "original": self.original.to_payload(),
+                    "publication": publication.to_payload(),
+                    "online": {
                         "observation": online.observation.model_dump(mode="json"),
                         "robot_state": online.robot_state.model_dump(mode="json"),
-                        "visual_facts": _copy(online.visual_facts), "plan_version": online.plan_version,
-                        "command_seq": online.command_seq, "context_hash": online.context_hash},
-                    "step_id": step_id, "attempt": attempt, "phase": phase, "event_key": arguments["event_key"],
+                        "visual_facts": _copy(online.visual_facts),
+                        "plan_version": online.plan_version,
+                        "command_seq": online.command_seq,
+                        "context_hash": online.context_hash,
+                    },
+                    "step_id": step_id,
+                    "attempt": attempt,
+                    "phase": phase,
+                    "event_key": arguments["event_key"],
                     "execution_contract": execution_contract.model_dump(mode="json"),
                     "completion": None if completion is None else completion.to_payload(),
-                    "grounding_receipt": None if grounding_receipt is None else grounding_receipt.to_payload()}
-                request = VisualVerificationRouteInput.from_payload(self._local_envelope(
-                    "visual.verification.route-input.local.v1", body))
-                with self._local_publication_scope(operation_id=request.event_key, operation_sha256=_local_digest(request)):
-                    result = self.source.event_repository.route_visual_verification_if_current(request=request)
+                    "grounding_receipt": None
+                    if grounding_receipt is None
+                    else grounding_receipt.to_payload(),
+                }
+                request = VisualVerificationRouteInput.from_payload(
+                    self._local_envelope("visual.verification.route-input.local.v1", body)
+                )
+                with self._local_publication_scope(
+                    operation_id=request.event_key, operation_sha256=_local_digest(request)
+                ):
+                    result = self.source.event_repository.route_visual_verification_if_current(
+                        request=request
+                    )
             else:
                 request = VisualVerificationRouteInput(**arguments)
-                result = self.source.event_repository.route_visual_verification_if_current(request=request)
+                result = self.source.event_repository.route_visual_verification_if_current(
+                    request=request
+                )
             if result is None:
                 raise RuntimeError("ordinary worker source route is stale")
             typed_result = cast(VisualWorkerRouteResult, result)
             # STOP is a durable outcome, returned for owner logging; live cancellation
             # and source drift are still checked after publication without refilling.
             self._read_lease()
-            self._validate_role_sources(self.bootstrap.definition.verification_limits, local_definition=self._local_mode)
+            self._validate_role_sources(
+                self.bootstrap.definition.verification_limits, local_definition=self._local_mode
+            )
             if (
                 typed_result.write_disposition == "HISTORICAL_DUPLICATE"
                 and typed_result.record.route == "REOBSERVE"
@@ -2459,12 +3227,16 @@ class VisualWorkerRuntime:
         """Persist a current source binding; native and safety checks remain required."""
         with self._lock:
             self.check_active(robot_state)
-            if type(binding) is not (LocalStepGroundingBinding if self._local_mode else StepGroundingBinding):
+            if type(binding) is not (
+                LocalStepGroundingBinding if self._local_mode else StepGroundingBinding
+            ):
                 raise TypeError("complete concrete grounding binding required")
             current = self.publication
             if self._operational_owner is not None:
                 _bind_observation_policy(
-                    self._operational_owner, self._last_observation, "grounding",
+                    self._operational_owner,
+                    self._last_observation,
+                    "grounding",
                     binding.original_requirements.ordinary_ttl_s,
                     {"requirement": binding.original_requirements.to_payload()},
                 )
@@ -2472,9 +3244,11 @@ class VisualWorkerRuntime:
                     binding.observation_id != self._last_observation.observation_id
                     or binding.observation_checksum_sha256 != self._last_observation.checksum_sha256
                     or _check_observation(
-                        self._last_observation, "grounding",
+                        self._last_observation,
+                        "grounding",
                         max_age_s=binding.original_requirements.ordinary_ttl_s,
-                    ) is not True
+                    )
+                    is not True
                 ):
                     raise RuntimeError("original grounding acquisition window unavailable")
             checkpoint = current.checkpoint
@@ -2501,7 +3275,9 @@ class VisualWorkerRuntime:
                 task_id=current.identity.task_id,
                 owner_epoch=current.identity.owner_epoch,
                 expected_owner_revision=current.owner_revision,
-                expected_contract_hash=current.contract_hash if self._local_mode else current.to_payload()["contract_hash"],
+                expected_contract_hash=current.contract_hash
+                if self._local_mode
+                else current.to_payload()["contract_hash"],
                 expected_checkpoint_hash=current.checkpoint.checkpoint_hash,
                 checkpoint=checkpoint,
                 grounding=binding,
@@ -2509,13 +3285,24 @@ class VisualWorkerRuntime:
             )
             if self._local_mode:
                 from cloud_edge_robot_arm.repositories.event_autonomy.protocol import local_value
-                operation = _local_digest({"method": "publish_visual_boundary_if_current", "args": [],
-                                           "kwargs": local_value(arguments)})
-                with self._local_publication_scope(operation_id="grounding-publication:" + operation,
-                                                   operation_sha256=operation):
-                    published = self.source.event_repository.publish_visual_boundary_if_current(**arguments)
+
+                operation = _local_digest(
+                    {
+                        "method": "publish_visual_boundary_if_current",
+                        "args": [],
+                        "kwargs": local_value(arguments),
+                    }
+                )
+                with self._local_publication_scope(
+                    operation_id="grounding-publication:" + operation, operation_sha256=operation
+                ):
+                    published = self.source.event_repository.publish_visual_boundary_if_current(
+                        **arguments
+                    )
             else:
-                published = self.source.event_repository.publish_visual_boundary_if_current(**arguments)
+                published = self.source.event_repository.publish_visual_boundary_if_current(
+                    **arguments
+                )
             if published is None:
                 raise RuntimeError("grounding source is stale or differs from original policy")
             self.check_active(robot_state)
@@ -2536,22 +3323,35 @@ class VisualWorkerRuntime:
         """
         with self._lock:
             self.check_active(robot_state)
-            from cloud_edge_robot_arm.repositories.event_autonomy.visual_verification import LocalVisualEffectCompletion
-            if type(completion) is not (LocalVisualEffectCompletion if self._local_mode else VisualEffectCompletion) or not self._can_capture_effects:
+            from cloud_edge_robot_arm.repositories.event_autonomy.visual_verification import (
+                LocalVisualEffectCompletion,
+            )
+
+            if (
+                type(completion)
+                is not (LocalVisualEffectCompletion if self._local_mode else VisualEffectCompletion)
+                or not self._can_capture_effects
+            ):
                 raise RuntimeError("result capture requires this live owner and typed completion")
             if purpose not in {"AFTER_EFFECT", "POST_HOLD", "TERMINAL"}:
                 raise RuntimeError("registered effect capture purpose required")
             source = completion.semantic if self._local_mode else completion.to_payload()
             receipt = completion.digest()
             known_effect = self._returned_effects.get(receipt)
-            if (self._local_mode or purpose != "AFTER_EFFECT") and known_effect != completion.to_json():
+            if (
+                self._local_mode or purpose != "AFTER_EFFECT"
+            ) and known_effect != completion.to_json():
                 raise RuntimeError("later phase requires the owned returned effect source")
             current, original = self.supervision_source_publication, self.original
             result = SkillExecutionResult.model_validate_json(json.dumps(source["result"]))
             step_id = current.checkpoint.current_step_id
             requirement = original.requirements[step_id]
             execution = original.contract.model_dump(mode="json")
-            grounding = current.semantic["grounding"] if self._local_mode else current.to_payload()["grounding"]
+            grounding = (
+                current.semantic["grounding"]
+                if self._local_mode
+                else current.to_payload()["grounding"]
+            )
             if grounding is not None and self._local_mode:
                 grounding = grounding["payload"]
             if grounding is not None:
@@ -2559,10 +3359,14 @@ class VisualWorkerRuntime:
                     grounding["grounded_step"] if step["step_id"] == step_id else step
                     for step in execution["steps"]
                 ]
-                if not self._local_mode and purpose == "AFTER_EFFECT" and not (
-                    aware(datetime.fromisoformat(grounding["created_at"]))
-                    <= aware(datetime.fromisoformat(source["started_at"]))
-                    < aware(datetime.fromisoformat(grounding["valid_until"]))
+                if (
+                    not self._local_mode
+                    and purpose == "AFTER_EFFECT"
+                    and not (
+                        aware(datetime.fromisoformat(grounding["created_at"]))
+                        <= aware(datetime.fromisoformat(source["started_at"]))
+                        < aware(datetime.fromisoformat(grounding["valid_until"]))
+                    )
                 ):
                     raise RuntimeError(
                         "effect source did not start inside original grounding validity"
@@ -2600,11 +3404,16 @@ class VisualWorkerRuntime:
                     current.checkpoint.command_seq,
                 )
                 or not result.success
-                or (not self._local_mode and (not original.registered_at
-                <= aware(datetime.fromisoformat(source["started_at"]))
-                <= result.timestamp
-                <= aware(datetime.fromisoformat(source["returned_at"]))
-                <= now))
+                or (
+                    not self._local_mode
+                    and (
+                        not original.registered_at
+                        <= aware(datetime.fromisoformat(source["started_at"]))
+                        <= result.timestamp
+                        <= aware(datetime.fromisoformat(source["returned_at"]))
+                        <= now
+                    )
+                )
                 or self._last_observation is None
                 or (
                     purpose == "AFTER_EFFECT"
@@ -2677,7 +3486,9 @@ class VisualWorkerRuntime:
                 ):
                     raise RuntimeError("stored canonical phase differs from current original")
                 completion_hashes.add(digest(completion))
-                effect_attempt = completion["payload"]["attempt"] if self._local_mode else completion["attempt"]
+                effect_attempt = (
+                    completion["payload"]["attempt"] if self._local_mode else completion["attempt"]
+                )
             if len(completion_hashes) != 1:
                 raise RuntimeError("canonical phases bind different actual effect receipts")
             checkpoint = current.checkpoint
@@ -2709,7 +3520,9 @@ class VisualWorkerRuntime:
                 task_id=current.identity.task_id,
                 owner_epoch=current.identity.owner_epoch,
                 expected_owner_revision=current.owner_revision,
-                expected_contract_hash=current.contract_hash if self._local_mode else current.to_payload()["contract_hash"],
+                expected_contract_hash=current.contract_hash
+                if self._local_mode
+                else current.to_payload()["contract_hash"],
                 expected_checkpoint_hash=current.checkpoint.checkpoint_hash,
                 checkpoint=checkpoint,
                 grounding=None,
@@ -2717,13 +3530,24 @@ class VisualWorkerRuntime:
             )
             if self._local_mode:
                 from cloud_edge_robot_arm.repositories.event_autonomy.protocol import local_value
-                operation = _local_digest({"method": "publish_visual_boundary_if_current", "args": [],
-                                           "kwargs": local_value(arguments)})
-                with self._local_publication_scope(operation_id="step-completion:" + operation,
-                                                   operation_sha256=operation):
-                    result = self.source.event_repository.publish_visual_boundary_if_current(**arguments)
+
+                operation = _local_digest(
+                    {
+                        "method": "publish_visual_boundary_if_current",
+                        "args": [],
+                        "kwargs": local_value(arguments),
+                    }
+                )
+                with self._local_publication_scope(
+                    operation_id="step-completion:" + operation, operation_sha256=operation
+                ):
+                    result = self.source.event_repository.publish_visual_boundary_if_current(
+                        **arguments
+                    )
             else:
-                result = self.source.event_repository.publish_visual_boundary_if_current(**arguments)
+                result = self.source.event_repository.publish_visual_boundary_if_current(
+                    **arguments
+                )
             if result is None:
                 raise RuntimeError("canonical completion cursor publication is stale")
             self.check_active(robot_state)

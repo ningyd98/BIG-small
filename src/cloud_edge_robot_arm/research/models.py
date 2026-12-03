@@ -47,4 +47,3 @@ class RunProvenance(BaseModel):
     cohort: Literal["NEW_RESEARCH", "HISTORICAL"] = "NEW_RESEARCH"
     # Online consumption of labels or simulator truth invalidates the run.
     ground_truth_exposed_online: bool = False
-

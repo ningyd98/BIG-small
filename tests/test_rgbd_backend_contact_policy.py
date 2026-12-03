@@ -19,8 +19,14 @@ def _model_xml_with_distractor(position: str) -> str:
     body = ET.SubElement(world, "body", name="dataset_distractor_0", pos=position)
     ET.SubElement(body, "freejoint", name="dataset_distractor_0_free")
     ET.SubElement(
-        body, "geom", name="dataset_distractor_0_geom", type="box",
-        size="0.035 0.035 0.035", mass="0.08", contype="1", conaffinity="1",
+        body,
+        "geom",
+        name="dataset_distractor_0_geom",
+        type="box",
+        size="0.035 0.035 0.035",
+        mass="0.08",
+        contype="1",
+        conaffinity="1",
     )
     return ET.tostring(tree, encoding="unicode")
 
@@ -36,7 +42,8 @@ def test_real_mujoco_table_support_of_dataset_distractor_is_not_collision() -> N
         backend.step(steps=20)
         contacts = backend.get_contacts()
         support = [
-            contact for contact in contacts
+            contact
+            for contact in contacts
             if {contact.geom1, contact.geom2} == {"table", "dataset_distractor_0_geom"}
         ]
         assert support, "the actual MuJoCo distractor must touch the table"
@@ -59,9 +66,9 @@ def test_real_mujoco_object_distractor_collision_remains_illegal() -> None:
         backend.reset(PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=31))
         backend.step()
         collisions = [
-            contact for contact in backend.get_contacts()
-            if {contact.geom1, contact.geom2}
-            == {"object_geom", "dataset_distractor_0_geom"}
+            contact
+            for contact in backend.get_contacts()
+            if {contact.geom1, contact.geom2} == {"object_geom", "dataset_distractor_0_geom"}
         ]
         assert collisions, "the actual MuJoCo movable boxes must overlap"
         assert all(contact.illegal for contact in collisions)

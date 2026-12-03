@@ -502,9 +502,14 @@ def test_visible_top_surface_must_rise_above_local_support(
 
     monkeypatch.setattr(RGBDPlannerAdapter, "_post", staticmethod(fake_post))
     snapshot = ModelConfigSnapshot(
-        provider="ollama", model="qwen3.5:4b", endpoint="http://127.0.0.1:11434",
-        weight_digest="", quantization="UNKNOWN", image_size=(64, 64),
-        generation_parameters={"temperature": 0}, timeout_s=60,
+        provider="ollama",
+        model="qwen3.5:4b",
+        endpoint="http://127.0.0.1:11434",
+        weight_digest="",
+        quantization="UNKNOWN",
+        image_size=(64, 64),
+        generation_parameters={"temperature": 0},
+        timeout_s=60,
         grasp_profile="mujoco_upright_box_v1",
     )
     draft = RGBDPlannerAdapter(model_snapshot=snapshot).plan(

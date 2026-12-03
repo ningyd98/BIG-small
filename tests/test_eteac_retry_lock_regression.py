@@ -1,4 +1,5 @@
 """Bounded real-repository liveness and native MOCK queue regression."""
+
 from __future__ import annotations
 
 import faulthandler
@@ -27,8 +28,16 @@ def _save(path, value):
 def _run_child(case, backend, tmp_path, cap=8):
     evidence = Path(os.environ.get("R399_EVIDENCE_DIR", str(tmp_path)))
     prefix = evidence / f"child-{case}-{backend}"
-    argv = [sys.executable, "-B", "-u", str(Path(__file__).resolve()),
-            "--child", case, backend, str(tmp_path)]
+    argv = [
+        sys.executable,
+        "-B",
+        "-u",
+        str(Path(__file__).resolve()),
+        "--child",
+        case,
+        backend,
+        str(tmp_path),
+    ]
     process = subprocess.Popen(argv, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     started = time.monotonic()
     timed_out = False
@@ -40,16 +49,23 @@ def _run_child(case, backend, tmp_path, cap=8):
         stdout, stderr = process.communicate(timeout=2)
     prefix.with_suffix(".stdout").write_bytes(stdout)
     prefix.with_suffix(".stderr").write_bytes(stderr)
-    _save(prefix.with_suffix(".json"), {
-        "argv": argv, "returncode": process.returncode, "timed_out": timed_out,
-        "reaped": process.returncode is not None, "elapsed_s": time.monotonic() - started,
-    })
+    _save(
+        prefix.with_suffix(".json"),
+        {
+            "argv": argv,
+            "returncode": process.returncode,
+            "timed_out": timed_out,
+            "reaped": process.returncode is not None,
+            "elapsed_s": time.monotonic() - started,
+        },
+    )
     assert not timed_out, (
         "real repository call did not return; bounded child killed and reaped\n"
-        + stdout.decode(errors="replace") + stderr.decode(errors="replace")
+        + stdout.decode(errors="replace")
+        + stderr.decode(errors="replace")
     )
-    assert process.returncode == 0, (
-        stdout.decode(errors="replace") + stderr.decode(errors="replace")
+    assert process.returncode == 0, stdout.decode(errors="replace") + stderr.decode(
+        errors="replace"
     )
 
 
@@ -78,8 +94,11 @@ def _repository(backend, directory):
         SQLiteEventAutonomyRepository,
     )
 
-    return (SQLiteEventAutonomyRepository(directory / "events.sqlite") if backend == "sqlite"
-            else InMemoryEventAutonomyRepository())
+    return (
+        SQLiteEventAutonomyRepository(directory / "events.sqlite")
+        if backend == "sqlite"
+        else InMemoryEventAutonomyRepository()
+    )
 
 
 def _retry_case(repo):
@@ -87,12 +106,20 @@ def _retry_case(repo):
 
     now = datetime.now(UTC)
     original = RecoveryBudget(
-        budget_id="original", task_id="task", per_step_retry_limit=3,
-        per_skill_retry_limit=5, task_total_retry_limit=8,
-        retry_count_used=2, task_retry_count=2, step_retry_counts={"step": 2},
-        skill_retry_counts={"GRASP": 2}, event_retry_counts={"old": 1},
-        remaining_retries=1, retry_deadline=now + timedelta(seconds=60),
-        created_at=now, updated_at=now,
+        budget_id="original",
+        task_id="task",
+        per_step_retry_limit=3,
+        per_skill_retry_limit=5,
+        task_total_retry_limit=8,
+        retry_count_used=2,
+        task_retry_count=2,
+        step_retry_counts={"step": 2},
+        skill_retry_counts={"GRASP": 2},
+        event_retry_counts={"old": 1},
+        remaining_retries=1,
+        retry_deadline=now + timedelta(seconds=60),
+        created_at=now,
+        updated_at=now,
     )
     print("READY; ENTER initialize_retry_budget_if_absent", flush=True)
     saved = repo.initialize_retry_budget_if_absent(original)
@@ -120,15 +147,24 @@ def _recovery_case(repo):
     assert repo.list_unresolved_recoveries("task") == [saved]
     assert repo.get_event("event-1").task_id == "task"
     pool = repo.get_verification_budget("task")
-    assert repo.advance_recovery_if_current(
-        saved, expected_state="DETECTED", expected_revision=saved.revision + 1,
-        expected_budget_revision=pool.revision,
-        verified_transition=RecoveryTransitionEvidence("DETECTED"),
-    ) is None
-    assert repo.reserve_reobservation_if_current(
-        recovery_id=saved.recovery_id, expected_revision=saved.revision + 1,
-        expected_budget_revision=pool.revision,
-    ) is None
+    assert (
+        repo.advance_recovery_if_current(
+            saved,
+            expected_state="DETECTED",
+            expected_revision=saved.revision + 1,
+            expected_budget_revision=pool.revision,
+            verified_transition=RecoveryTransitionEvidence("DETECTED"),
+        )
+        is None
+    )
+    assert (
+        repo.reserve_reobservation_if_current(
+            recovery_id=saved.recovery_id,
+            expected_revision=saved.revision + 1,
+            expected_budget_revision=pool.revision,
+        )
+        is None
+    )
     assert repo.get_recovery(saved.recovery_id) == saved
 
 
@@ -161,57 +197,106 @@ def _native_case(directory):
     source_paths = [p["path"] for p in original["source_pins"]] + [
         str(Path(__file__).relative_to(ROOT))
     ]
-    pins = [{"path": name, "sha256": hashlib.sha256((ROOT / name).read_bytes()).hexdigest()}
-            for name in source_paths]
+    pins = [
+        {"path": name, "sha256": hashlib.sha256((ROOT / name).read_bytes()).hexdigest()}
+        for name in source_paths
+    ]
     pinset_hash = hashlib.sha256(json.dumps(pins, sort_keys=True).encode()).hexdigest()
     provenance = {
-        "scope": "DEVELOPMENT_ONLY_NATIVE_MOCK", "git_head_before_fix_commit": source_commit,
-        "patched_worktree": True, "source_tree_hash": source_tree_hash,
-        "actual_source_pinset_sha256": pinset_hash, "source_pins": pins,
+        "scope": "DEVELOPMENT_ONLY_NATIVE_MOCK",
+        "git_head_before_fix_commit": source_commit,
+        "patched_worktree": True,
+        "source_tree_hash": source_tree_hash,
+        "actual_source_pinset_sha256": pinset_hash,
+        "source_pins": pins,
         "original_request_sha256": original["frozen_input"]["request_sha256"],
     }
     artifacts = directory / "artifacts"
     repository = SQLiteSimulationJobRepository(
         directory / "runtime.sqlite", artifact_root=artifacts
     )
-    worker = SimulationWorker(worker_id="r399-native-mock", backend="MOCK",
-                              repository=repository, artifact_root=artifacts)
+    worker = SimulationWorker(
+        worker_id="r399-native-mock", backend="MOCK", repository=repository, artifact_root=artifacts
+    )
     jobs = []
     manifests = []
     for mode in ("ETEAC", "PCSC"):
         base = ExperimentDraft.model_validate(original["frozen_input"]["request"])
-        draft = base.model_copy(update={"run_type": SimulationRunType.SINGLE,
-            "control_modes": [mode], "scenarios": ["S01_NORMAL_STATIC"], "seeds": [0],
-            "repetitions": 1}, deep=True)
+        draft = base.model_copy(
+            update={
+                "run_type": SimulationRunType.SINGLE,
+                "control_modes": [mode],
+                "scenarios": ["S01_NORMAL_STATIC"],
+                "seeds": [0],
+                "repetitions": 1,
+            },
+            deep=True,
+        )
         normalized = draft.model_dump(mode="json")
-        reproducibility = hashlib.sha256(json.dumps({"draft": normalized,
-            "source_commit": source_commit, "source_tree_hash": source_tree_hash,
-            "source_pinset_sha256": pinset_hash}, sort_keys=True).encode()).hexdigest()
+        reproducibility = hashlib.sha256(
+            json.dumps(
+                {
+                    "draft": normalized,
+                    "source_commit": source_commit,
+                    "source_tree_hash": source_tree_hash,
+                    "source_pinset_sha256": pinset_hash,
+                },
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()
         manifest = ExperimentManifest(
-            manifest_id="r399-" + mode.lower(), normalized_config=normalized,
-            source_commit=source_commit, source_tree_hash=source_tree_hash,
-            run_count=1, reproducibility_hash=reproducibility).model_dump(mode="json")
+            manifest_id="r399-" + mode.lower(),
+            normalized_config=normalized,
+            source_commit=source_commit,
+            source_tree_hash=source_tree_hash,
+            run_count=1,
+            reproducibility_hash=reproducibility,
+        ).model_dump(mode="json")
         manifest["development_provenance"] = provenance
         run_id = "r399-native-" + mode.lower()
-        job = repository.create_job(run_id=run_id, batch_id="r399-native-pair", backend="MOCK",
-            scenario_id="S01_NORMAL_STATIC", control_mode=mode, seed=0,
-            manifest_id=manifest["manifest_id"], reproducibility_hash=reproducibility,
+        job = repository.create_job(
+            run_id=run_id,
+            batch_id="r399-native-pair",
+            backend="MOCK",
+            scenario_id="S01_NORMAL_STATIC",
+            control_mode=mode,
+            seed=0,
+            manifest_id=manifest["manifest_id"],
+            reproducibility_hash=reproducibility,
             draft=normalized,
-            timeout_seconds=30, max_attempts=2, artifact_root=run_id,
-            source_commit=source_commit, source_tree_hash=source_tree_hash,
-            manifest=manifest, provenance=provenance)
-        assert repository.update_status_cas(job.job_id, expected=RuntimeJobStatus.CREATED,
-            next_status=RuntimeJobStatus.QUEUED, reason_code="r399_native_queue",
-            worker_id="", lease_id="") is not None
+            timeout_seconds=30,
+            max_attempts=2,
+            artifact_root=run_id,
+            source_commit=source_commit,
+            source_tree_hash=source_tree_hash,
+            manifest=manifest,
+            provenance=provenance,
+        )
+        assert (
+            repository.update_status_cas(
+                job.job_id,
+                expected=RuntimeJobStatus.CREATED,
+                next_status=RuntimeJobStatus.QUEUED,
+                reason_code="r399_native_queue",
+                worker_id="",
+                lease_id="",
+            )
+            is not None
+        )
         jobs.append(job)
         manifests.append(manifest)
     assert jobs[0].created_at < jobs[1].created_at
     evidence_path = (
         Path(os.environ.get("R399_EVIDENCE_DIR", str(directory))) / "native-queue-receipt.json"
     )
-    receipt = {"provenance": provenance, "manifests": manifests,
-               "queue_order": [job.run_id for job in jobs], "runs": [],
-               "browser_retest": False, "physical_or_formal_acceptance": False}
+    receipt = {
+        "provenance": provenance,
+        "manifests": manifests,
+        "queue_order": [job.run_id for job in jobs],
+        "runs": [],
+        "browser_retest": False,
+        "physical_or_formal_acceptance": False,
+    }
     _save(evidence_path, receipt)
     for index, job in enumerate(jobs):
         print("ENTER native poll " + job.run_id, flush=True)
@@ -229,12 +314,17 @@ def _native_case(directory):
         experiment = ExperimentResult.model_validate_json(result_path.read_text())
         heartbeat = [t.name for t in threading.enumerate() if t.name == "simulation-lease"]
         handles = _sqlite_fd_targets(artifacts / job.artifact_root)
-        snapshot = {"job": asdict(current), "attempts": [asdict(a) for a in attempts],
-            "leases": [asdict(lease) for lease in leases], "elapsed_s": duration,
-            "consumed": consumed, "heartbeat_threads_after": heartbeat,
+        snapshot = {
+            "job": asdict(current),
+            "attempts": [asdict(a) for a in attempts],
+            "leases": [asdict(lease) for lease in leases],
+            "elapsed_s": duration,
+            "consumed": consumed,
+            "heartbeat_threads_after": heartbeat,
             "run_sqlite_fds_after": handles,
             "result": experiment.model_dump(mode="json"),
-            "result_sha256": hashlib.sha256(result_path.read_bytes()).hexdigest()}
+            "result_sha256": hashlib.sha256(result_path.read_bytes()).hexdigest(),
+        }
         receipt["runs"].append(snapshot)
         if index == 0:
             successor = repository.get_job(jobs[1].job_id)

@@ -92,9 +92,13 @@ def validate_trajectory_dataset(root: Path) -> dict[str, Any]:
         return report
     if asset_hash != current_asset_hash:
         errors.append("robot asset SHA256 differs from manifest")
-    expected_config_hash = content_digest({
-        "config": config, "asset": asset_hash, "protocol_hash": protocol_hash,
-    })
+    expected_config_hash = content_digest(
+        {
+            "config": config,
+            "asset": asset_hash,
+            "protocol_hash": protocol_hash,
+        }
+    )
     if manifest.get("config_hash") != expected_config_hash:
         errors.append("manifest config/protocol hash mismatch")
     assignments = manifest.get("assignments")
@@ -106,9 +110,7 @@ def validate_trajectory_dataset(root: Path) -> dict[str, Any]:
     if len(assignments) != requested:
         errors.append("manifest assignment count differs from requested episodes")
     try:
-        planned_assignments = _assignments(
-            TrajectorySmokeConfig.model_validate(config), asset_hash
-        )
+        planned_assignments = _assignments(TrajectorySmokeConfig.model_validate(config), asset_hash)
     except (ValidationError, ValueError) as exc:
         errors.append(f"manifest config cannot reproduce planned scenes: {exc}")
         return report
@@ -128,15 +130,11 @@ def validate_trajectory_dataset(root: Path) -> dict[str, Any]:
             errors.append(f"{prefix}: assignment index is missing or out of order")
             continue
         planned = (
-            planned_assignments[expected_index]
-            if expected_index < len(planned_assignments)
-            else {}
+            planned_assignments[expected_index] if expected_index < len(planned_assignments) else {}
         )
         if any(
             assignment.get(key) != planned.get(key)
-            for key in (
-                "case", "scene_source", "seed", "group_id", "scene_hash", "scene"
-            )
+            for key in ("case", "scene_source", "seed", "group_id", "scene_hash", "scene")
         ):
             errors.append(f"{prefix}: planned scene assignment differs from manifest")
         relative_path = f"episodes/{expected_index:04d}/episode.json.gz"
@@ -201,8 +199,7 @@ def validate_trajectory_dataset(root: Path) -> dict[str, Any]:
                 errors.append(f"{prefix}: teacher target source is missing")
         for previous, current in zip(frames, frames[1:], strict=False):
             if (
-                previous.next_observation.checksum_sha256
-                != current.observation.checksum_sha256
+                previous.next_observation.checksum_sha256 != current.observation.checksum_sha256
                 or previous.next_observation.frame_id != current.observation.frame_id
             ):
                 errors.append(f"{prefix}: trajectory observation chain is broken")
@@ -214,8 +211,9 @@ def validate_trajectory_dataset(root: Path) -> dict[str, Any]:
         if len(episode_ids) > 1:
             errors.append(f"{prefix}: trajectory spans multiple episodes")
         try:
-            samples = [physical_adapter.validate_python(item)
-                       for item in payload["physical_samples"]]
+            samples = [
+                physical_adapter.validate_python(item) for item in payload["physical_samples"]
+            ]
         except (ValidationError, KeyError, TypeError) as exc:
             errors.append(f"{prefix}: physical sample invalid: {exc}")
             continue
@@ -229,9 +227,15 @@ def validate_trajectory_dataset(root: Path) -> dict[str, Any]:
             continue
         if episode_ids and episode_ids != {samples[0].episode_id}:
             errors.append(f"{prefix}: physical and image episode IDs differ")
-        if frames and payload.get("outcome") is not None and not math.isclose(
-            frames[-1].next_observation.sim_time_s, samples[-1].sim_time_s,
-            rel_tol=0.0, abs_tol=1e-6,
+        if (
+            frames
+            and payload.get("outcome") is not None
+            and not math.isclose(
+                frames[-1].next_observation.sim_time_s,
+                samples[-1].sim_time_s,
+                rel_tol=0.0,
+                abs_tol=1e-6,
+            )
         ):
             errors.append(f"{prefix}: final action and physics time are not aligned")
         outcome = payload.get("outcome")
@@ -243,11 +247,10 @@ def validate_trajectory_dataset(root: Path) -> dict[str, Any]:
             if not isinstance(start_step, int):
                 errors.append(f"{prefix}: evaluation_start_step is missing")
                 continue
-            replayed = evaluate_evidence(
-                samples, criteria, evaluation_start_step=start_step
-            )
+            replayed = evaluate_evidence(samples, criteria, evaluation_start_step=start_step)
             if replayed.status == "INCOMPLETE" and replayed.failure_reason in {
-                "NONCONTIGUOUS_EVIDENCE", "INVALID_PHYSICAL_EVIDENCE",
+                "NONCONTIGUOUS_EVIDENCE",
+                "INVALID_PHYSICAL_EVIDENCE",
             }:
                 errors.append(f"{prefix}: physical samples are not continuous or valid")
             if not _same_outcome(outcome, asdict(replayed)):

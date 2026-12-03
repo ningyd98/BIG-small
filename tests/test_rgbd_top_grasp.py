@@ -18,7 +18,9 @@ from cloud_edge_robot_arm.vision.observations import RGBDObservation
 
 
 def _observation(
-    *, height: float = 0.08, support: float = 0.2,
+    *,
+    height: float = 0.08,
+    support: float = 0.2,
     changed_depths: dict[tuple[int, int], float] | None = None,
     side_view: bool = False,
 ) -> RGBDObservation:
@@ -29,18 +31,25 @@ def _observation(
         depths[v * 5 + u] = value
     transform = (
         (1, 0, 0, 0.3, 0, 0, -1, 0.1, 0, 1, 0, support + height, 0, 0, 0, 1)
-        if side_view else
-        (1, 0, 0, 0.3, 0, -1, 0, 0.1, 0, 0, -1, support + height + 1, 0, 0, 0, 1)
+        if side_view
+        else (1, 0, 0, 0.3, 0, -1, 0, 0.1, 0, 0, -1, support + height + 1, 0, 0, 0, 1)
     )
-    return RGBDObservation.model_validate({
-        "frame_id": "SECRET_ORACLE_FRAME", "scene_id": "SECRET_ORACLE_SCENE",
-        "episode_id": "SECRET_ORACLE_EPISODE", "captured_at": datetime.now(UTC),
-        "sim_time_s": 0.0, "width": 5, "height": 5,
-        "rgb_png_base64": base64.b64encode(png.getvalue()).decode(),
-        "depth_float32_base64": base64.b64encode(struct.pack("<25f", *depths)).decode(),
-        "intrinsics": (100, 100, 2, 2), "camera_to_world": transform,
-        "source": "rgbd_camera",
-    })
+    return RGBDObservation.model_validate(
+        {
+            "frame_id": "SECRET_ORACLE_FRAME",
+            "scene_id": "SECRET_ORACLE_SCENE",
+            "episode_id": "SECRET_ORACLE_EPISODE",
+            "captured_at": datetime.now(UTC),
+            "sim_time_s": 0.0,
+            "width": 5,
+            "height": 5,
+            "rgb_png_base64": base64.b64encode(png.getvalue()).decode(),
+            "depth_float32_base64": base64.b64encode(struct.pack("<25f", *depths)).decode(),
+            "intrinsics": (100, 100, 2, 2),
+            "camera_to_world": transform,
+            "source": "rgbd_camera",
+        }
+    )
 
 
 def test_top_grasp_estimates_center_and_tcp_from_measured_top_and_support() -> None:
@@ -82,9 +91,14 @@ def test_calibrated_height_family_keeps_actual_scene_fingertips_above_support(
         assert finger is not None
         geom = finger.find("geom")
         assert geom is not None
-        finger_tip = sum(float(node.attrib[key].split()[0]) for node, key in (
-            (finger, "pos"), (geom, "pos"), (geom, "size"),
-        ))
+        finger_tip = sum(
+            float(node.attrib[key].split()[0])
+            for node, key in (
+                (finger, "pos"),
+                (geom, "pos"),
+                (geom, "size"),
+            )
+        )
         finger_extensions.append(finger_tip - tcp_x)
 
     support = 1.0 - height
@@ -104,11 +118,18 @@ def test_unsupported_height_is_rejected_without_clamping(height: float) -> None:
         resolve_top_grasp(_observation(height=height), (2, 2), 0.2)
 
 
-@pytest.mark.parametrize("height,allowed", [
-    (0.05, True), (0.10, True), (0.049999, False), (0.100001, False),
-])
+@pytest.mark.parametrize(
+    "height,allowed",
+    [
+        (0.05, True),
+        (0.10, True),
+        (0.049999, False),
+        (0.100001, False),
+    ],
+)
 def test_float32_depth_representation_preserves_calibration_boundaries(
-    height: float, allowed: bool,
+    height: float,
+    allowed: bool,
 ) -> None:
     from cloud_edge_robot_arm.vision.top_grasp import resolve_top_grasp
 
@@ -117,11 +138,10 @@ def test_float32_depth_representation_preserves_calibration_boundaries(
     # the 1.95 m lower-bound top yields height=0.04999995232 m.
     payload = _observation().model_dump()
     payload.update(
-        depth_float32_base64=base64.b64encode(
-            struct.pack("<25f", *([2.0 - height] * 25))
-        ).decode(),
+        depth_float32_base64=base64.b64encode(struct.pack("<25f", *([2.0 - height] * 25))).decode(),
         camera_to_world=(1, 0, 0, 0.3, 0, -1, 0, 0.1, 0, 0, -1, 3, 0, 0, 0, 1),
-        valid_mask_base64=None, checksum_sha256="",
+        valid_mask_base64=None,
+        checksum_sha256="",
     )
     observation = RGBDObservation.model_validate(payload)
     if allowed:

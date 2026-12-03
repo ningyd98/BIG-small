@@ -70,6 +70,9 @@ class ExperimentClock:
         return self._wait_steps * self._dt
 
     def mapping(self) -> dict[str, float | str]:
-        return {"wall_s": self.wall_elapsed_s(), "wait_sim_s": self.sim_elapsed_s(),
-                "physics_dt_s": self._dt,
-                "mapping": "request waits advance physics at 1 sim second/wall second"}
+        return {
+            "wall_s": self.wall_elapsed_s(),
+            "wait_sim_s": self.sim_elapsed_s(),
+            "physics_dt_s": self._dt,
+            "mapping": "request waits advance physics at 1 sim second/wall second",
+        }

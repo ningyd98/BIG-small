@@ -106,5 +106,8 @@ def find_repair_window(
     assert expected_plan_version is not None and expected_command_seq is not None
     return RepairWindow(
         replacement[0] if replacement else "",
-        tuple(replacement), tuple(preserved), expected_plan_version, expected_command_seq,
+        tuple(replacement),
+        tuple(preserved),
+        expected_plan_version,
+        expected_command_seq,
     )

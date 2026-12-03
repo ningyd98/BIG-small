@@ -29,21 +29,24 @@ def test_repaired_gripper_planner_records_its_own_calibration(
     draft = planner.plan(_request("mujoco_camera"))
     assert draft.observed_scene is not None
     assert draft.observation_evidence["grasp_profile"] == "mujoco_upright_box_v2"
-    assert draft.observation_evidence["grasp_calibration_asset_sha256"] == hashlib.sha256(
-        Path("assets/robots/franka_panda/scene.xml").read_bytes()
-    ).hexdigest()
+    assert (
+        draft.observation_evidence["grasp_calibration_asset_sha256"]
+        == hashlib.sha256(Path("assets/robots/franka_panda/scene.xml").read_bytes()).hexdigest()
+    )
     assert draft.observation_evidence["resolved_top_grasp_tcp"]["z"] == pytest.approx(1.05)
 
 
 @pytest.mark.parametrize("profile", ["mujoco_upright_box_v1", "mujoco_upright_box_v2"])
 @pytest.mark.parametrize("prepared", [False, True])
 def test_visual_episode_requires_the_selected_calibration_asset(
-    profile: str, prepared: bool,
+    profile: str,
+    prepared: bool,
 ) -> None:
     planner = resolve_visual_planner(_snapshot(grasp_profile=profile))
     assert planner.model_snapshot is not None
     policy = ExecutionPolicy(
-        instruction="Move the red box", scope="VISION_CLOSED_LOOP",
+        instruction="Move the red box",
+        scope="VISION_CLOSED_LOOP",
         model_snapshot_hash=planner.model_snapshot.digest(),
     )
     with MuJoCoCaptureSession(SimulatorConfig(camera_width=64, camera_height=64)) as session:
@@ -67,7 +70,8 @@ def test_model_freeze_binds_profile_evidence_and_source_asset() -> None:
     report["snapshot"]["grasp_profile"] = "mujoco_upright_box_v2"
     for attempt in report["attempts"]:
         attempt["observation_evidence"].update(
-            grasp_profile="mujoco_upright_box_v2", grasp_calibration_asset_sha256=asset,
+            grasp_profile="mujoco_upright_box_v2",
+            grasp_calibration_asset_sha256=asset,
         )
     assert can_freeze(report)
     report["attempts"][0]["observation_evidence"]["grasp_profile"] = "mujoco_upright_box_v1"
@@ -82,9 +86,13 @@ def test_contract_rejects_a_draft_from_another_model_snapshot(
     _decision(monkeypatch, "red cube")
     request = _request("mujoco_camera")
     assert request.observation is not None
-    request = request.model_copy(update={
-        "observation": request.observation.model_copy(update={"episode_id": "calibration-episode"}),
-    })
+    request = request.model_copy(
+        update={
+            "observation": request.observation.model_copy(
+                update={"episode_id": "calibration-episode"}
+            ),
+        }
+    )
     old = resolve_visual_planner(
         _snapshot(image_size=(64, 64), grasp_profile="mujoco_upright_box_v1")
     )
@@ -99,10 +107,17 @@ def test_contract_rejects_a_draft_from_another_model_snapshot(
         grounded_contract(draft, request.observation, policy)
 
 
-@pytest.mark.parametrize("mutation", [
-    "old_centers", "body_rotation", "geom_rotation", "tcp_rotation", "unlimited_joint",
-    "joint_reference",
-])
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "old_centers",
+        "body_rotation",
+        "geom_rotation",
+        "tcp_rotation",
+        "unlimited_joint",
+        "joint_reference",
+    ],
+)
 def test_visual_episode_rejects_changed_geometry_loaded_with_new_asset_path(
     mutation: str,
 ) -> None:
@@ -138,8 +153,9 @@ def test_visual_episode_rejects_changed_geometry_loaded_with_new_asset_path(
     backend.reset(PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=31))
     planner = resolve_visual_planner(_snapshot(grasp_profile="mujoco_upright_box_v2"))
     assert planner.model_snapshot is not None
-    policy = ExecutionPolicy(instruction="Move the red box",
-                             model_snapshot_hash=planner.model_snapshot.digest())
+    policy = ExecutionPolicy(
+        instruction="Move the red box", model_snapshot_hash=planner.model_snapshot.digest()
+    )
     try:
         with MuJoCoCaptureSession(config, backend=backend) as capture:
             with pytest.raises(ValueError, match="geometry"):
@@ -160,7 +176,8 @@ def test_scene_summary_rejects_mixed_calibration_versions() -> None:
     asset_hash = hashlib.sha256(model_path.read_bytes()).hexdigest()
     for record in records:
         record["attempt"]["observation_evidence"].update(
-            grasp_profile="mujoco_upright_box_v2", grasp_calibration_asset_sha256=asset_hash,
+            grasp_profile="mujoco_upright_box_v2",
+            grasp_calibration_asset_sha256=asset_hash,
         )
     assert summarize_results(assignments, records)["all_cases_pass"]
     records[0]["attempt"]["observation_evidence"].update(

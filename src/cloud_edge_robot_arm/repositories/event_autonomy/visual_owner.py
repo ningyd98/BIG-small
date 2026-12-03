@@ -493,7 +493,9 @@ class LocalVisualOwnerPublicationRecord(LocalDomainEnvelope, VisualOwnerPublicat
         return VerificationBudgetRecord.from_payload(payload)
 
     @property
-    def verification_budget_history(self) -> VerificationBudgetRecord | LocalVerificationBudgetRecord:
+    def verification_budget_history(
+        self,
+    ) -> VerificationBudgetRecord | LocalVerificationBudgetRecord:
         from cloud_edge_robot_arm.edge.recovery.lifecycle import (
             LocalVerificationBudgetRecord,
             VerificationBudgetRecord,

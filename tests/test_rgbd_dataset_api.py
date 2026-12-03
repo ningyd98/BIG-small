@@ -28,30 +28,61 @@ def client(monkeypatch, tmp_path):
 
 
 def test_read_only_user_cannot_start_job(monkeypatch, tmp_path):
-    response = client(monkeypatch, tmp_path).post("/api/v1/rgbd-datasets/jobs", json={
-        "config_id": "SMOKE", "groups": 1, "seed": 1, "width": 320, "height": 240,
-    })
+    response = client(monkeypatch, tmp_path).post(
+        "/api/v1/rgbd-datasets/jobs",
+        json={
+            "config_id": "SMOKE",
+            "groups": 1,
+            "seed": 1,
+            "width": 320,
+            "height": 240,
+        },
+    )
     assert response.status_code == 403
 
 
-@pytest.mark.parametrize("extra", [{"output": "/tmp/escape"}, {"model_path": "secret"},
-                                  {"config_id": "../../file"}, {"groups": 10001}])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"output": "/tmp/escape"},
+        {"model_path": "secret"},
+        {"config_id": "../../file"},
+        {"groups": 10001},
+    ],
+)
 def test_dataset_create_rejects_arbitrary_paths_and_unbounded_groups(monkeypatch, tmp_path, extra):
-    response = client(monkeypatch, tmp_path).post("/api/v1/rgbd-datasets/jobs", json={
-        "config_id": "SMOKE", "groups": 1, "seed": 1, "width": 320, "height": 240, **extra,
-    }, headers={"x-dashboard-role": "EXPERIMENT_OPERATOR"})
+    response = client(monkeypatch, tmp_path).post(
+        "/api/v1/rgbd-datasets/jobs",
+        json={
+            "config_id": "SMOKE",
+            "groups": 1,
+            "seed": 1,
+            "width": 320,
+            "height": 240,
+            **extra,
+        },
+        headers={"x-dashboard-role": "EXPERIMENT_OPERATOR"},
+    )
     assert response.status_code == 422
 
 
 def bind_dataset(monkeypatch, tmp_path, cpu_factory):
     from cloud_edge_robot_arm.cloud.api import rgbd_datasets
+
     generator, config, *_ = cpu_factory
     config = config.model_copy(update={"groups": 1})
     root = tmp_path / "run-1" / "dataset"
     generator.generate_dataset(config, root, lambda: False)
-    job = SimpleNamespace(job_id="job-1", run_id="run-1", artifact_root="run-1",
+    job = SimpleNamespace(
+        job_id="job-1",
+        run_id="run-1",
+        artifact_root="run-1",
         draft={"job_type": "DATASET_GENERATION", "dataset_config": config.model_dump(mode="json")},
-        status="SUCCEEDED", cancel_requested=False, error_code="", error_message="")
+        status="SUCCEEDED",
+        cancel_requested=False,
+        error_code="",
+        error_message="",
+    )
 
     def lookup(value):
         if value not in {"run-1", "job-1"}:
@@ -59,8 +90,9 @@ def bind_dataset(monkeypatch, tmp_path, cpu_factory):
         return job
 
     repository = SimpleNamespace(get_job=lookup, get_job_by_run_id=lookup)
-    service = SimpleNamespace(artifact_root=tmp_path,
-                              runtime=SimpleNamespace(repository=repository))
+    service = SimpleNamespace(
+        artifact_root=tmp_path, runtime=SimpleNamespace(repository=repository)
+    )
     monkeypatch.setattr(rgbd_datasets, "_service", lambda _request: service)
     return root, job
 
@@ -79,8 +111,9 @@ def test_dataset_progress_comes_from_published_index(monkeypatch, tmp_path, cpu_
     assert len(result["sample_ids"]) == 1
 
 
-def test_dataset_api_denies_path_traversal_and_cross_dataset_access(monkeypatch, tmp_path,
-                                                                  cpu_factory):
+def test_dataset_api_denies_path_traversal_and_cross_dataset_access(
+    monkeypatch, tmp_path, cpu_factory
+):
     root, _job = bind_dataset(monkeypatch, tmp_path, cpu_factory)
     browser = client(monkeypatch, tmp_path)
     job = browser.get("/api/v1/rgbd-datasets/jobs/job-1").json()

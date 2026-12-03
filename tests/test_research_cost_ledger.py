@@ -41,8 +41,9 @@ def test_all_sent_retries_timeouts_count():
 
 def test_unsent_cancel_is_not_model_request():
     ledger = CostLedger()
-    ledger.record_request(cost(sent_at=None, status="CANCELLED", serialized_sent_bytes=0,
-                               serialized_received_bytes=0))
+    ledger.record_request(
+        cost(sent_at=None, status="CANCELLED", serialized_sent_bytes=0, serialized_received_bytes=0)
+    )
     assert ledger.snapshot().model_requests == 0
     assert ledger.snapshot().application_bytes == 0
 
@@ -59,10 +60,12 @@ def test_remote_judge_counts_in_cloud_total():
     ledger = CostLedger()
     ledger.record_request(cost())
     for i in range(2):
-        ledger.record_request(cost(f"judge-{i}", model_role="JUDGE",
-                                   provider_location="REMOTE_SERVICE"))
-    ledger.record_request(cost("local", model_role="JUDGE", deployment="EDGE",
-                               is_cloud_model=False))
+        ledger.record_request(
+            cost(f"judge-{i}", model_role="JUDGE", provider_location="REMOTE_SERVICE")
+        )
+    ledger.record_request(
+        cost("local", model_role="JUDGE", deployment="EDGE", is_cloud_model=False)
+    )
     assert ledger.snapshot().model_requests == 4
     assert ledger.snapshot().cloud_model_requests == 3
     assert ledger.snapshot().requests_by_role == {"PLANNER": 1, "JUDGE": 3}
@@ -78,8 +81,9 @@ def test_local_host_cloud_vlm_still_counts_as_cloud():
 
 def test_decision_latency_includes_queue_network_and_commit():
     ledger = CostLedger()
-    ledger.record_timing(queue_s=.1, inference_s=.2, network_s=.3,
-                         commit_check_s=.4, switch_s=.5)
+    ledger.record_timing(
+        queue_s=0.1, inference_s=0.2, network_s=0.3, commit_check_s=0.4, switch_s=0.5
+    )
     assert ledger.snapshot().decision_latency_s == pytest.approx(1.5)
 
 
@@ -96,8 +100,9 @@ def test_duplicate_attempt_is_idempotent_but_conflict_is_rejected():
 def test_inflight_sent_request_counts_before_response_and_finishes_once():
     ledger = CostLedger()
     complete = cost()
-    pending = complete.model_copy(update={"finished_at": None, "status": "IN_FLIGHT",
-                                           "serialized_received_bytes": 0})
+    pending = complete.model_copy(
+        update={"finished_at": None, "status": "IN_FLIGHT", "serialized_received_bytes": 0}
+    )
     ledger.record_request(pending)
     assert ledger.snapshot().cloud_model_requests == 1
     assert ledger.snapshot().application_bytes == 30
@@ -126,8 +131,9 @@ def test_application_bytes_are_actual_payload_lengths(malformed):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     ledger = CostLedger()
-    planner = RGBDPlannerAdapter(base_url=f"http://127.0.0.1:{server.server_port}",
-                                 cost_ledger=ledger)
+    planner = RGBDPlannerAdapter(
+        base_url=f"http://127.0.0.1:{server.server_port}", cost_ledger=ledger
+    )
     body = {"model": "unit", "messages": [{"content": "真实图片"}]}
     try:
         if malformed:

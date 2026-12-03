@@ -31,10 +31,24 @@ def _observation(
         rgb_png_base64=base64.b64encode(image.getvalue()).decode("ascii"),
         depth_float32_base64=base64.b64encode(struct.pack("<f", 1.0)).decode("ascii"),
         intrinsics=(1.0, 1.0, 0.0, 0.0),
-        camera_to_world=(1.0, 0.0, 0.0, 0.0,
-                         0.0, 1.0, 0.0, 0.0,
-                         0.0, 0.0, 1.0, 0.0,
-                         0.0, 0.0, 0.0, 1.0),
+        camera_to_world=(
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        ),
         source="mujoco_camera",
         scene_id="scene-a",
         episode_id=episode_id,
@@ -78,10 +92,12 @@ def test_teacher_recorder_keeps_only_contiguous_same_episode_execution() -> None
     with pytest.raises(ValueError, match="contiguous|previous|chain"):
         recorder.append(_frame(first, _observation("f3", 0.3)))
     with pytest.raises(ValueError, match="episode"):
-        recorder.append(_frame(
-            _observation("f2b", 0.2, episode_id="episode-b"),
-            _observation("f3b", 0.3, episode_id="episode-b"),
-        ))
+        recorder.append(
+            _frame(
+                _observation("f2b", 0.2, episode_id="episode-b"),
+                _observation("f3b", 0.3, episode_id="episode-b"),
+            )
+        )
 
 
 def test_teacher_recorder_does_not_self_verify_script_completion() -> None:
@@ -103,18 +119,26 @@ def _fixed_scene():
     return SceneSpec.from_parameters(
         {
             "target": {
-                "position": [0.45, 0.0, 0.043], "half_size": [0.035] * 3,
-                "rgba": [0.9, 0.12, 0.08, 1.0], "color_name": "red",
-                "mass_kg": 0.08, "friction": 0.8,
+                "position": [0.45, 0.0, 0.043],
+                "half_size": [0.035] * 3,
+                "rgba": [0.9, 0.12, 0.08, 1.0],
+                "color_name": "red",
+                "mass_kg": 0.08,
+                "friction": 0.8,
             },
             "distractors": [],
             "destination": {
-                "position": [0.2, 0.25, 0.002], "half_size": [0.08, 0.08, 0.002],
+                "position": [0.2, 0.25, 0.002],
+                "half_size": [0.08, 0.08, 0.002],
                 "rgba": [0.1, 0.6, 0.2, 1.0],
             },
-            "camera": {"position": [0.35, 0.0, 1.4],
-                       "quaternion": [1.0, 0.0, 0.0, 0.0], "fovy": 50.0},
-            "light_intensity": 0.8, "depth_noise_m": 0.0,
+            "camera": {
+                "position": [0.35, 0.0, 1.4],
+                "quaternion": [1.0, 0.0, 0.0, 0.0],
+                "fovy": 50.0,
+            },
+            "light_intensity": 0.8,
+            "depth_noise_m": 0.0,
             "invalid_depth_fraction": 0.0,
         },
         asset_hash,
@@ -141,16 +165,18 @@ def test_teacher_frames_follow_executed_actions() -> None:
         assert recorder.evaluation_start_step == 120
         assert {frame.observation.episode_id for frame in recorder.frames} == {backend._episode_id}
         assert all(
-            frame.next_observation.episode_id == backend._episode_id
-            for frame in recorder.frames
+            frame.next_observation.episode_id == backend._episode_id for frame in recorder.frames
         )
         assert all(frame.action.details["physics_steps"] > 0 for frame in recorder.frames)
         assert all(
             frame.action.details.get("resolved_target_source") == "GROUND_TRUTH_TEACHER"
-            for frame in recorder.frames if "target_pose" in frame.action.details
+            for frame in recorder.frames
+            if "target_pose" in frame.action.details
         )
-        assert all(frame.next_observation.sim_time_s > frame.observation.sim_time_s
-                   for frame in recorder.frames)
+        assert all(
+            frame.next_observation.sim_time_s > frame.observation.sim_time_s
+            for frame in recorder.frames
+        )
         assert recorder.execution_verified is outcome.success
         assert outcome.success, outcome
         assert outcome.hold_s >= 0.5
@@ -238,10 +264,18 @@ def test_interrupted_teacher_retains_physical_steps_and_unverified_status(
         actual_steps = session._backend.total_physics_steps
 
     payload = _payload_for_episode(
-        {"index": 0, "case": "NORMAL", "scene_source": "FIXED_S01_CONTROL",
-         "scene": scene.model_dump(mode="json"), "group_id": scene.group_id},
-        recorder, status="INFRASTRUCTURE_ERROR", reason="injected recapture failure",
-        elapsed_wall_s=1.0, protocol_hash="sha-test",
+        {
+            "index": 0,
+            "case": "NORMAL",
+            "scene_source": "FIXED_S01_CONTROL",
+            "scene": scene.model_dump(mode="json"),
+            "group_id": scene.group_id,
+        },
+        recorder,
+        status="INFRASTRUCTURE_ERROR",
+        reason="injected recapture failure",
+        elapsed_wall_s=1.0,
+        protocol_hash="sha-test",
     )
     assert actual_steps > 120
     assert len(recorder.physical_samples) == actual_steps + 1
@@ -255,7 +289,8 @@ def test_interrupted_teacher_retains_physical_steps_and_unverified_status(
 
 
 def test_legacy_manifest_cannot_resume_under_new_teacher_protocol(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """A scoring/teacher implementation change must not silently reuse old episodes."""
     import scripts.generate_rgbd_trajectories as script
@@ -267,11 +302,15 @@ def test_legacy_manifest_cannot_resume_under_new_teacher_protocol(
     legacy_hash = content_digest({"config": config.model_dump(mode="json"), "asset": asset_hash})
     output = tmp_path / "legacy-teacher"
     output.mkdir()
-    (output / "manifest.json").write_text(json.dumps({
-        "schema_version": "rgbd.trajectory.manifest.v1",
-        "config_hash": legacy_hash,
-        "assignments": script._assignments(config, asset_hash),
-    }))
+    (output / "manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "rgbd.trajectory.manifest.v1",
+                "config_hash": legacy_hash,
+                "assignments": script._assignments(config, asset_hash),
+            }
+        )
+    )
 
     def forbidden_renderer(_config: object):
         raise AssertionError("old manifest unexpectedly reached the renderer")

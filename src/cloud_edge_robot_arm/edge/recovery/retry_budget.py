@@ -146,7 +146,8 @@ class RetryBudgetService:
         return budget
 
     def consume_for_recovery(
-        self, authorization: RecoveryAuthorizationEvidence,
+        self,
+        authorization: RecoveryAuthorizationEvidence,
     ) -> RecoveryAuthorizationResult:
         """Consume retry and authorize once in the existing durable transaction.
 
@@ -161,25 +162,38 @@ class RetryBudgetService:
 
         if not isinstance(authorization, RecoveryAuthorizationEvidence):
             return RecoveryAuthorizationResult(
-                False, None, None, None, ("typed_recovery_authorization_unavailable",),
+                False,
+                None,
+                None,
+                None,
+                ("typed_recovery_authorization_unavailable",),
             )
         recovery = self._repo.get_recovery(authorization.recovery_id)
         if recovery is None:
             return RecoveryAuthorizationResult(
-                False, None, None, None, ("recovery_record_unavailable",),
+                False,
+                None,
+                None,
+                None,
+                ("recovery_record_unavailable",),
             )
         pool = self._repo.get_verification_budget(recovery.task_id)
         retry = self._repo.get_retry_budget(recovery.task_id)
         if pool is None or retry is None:
             return RecoveryAuthorizationResult(
-                False, recovery, retry, pool, ("existing_recovery_budget_unavailable",),
+                False,
+                recovery,
+                retry,
+                pool,
+                ("existing_recovery_budget_unavailable",),
             )
         return self._repo.consume_retry_and_authorize_recovery_if_current(
             recovery_id=recovery.recovery_id,
             expected_recovery_revision=recovery.revision,
             expected_verification_budget_revision=pool.revision,
             expected_retry_count=retry.retry_count_used,
-            step_id=recovery.step_id, skill=recovery.skill,
+            step_id=recovery.step_id,
+            skill=recovery.skill,
             authorization=authorization,
         )
 

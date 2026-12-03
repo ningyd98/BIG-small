@@ -19,8 +19,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.output.resolve().is_relative_to(args.dataset.resolve()):
             raise ValueError("export output must be outside the source dataset")
         count = export_grounding_sft(args.dataset, args.split, args.output)
-        print(json.dumps({"status": "COMPLETE", "samples": count, "split": args.split,
-                          "output": str(args.output.resolve())}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "status": "COMPLETE",
+                    "samples": count,
+                    "split": args.split,
+                    "output": str(args.output.resolve()),
+                },
+                ensure_ascii=False,
+            )
+        )
         return 0
     except (ValueError, OSError) as exc:
         print(json.dumps({"status": "FAILED", "reason": str(exc)}, ensure_ascii=False))

@@ -53,9 +53,14 @@ def test_capture_labels_use_real_instances_and_reuse_model() -> None:
     from cloud_edge_robot_arm.simulation.config import SimulatorConfig
     from cloud_edge_robot_arm.vision.capture import MuJoCoCaptureSession
 
-    config = DatasetConfig(dataset_id="labels", distractor_count=(3, 3), half_size=(.04, .04),
-                           camera_height=(1.2, 1.2),
-                           depth_noise_m=(0,), invalid_depth_fractions=(0,))
+    config = DatasetConfig(
+        dataset_id="labels",
+        distractor_count=(3, 3),
+        half_size=(0.04, 0.04),
+        camera_height=(1.2, 1.2),
+        depth_noise_m=(0,),
+        invalid_depth_fractions=(0,),
+    )
     with MuJoCoCaptureSession(SimulatorConfig()) as session:
         scene = sample_scene(config, 17)
         session.apply_scene(scene)
@@ -71,18 +76,22 @@ def test_capture_labels_use_real_instances_and_reuse_model() -> None:
         assert np.allclose(target["half_size"], scene.scene_parameters["target"]["half_size"])
         u, v = labels["target_pixel"]
         assert frame.instance_ids[v * frame.observation.width + u] in target["geom_ids"]
-        assert abs(target["position"][2] - target["half_size"][2]) < .002
-        assert truth["settling"]["max_linear_speed_m_s"] < .02
+        assert abs(target["position"][2] - target["half_size"][2]) < 0.002
+        assert truth["settling"]["max_linear_speed_m_s"] < 0.02
         assert model.body("object").mass[0] == pytest.approx(
-            scene.scene_parameters["target"]["mass_kg"])
+            scene.scene_parameters["target"]["mass_kg"]
+        )
         assert model.geom("object_geom").friction[0] == pytest.approx(
-            scene.scene_parameters["target"]["friction"])
-        assert np.allclose(model.geom("object_geom").rgba,
-                           scene.scene_parameters["target"]["rgba"])
-        assert np.allclose([frame.observation.camera_to_world[i] for i in (3, 7, 11)],
-                           scene.scene_parameters["camera"]["position"])
+            scene.scene_parameters["target"]["friction"]
+        )
+        assert np.allclose(model.geom("object_geom").rgba, scene.scene_parameters["target"]["rgba"])
+        assert np.allclose(
+            [frame.observation.camera_to_world[i] for i in (3, 7, 11)],
+            scene.scene_parameters["camera"]["position"],
+        )
         assert model.camera("rgbd").fovy[0] == pytest.approx(
-            scene.scene_parameters["camera"]["fovy"])
+            scene.scene_parameters["camera"]["fovy"]
+        )
         assert "instances" not in frame.observation.model_dump()
         assert frame.observation.scene_id == scene.group_id
         second_scene = sample_scene(config, 18)
@@ -98,8 +107,12 @@ def test_capture_labels_use_real_instances_and_reuse_model() -> None:
         assert repeated.observation.depth_float32_base64 == frame.observation.depth_float32_base64
         assert repeated.physics_state_hash == frame.physics_state_hash
         assert repeated_truth == truth
-        hidden = replace(frame, instance_ids=tuple(
-            -1 if geom in target["geom_ids"] else geom for geom in frame.instance_ids))
+        hidden = replace(
+            frame,
+            instance_ids=tuple(
+                -1 if geom in target["geom_ids"] else geom for geom in frame.instance_ids
+            ),
+        )
         hidden_labels = label_frame(hidden, truth)
         assert not hidden_labels["positive"]
         assert hidden_labels["target_pixel"] is None
@@ -113,8 +126,9 @@ def test_depth_corruption_preserves_original_and_becomes_negative() -> None:
     from cloud_edge_robot_arm.simulation.config import SimulatorConfig
     from cloud_edge_robot_arm.vision.capture import MuJoCoCaptureSession
 
-    config = DatasetConfig(dataset_id="labels", depth_noise_m=(.005,),
-                           invalid_depth_fractions=(1,))
+    config = DatasetConfig(
+        dataset_id="labels", depth_noise_m=(0.005,), invalid_depth_fractions=(1,)
+    )
     with MuJoCoCaptureSession(SimulatorConfig()) as session:
         session.apply_scene(sample_scene(config, 17))
         frame, truth = OfflineSceneAdapter(session).capture()
@@ -147,7 +161,7 @@ def test_capture_rejects_unsettled_scene_and_unknown_parameters() -> None:
             session.apply_scene(bad)
         wrong_color = scene.model_copy(deep=True)
         wrong_color.scene_parameters["target"]["color_name"] = "red"
-        wrong_color.scene_parameters["target"]["rgba"] = [.08, .2, .9, 1]
+        wrong_color.scene_parameters["target"]["rgba"] = [0.08, 0.2, 0.9, 1]
         with pytest.raises(ValueError, match="color"):
             session.apply_scene(wrong_color)
 
@@ -168,15 +182,16 @@ def test_settling_checks_rotation_and_world_bounds(failure: str) -> None:
         backend.reset(PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=0))
         session._open = True
         session._dataset_scene = sample_scene(
-            DatasetConfig(dataset_id="probe", distractor_count=(0, 0)), 0)
+            DatasetConfig(dataset_id="probe", distractor_count=(0, 0)), 0
+        )
         model, data, mj = backend._model, backend._data, backend._mujoco
         joint = model.joint("object_free")
         if failure == "angular_velocity":
             data.qvel[joint.dofadr[0] + 3] = 25
         else:
             adr = joint.qposadr[0]
-            data.qpos[adr:adr + 3] = [.96, 0, .035]
-            data.qpos[adr + 3:adr + 7] = [np.cos(np.pi / 8), 0, 0, np.sin(np.pi / 8)]
+            data.qpos[adr : adr + 3] = [0.96, 0, 0.035]
+            data.qpos[adr + 3 : adr + 7] = [np.cos(np.pi / 8), 0, 0, np.sin(np.pi / 8)]
             mj.mj_forward(model, data)
         with pytest.raises(ValueError, match="settled|bounds"):
             OfflineSceneAdapter(session).capture_ground_truth()

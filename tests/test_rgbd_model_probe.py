@@ -34,7 +34,9 @@ def _passing_report() -> dict[str, object]:
         "capture_path": "offline-fixture",
         "observation": {"source": "mujoco_camera"},
         "loaded_model_after_call": {
-            "name": "qwen3.5:4b", "digest": "a" * 64, "size_vram": 1024,
+            "name": "qwen3.5:4b",
+            "digest": "a" * 64,
+            "size_vram": 1024,
         },
         "observation_evidence": {
             "top_grasp_offset_status": "CALIBRATED_RGBD_TOP_GRASP_V1",
@@ -45,15 +47,19 @@ def _passing_report() -> dict[str, object]:
             ),
         },
         "request_summary": {
-            "model": "qwen3.5:4b", "stream": False, "think": False,
+            "model": "qwen3.5:4b",
+            "stream": False,
+            "think": False,
             "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 512},
             "format_sha256": "b" * 64,
             "message_roles": ["system", "user"],
             "message_text_sha256": [
                 hashlib.sha256(item["content"].encode()).hexdigest() for item in request_texts
             ],
-            "image_count": 2, "distinct_image_count": 2,
-            "image_sha256": ["e" * 64, "f" * 64], "image_bytes": [3, 3],
+            "image_count": 2,
+            "distinct_image_count": 2,
+            "image_sha256": ["e" * 64, "f" * 64],
+            "image_bytes": [3, 3],
         },
     }
     attempt["expected_request_summary"] = copy.deepcopy(attempt["request_summary"])
@@ -61,14 +67,19 @@ def _passing_report() -> dict[str, object]:
         "source": "mujoco_camera",
         "capture": {"synchronized": True},
         "model": {
-            "name": "qwen3.5:4b", "expected_digest": "a" * 64,
-            "digest_matches": True, "quantization_matches": True, "vision": True,
+            "name": "qwen3.5:4b",
+            "expected_digest": "a" * 64,
+            "digest_matches": True,
+            "quantization_matches": True,
+            "vision": True,
             "inherited_parameters": "presence_penalty 1.5",
         },
         "snapshot": _snapshot(),
         "probe_config": {
-            "scenario_id": "S01_NORMAL_STATIC", "seed": 0,
-            "instruction": "pick red cube", "warm_runs": 3,
+            "scenario_id": "S01_NORMAL_STATIC",
+            "seed": 0,
+            "instruction": "pick red cube",
+            "warm_runs": 3,
         },
         "source_fingerprints": _source_fingerprints(),
         "device": {"cuda": True},
@@ -79,11 +90,17 @@ def _passing_report() -> dict[str, object]:
 
 def _snapshot() -> dict[str, object]:
     return {
-        "provider": "ollama", "model": "qwen3.5:4b",
-        "endpoint": "http://127.0.0.1:11434", "weight_digest": "a" * 64,
-        "quantization": "Q4_K_M", "image_size": [320, 240],
+        "provider": "ollama",
+        "model": "qwen3.5:4b",
+        "endpoint": "http://127.0.0.1:11434",
+        "weight_digest": "a" * 64,
+        "quantization": "Q4_K_M",
+        "image_size": [320, 240],
         "generation_parameters": {
-            "temperature": 0, "num_ctx": 8192, "num_predict": 512, "think": False,
+            "temperature": 0,
+            "num_ctx": 8192,
+            "num_predict": 512,
+            "think": False,
         },
         "timeout_s": 180.0,
         "grasp_profile": "mujoco_upright_box_v2",
@@ -95,28 +112,48 @@ def _source_fingerprints() -> dict[str, str]:
     files = [
         "scripts/probe_rgbd_model.py",
         "assets/robots/franka_panda/scene.xml",
-        *[f"src/cloud_edge_robot_arm/vision/{name}.py" for name in
-          ("planner", "messages", "observations", "model_resolver", "capture", "top_grasp",
-           "defaults", "frozen_model", "task_semantics")],
+        *[
+            f"src/cloud_edge_robot_arm/vision/{name}.py"
+            for name in (
+                "planner",
+                "messages",
+                "observations",
+                "model_resolver",
+                "capture",
+                "top_grasp",
+                "defaults",
+                "frozen_model",
+                "task_semantics",
+            )
+        ],
     ]
     return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in files}
 
 
-@pytest.mark.parametrize("field,value", [
-    ("loaded_model_after_call", None),
-    ("loaded_model_after_call", {"name": "qwen3.5:4b", "digest": "a" * 64, "size_vram": 0}),
-    ("loaded_model_after_call", {"name": "other", "digest": "a" * 64, "size_vram": 10}),
-    ("loaded_model_after_call", {"name": "qwen3.5:4b", "digest": "b" * 64, "size_vram": 10}),
-    ("observation_evidence", {}),
-    ("observation_evidence", {
-        "top_grasp_offset_status": "REQUIRES_OBJECT_AND_TOOL_GEOMETRY",
-        "resolved_top_grasp_tcp": {"x": 0.4, "y": 0, "z": 0.02},
-    }),
-    ("observation_evidence", {
-        "top_grasp_offset_status": "CALIBRATED_RGBD_TOP_GRASP_V1",
-        "resolved_top_grasp_tcp": {"x": float("nan"), "y": 0, "z": 0.02},
-    }),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("loaded_model_after_call", None),
+        ("loaded_model_after_call", {"name": "qwen3.5:4b", "digest": "a" * 64, "size_vram": 0}),
+        ("loaded_model_after_call", {"name": "other", "digest": "a" * 64, "size_vram": 10}),
+        ("loaded_model_after_call", {"name": "qwen3.5:4b", "digest": "b" * 64, "size_vram": 10}),
+        ("observation_evidence", {}),
+        (
+            "observation_evidence",
+            {
+                "top_grasp_offset_status": "REQUIRES_OBJECT_AND_TOOL_GEOMETRY",
+                "resolved_top_grasp_tcp": {"x": 0.4, "y": 0, "z": 0.02},
+            },
+        ),
+        (
+            "observation_evidence",
+            {
+                "top_grasp_offset_status": "CALIBRATED_RGBD_TOP_GRASP_V1",
+                "resolved_top_grasp_tcp": {"x": float("nan"), "y": 0, "z": 0.02},
+            },
+        ),
+    ],
+)
 def test_each_attempt_requires_matching_gpu_model_and_calibrated_tcp(field, value) -> None:
     report = _passing_report()
     report["attempts"][1][field] = value
@@ -135,11 +172,14 @@ def test_changed_source_or_effective_generation_blocks_freeze() -> None:
     assert can_freeze(report) is False
 
 
-@pytest.mark.parametrize("field,value", [
-    ("format_sha256", "0" * 64),
-    ("message_text_sha256", ["0" * 64, "1" * 64]),
-    ("image_sha256", ["0" * 64, "1" * 64]),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("format_sha256", "0" * 64),
+        ("message_text_sha256", ["0" * 64, "1" * 64]),
+        ("image_sha256", ["0" * 64, "1" * 64]),
+    ],
+)
 def test_legal_but_changed_wire_hash_cannot_freeze(field, value) -> None:
     report = _passing_report()
     report["attempts"][0]["request_summary"][field] = value
@@ -160,13 +200,16 @@ def test_legacy_unconfigured_grasp_cannot_freeze() -> None:
 
 @pytest.mark.parametrize("coordinate_system", [None, "pixel", "normalized_1000"])
 def test_candidate_reads_legacy_and_explicit_coordinate_protocol(
-    tmp_path, coordinate_system,
+    tmp_path,
+    coordinate_system,
 ) -> None:
     payload = _snapshot()
     payload.pop("grasp_profile")
     payload["probe"] = {
-        "scenario_id": "S01_NORMAL_STATIC", "seed": 0,
-        "instruction": "pick red cube", "warm_runs": 3,
+        "scenario_id": "S01_NORMAL_STATIC",
+        "seed": 0,
+        "instruction": "pick red cube",
+        "warm_runs": 3,
     }
     if coordinate_system is not None:
         payload["coordinate_system"] = coordinate_system
@@ -180,8 +223,10 @@ def test_candidate_reads_legacy_and_explicit_coordinate_protocol(
 def test_candidate_rejects_unsupported_scene_instead_of_silently_using_s01(tmp_path) -> None:
     payload = _snapshot()
     payload["probe"] = {
-        "scenario_id": "S02_OCCLUDED", "seed": 0,
-        "instruction": "pick red cube", "warm_runs": 3,
+        "scenario_id": "S02_OCCLUDED",
+        "seed": 0,
+        "instruction": "pick red cube",
+        "warm_runs": 3,
     }
     path = tmp_path / "candidate.yaml"
     path.write_text(json.dumps(payload))
@@ -191,12 +236,19 @@ def test_candidate_rejects_unsupported_scene_instead_of_silently_using_s01(tmp_p
 
 @pytest.mark.parametrize("coordinate_system", [None, {}, "auto", 1000])
 def test_candidate_rejects_unknown_or_inferred_coordinate_protocol(
-    tmp_path, coordinate_system,
+    tmp_path,
+    coordinate_system,
 ) -> None:
-    payload = {**_snapshot(), "coordinate_system": coordinate_system, "probe": {
-        "scenario_id": "S01_NORMAL_STATIC", "seed": 0,
-        "instruction": "pick red cube", "warm_runs": 3,
-    }}
+    payload = {
+        **_snapshot(),
+        "coordinate_system": coordinate_system,
+        "probe": {
+            "scenario_id": "S01_NORMAL_STATIC",
+            "seed": 0,
+            "instruction": "pick red cube",
+            "warm_runs": 3,
+        },
+    }
     path = tmp_path / "candidate.yaml"
     path.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match="coordinate_system"):
@@ -214,8 +266,9 @@ def test_freeze_preserves_coordinate_protocol_and_binds_source_and_request_evide
     assert json.loads(target.read_text())["coordinate_system"] == "normalized_1000"
     evidence = json.loads((tmp_path / "model-frozen-evidence.json").read_text())
     assert evidence["snapshot_sha256"] == hashlib.sha256(target.read_bytes()).hexdigest()
-    assert evidence["source_fingerprints"]["src/cloud_edge_robot_arm/vision/messages.py"] == (
-        _source_fingerprints()["src/cloud_edge_robot_arm/vision/messages.py"]
+    assert (
+        evidence["source_fingerprints"]["src/cloud_edge_robot_arm/vision/messages.py"]
+        == (_source_fingerprints()["src/cloud_edge_robot_arm/vision/messages.py"])
     )
     assert evidence["effective_requests"][0]["options"]["temperature"] == 0
     assert evidence["inherited_parameters"] == "presence_penalty 1.5"
@@ -227,7 +280,9 @@ def test_freeze_preserves_coordinate_protocol_and_binds_source_and_request_evide
 
 @pytest.mark.parametrize("include_original", [False, True])
 def test_attempt_scores_original_pixels_under_explicit_coordinate_protocol(
-    tmp_path, monkeypatch, include_original,
+    tmp_path,
+    monkeypatch,
+    include_original,
 ) -> None:
     from cloud_edge_robot_arm.vision.capture import CapturedFrame
     from cloud_edge_robot_arm.vision.messages import build_visual_messages
@@ -237,12 +292,16 @@ def test_attempt_scores_original_pixels_under_explicit_coordinate_protocol(
 
     observation = RGBDObservation.model_validate(observation_payload())
     frame = CapturedFrame(
-        observation, (0, 11, 12, -1),
-        {0: "table", 11: "object_geom", 12: "target_region_geom"}, "state", ("state",) * 3,
+        observation,
+        (0, 11, 12, -1),
+        {0: "table", 11: "object_geom", 12: "target_region_geom"},
+        "state",
+        ("state",) * 3,
     )
     decision = {"target_pixel": [750, 250], "destination_pixel": [250, 750]}
     evidence = {
-        "visual_decision": decision, **_passing_report()["attempts"][0]["observation_evidence"],
+        "visual_decision": decision,
+        **_passing_report()["attempts"][0]["observation_evidence"],
     }
     if include_original:
         evidence.update(original_pixel_target=[1, 0], original_pixel_destination=[0, 1])
@@ -252,7 +311,8 @@ def test_attempt_scores_original_pixels_under_explicit_coordinate_protocol(
 
     class OfflinePlanner:
         model_snapshot = SimpleNamespace(
-            image_size=(2, 2), coordinate_system="normalized_1000",
+            image_size=(2, 2),
+            coordinate_system="normalized_1000",
             generation_parameters=_snapshot()["generation_parameters"],
         )
 
@@ -264,19 +324,29 @@ def test_attempt_scores_original_pixels_under_explicit_coordinate_protocol(
 
         def plan(self, request):
             self._post("/api/show", {"model": "qwen3.5:4b"})
-            self._post("/api/chat", {
-                "model": "qwen3.5:4b", "stream": False, "think": False,
-                "format": VisualDecision.model_json_schema(),
-                "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 512},
-                "messages": build_visual_messages(
-                    request.user_instruction, observation,
-                    image_size=(2, 2), coordinate_system="normalized_1000",
-                    decision_schema=VisualDecision.model_json_schema(),
-                ),
-            })
+            self._post(
+                "/api/chat",
+                {
+                    "model": "qwen3.5:4b",
+                    "stream": False,
+                    "think": False,
+                    "format": VisualDecision.model_json_schema(),
+                    "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 512},
+                    "messages": build_visual_messages(
+                        request.user_instruction,
+                        observation,
+                        image_size=(2, 2),
+                        coordinate_system="normalized_1000",
+                        decision_schema=VisualDecision.model_json_schema(),
+                    ),
+                },
+            )
             return SimpleNamespace(
-                raw_text="offline validation fixture", parse_error=None,
-                observed_scene=object(), parsed_json={"steps": []}, observation_evidence=evidence,
+                raw_text="offline validation fixture",
+                parse_error=None,
+                observed_scene=object(),
+                parsed_json={"steps": []},
+                observation_evidence=evidence,
             )
 
     monkeypatch.setattr(probe, "_gpu_status", lambda: {"used_mib": 0})
@@ -285,8 +355,11 @@ def test_attempt_scores_original_pixels_under_explicit_coordinate_protocol(
     record = probe._attempt(
         planner=OfflinePlanner(),
         request=SimpleNamespace(user_instruction="pick", observation=observation),
-        frame=frame, index=1,
-        output=tmp_path, endpoint="http://127.0.0.1:11434", model_name="qwen3.5:4b",
+        frame=frame,
+        index=1,
+        output=tmp_path,
+        endpoint="http://127.0.0.1:11434",
+        model_name="qwen3.5:4b",
     )
     assert record["target_hit"] is True
     assert record["destination_hit"] is True
@@ -361,11 +434,16 @@ def test_prior_owned_freeze_is_archived_before_next_probe(tmp_path) -> None:
     target = tmp_path / "model-frozen.json"
     target.write_text('{"model":"qwen3.5:4b"}\n', encoding="utf-8")
     report_path = tmp_path / "probe-report.json"
-    report_path.write_text(json.dumps({
-        "status": "PASS",
-        "frozen_path": str(target),
-        "frozen_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
-    }), encoding="utf-8")
+    report_path.write_text(
+        json.dumps(
+            {
+                "status": "PASS",
+                "frozen_path": str(target),
+                "frozen_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+            }
+        ),
+        encoding="utf-8",
+    )
     archived = archive_previous_owned_freeze(tmp_path)
     assert archived is not None
     assert not target.exists()
@@ -381,7 +459,8 @@ def test_prior_freeze_evidence_is_authenticated_and_archived_together(tmp_path, 
     assert write_frozen_if_verified(target, _snapshot(), report)
     evidence = tmp_path / "model-frozen-evidence.json"
     report.update(
-        status="PASS", frozen_path=str(target),
+        status="PASS",
+        frozen_path=str(target),
         frozen_sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
         frozen_evidence_path=str(evidence),
         frozen_evidence_sha256=hashlib.sha256(evidence.read_bytes()).hexdigest(),
@@ -418,14 +497,17 @@ def test_writer_rejects_a_different_snapshot_from_the_verified_run(tmp_path) -> 
 
 @pytest.mark.parametrize("tamper", ["snapshot", "sidecar", "report", "source"])
 def test_frozen_bundle_verifies_current_sources_and_all_artifact_hashes(
-    tmp_path, monkeypatch, tamper,
+    tmp_path,
+    monkeypatch,
+    tamper,
 ) -> None:
     report = _passing_report()
     target = tmp_path / "model-frozen.json"
     sidecar = tmp_path / "model-frozen-evidence.json"
     assert write_frozen_if_verified(target, _snapshot(), report)
     report.update(
-        status="PASS", frozen_path=str(target),
+        status="PASS",
+        frozen_path=str(target),
         frozen_sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
         frozen_evidence_path=str(sidecar),
         frozen_evidence_sha256=hashlib.sha256(sidecar.read_bytes()).hexdigest(),
@@ -461,7 +543,9 @@ def test_probe_freeze_write_failure_cannot_publish_pass(tmp_path, monkeypatch) -
     png = io.BytesIO()
     Image.new("RGB", (320, 240), (255, 0, 0)).save(png, format="PNG")
     payload.update(
-        width=320, height=240, rgb_png_base64=base64.b64encode(png.getvalue()).decode(),
+        width=320,
+        height=240,
+        rgb_png_base64=base64.b64encode(png.getvalue()).decode(),
         depth_float32_base64=base64.b64encode(struct.pack("<f", 2) * (320 * 240)).decode(),
     )
     observation = RGBDObservation.model_validate(payload)
@@ -478,7 +562,8 @@ def test_probe_freeze_write_failure_cannot_publish_pass(tmp_path, monkeypatch) -
 
         def capture_with_instances(self):
             return SimpleNamespace(
-                observation=observation, physics_state_hash="state",
+                observation=observation,
+                physics_state_hash="state",
                 pass_state_hashes=("state",) * 3,
             )
 
@@ -487,12 +572,23 @@ def test_probe_freeze_write_failure_cannot_publish_pass(tmp_path, monkeypatch) -
     monkeypatch.setattr(capture, "MuJoCoCaptureSession", OfflineCapture)
     monkeypatch.setattr(model_resolver, "resolve_visual_planner", lambda _: object())
     monkeypatch.setattr(probe, "_attempt", lambda **_: copy.deepcopy(passing))
-    monkeypatch.setattr(probe, "_model_entry", lambda *_: {
-        "digest": "a" * 64, "details": {"quantization_level": "Q4_K_M"},
-    })
-    monkeypatch.setattr(probe, "_local_json", lambda *_: {
-        "capabilities": ["vision"], "parameters": "presence_penalty 1.5", "version": "fixture",
-    })
+    monkeypatch.setattr(
+        probe,
+        "_model_entry",
+        lambda *_: {
+            "digest": "a" * 64,
+            "details": {"quantization_level": "Q4_K_M"},
+        },
+    )
+    monkeypatch.setattr(
+        probe,
+        "_local_json",
+        lambda *_: {
+            "capabilities": ["vision"],
+            "parameters": "presence_penalty 1.5",
+            "version": "fixture",
+        },
+    )
     monkeypatch.setattr(probe, "_gpu_status", lambda: {"used_mib": 1})
     monkeypatch.setattr(probe, "_gpu_compute_processes", list)
     monkeypatch.setattr(probe, "_running_model", lambda *_: passing["loaded_model_after_call"])
@@ -503,10 +599,19 @@ def test_probe_freeze_write_failure_cannot_publish_pass(tmp_path, monkeypatch) -
 
     monkeypatch.setattr(probe, "write_frozen_if_verified", fail_publication)
     config = tmp_path / "candidate.yaml"
-    config.write_text(json.dumps({**_snapshot(), "probe": {
-        "scenario_id": "S01_NORMAL_STATIC", "seed": 0,
-        "instruction": "pick red cube", "warm_runs": 3,
-    }}))
+    config.write_text(
+        json.dumps(
+            {
+                **_snapshot(),
+                "probe": {
+                    "scenario_id": "S01_NORMAL_STATIC",
+                    "seed": 0,
+                    "instruction": "pick red cube",
+                    "warm_runs": 3,
+                },
+            }
+        )
+    )
     output = tmp_path / "probe"
     report = probe.run_probe(config, output)
     assert report["status"] == "BLOCKED"

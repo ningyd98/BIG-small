@@ -12,28 +12,53 @@ from cloud_edge_robot_arm.vision.supervision import (
 
 
 def context(version=3):
-    return SupervisionContext(episode_id="ep", plan_version=1, state_version=version,
-        next_step_id="approach", next_skill="APPROACH", observation_id="obs",
+    return SupervisionContext(
+        episode_id="ep",
+        plan_version=1,
+        state_version=version,
+        next_step_id="approach",
+        next_skill="APPROACH",
+        observation_id="obs",
         task_instruction="Move the red block to the green region.",
-        captured_at=datetime.now(UTC), proprioception={"gripper_open": True})
+        captured_at=datetime.now(UTC),
+        proprioception={"gripper_open": True},
+    )
 
 
-@pytest.mark.parametrize("recommendation,expected", [
-    ("CONTINUE", "CONTINUE"), ("REOBSERVE", "REOBSERVE"),
-    ("REPLAN", "STOP"), ("STOP", "STOP"),
-])
+@pytest.mark.parametrize(
+    "recommendation,expected",
+    [
+        ("CONTINUE", "CONTINUE"),
+        ("REOBSERVE", "REOBSERVE"),
+        ("REPLAN", "STOP"),
+        ("STOP", "STOP"),
+    ],
+)
 def test_response_content_changes_boundary_decision(recommendation, expected):
     current = context()
-    reply = SupervisionDecision(episode_id="ep", plan_version=1, state_version=3,
-        observation_id="obs", next_step_id="approach", recommendation=recommendation,
-        reason="unit fixture")
+    reply = SupervisionDecision(
+        episode_id="ep",
+        plan_version=1,
+        state_version=3,
+        observation_id="obs",
+        next_step_id="approach",
+        recommendation=recommendation,
+        reason="unit fixture",
+    )
     assert decide_supervision(reply, current, current, maximum_age_s=5) == expected
 
 
 def test_old_state_or_mismatched_step_can_never_authorize_motion():
     captured = context(2)
-    reply = SupervisionDecision(episode_id="ep", plan_version=1, state_version=2,
-        observation_id="obs", next_step_id="approach", recommendation="CONTINUE", reason="")
+    reply = SupervisionDecision(
+        episode_id="ep",
+        plan_version=1,
+        state_version=2,
+        observation_id="obs",
+        next_step_id="approach",
+        recommendation="CONTINUE",
+        reason="",
+    )
     assert decide_supervision(reply, captured, context(3), maximum_age_s=5) == "DISCARD"
     wrong_step = reply.model_copy(update={"next_step_id": "place"})
     assert decide_supervision(wrong_step, captured, captured, maximum_age_s=5) == "REJECT"
@@ -51,10 +76,21 @@ def test_matching_stop_response_terminates_the_real_episode_boundary():
     from cloud_edge_robot_arm.vision.execution import _EpisodeStopped, _VisualEpisode
 
     captured = context()
-    reply = SupervisionDecision(episode_id="ep", plan_version=1, state_version=3,
-        observation_id="obs", next_step_id="approach", recommendation="STOP", reason="unsafe")
-    response = {"episode_id": "ep", "captured_at": captured.captured_at,
-                "context": captured.model_dump(), "decision": reply.model_dump()}
+    reply = SupervisionDecision(
+        episode_id="ep",
+        plan_version=1,
+        state_version=3,
+        observation_id="obs",
+        next_step_id="approach",
+        recommendation="STOP",
+        reason="unsafe",
+    )
+    response = {
+        "episode_id": "ep",
+        "captured_at": captured.captured_at,
+        "context": captured.model_dump(),
+        "decision": reply.model_dump(),
+    }
     run = _VisualEpisode.__new__(_VisualEpisode)
     run.policy = ExecutionPolicy("pick red", model_snapshot_hash="a" * 64)
     run.supervision = SimpleNamespace(poll=lambda **_: [response])
@@ -78,8 +114,13 @@ def test_supervision_http_carries_two_images_bound_context_and_actual_costs():
     from tests.test_rgbd_observations import observation_payload
 
     observation = RGBDObservation.model_validate({**observation_payload(), "episode_id": "ep"})
-    captured = context().model_copy(update={"episode_id": observation.episode_id,
-        "observation_id": observation.observation_id, "captured_at": observation.captured_at})
+    captured = context().model_copy(
+        update={
+            "episode_id": observation.episode_id,
+            "observation_id": observation.observation_id,
+            "captured_at": observation.captured_at,
+        }
+    )
     received = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -89,8 +130,16 @@ def test_supervision_http_carries_two_images_bound_context_and_actual_costs():
                 response = {"capabilities": ["vision"]}
             else:
                 received.append(body)
-                reply = {k: getattr(captured, k) for k in ("episode_id", "plan_version",
-                    "state_version", "observation_id", "next_step_id")}
+                reply = {
+                    k: getattr(captured, k)
+                    for k in (
+                        "episode_id",
+                        "plan_version",
+                        "state_version",
+                        "observation_id",
+                        "next_step_id",
+                    )
+                }
                 reply.update(recommendation="STOP", reason="software transport fixture")
                 response = {"message": {"content": json.dumps(reply)}}
             raw = json.dumps(response).encode()
@@ -107,8 +156,11 @@ def test_supervision_http_carries_two_images_bound_context_and_actual_costs():
     worker.start()
     ledger = CostLedger()
     try:
-        adapter = RGBDPlannerAdapter(base_url=f"http://127.0.0.1:{server.server_port}",
-            cost_ledger=ledger, model_role="SUPERVISOR")
+        adapter = RGBDPlannerAdapter(
+            base_url=f"http://127.0.0.1:{server.server_port}",
+            cost_ledger=ledger,
+            model_role="SUPERVISOR",
+        )
         assert adapter.supervise(observation, captured).recommendation == "STOP"
         assert len(received[0]["messages"][1]["images"]) == 2
         assert captured.observation_id in received[0]["messages"][1]["content"]

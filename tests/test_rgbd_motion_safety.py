@@ -36,9 +36,7 @@ def _context(
     return builder.build(
         contract=task,
         step=motion,
-        robot_state=RobotState(
-            tcp_pose=current or Pose(x=0.2, y=-0.1, z=0.02), connected=True
-        ),
+        robot_state=RobotState(tcp_pose=current or Pose(x=0.2, y=-0.1, z=0.02), connected=True),
         scene_version=1,
         scene_updated_at=datetime.now(UTC),
         resolved_parameters={} if target is None else {"target_pose": target},
@@ -84,9 +82,12 @@ def test_clearance_exception_does_not_exempt_other_motion_skills(skill: SkillNam
 
 def test_workspace_uses_explicit_hard_limits_for_current_and_target_pose() -> None:
     hard = HardSafetyLimits(
-        workspace_x_min=-0.85, workspace_x_max=0.85,
-        workspace_y_min=-0.85, workspace_y_max=0.85,
-        workspace_z_min=0.0, workspace_z_max=1.2,
+        workspace_x_min=-0.85,
+        workspace_x_max=0.85,
+        workspace_y_min=-0.85,
+        workspace_y_max=0.85,
+        workspace_z_min=0.0,
+        workspace_z_max=1.2,
     )
     context = _context(
         current=Pose(x=0.625, y=0.0, z=0.6),
@@ -120,8 +121,13 @@ def test_operational_workspace_cannot_expand_hard_bounds(axis: str, value: float
         target=target,
         policy=OperationalSafetyPolicy(
             workspace=WorkspaceDefinition(
-                workspace_id="overwide", x_min=-1, x_max=1,
-                y_min=-1, y_max=1, z_min=-1, z_max=2,
+                workspace_id="overwide",
+                x_min=-1,
+                x_max=1,
+                y_min=-1,
+                y_max=1,
+                z_min=-1,
+                z_max=2,
             )
         ),
     )

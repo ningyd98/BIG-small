@@ -309,10 +309,12 @@ class DatasetWriter:
                 "instance": _array_bytes(semantics),
                 "scene": _json_bytes(record.scene.model_dump(mode="json")),
                 "labels": _json_bytes(record.labels),
-                "state": _json_bytes({
-                    "physics_state_hash": frame.physics_state_hash,
-                    "pass_state_hashes": frame.pass_state_hashes,
-                }),
+                "state": _json_bytes(
+                    {
+                        "physics_state_hash": frame.physics_state_hash,
+                        "pass_state_hashes": frame.pass_state_hashes,
+                    }
+                ),
             }
         )
         if record.raw_captured_frame is not None:
