@@ -965,6 +965,22 @@ def validate_raw_episode_v3(
     envelope: RawEpisodeEnvelopeV3, records: RawEpisodeRecordsV3
 ) -> RawV3ConsistencyView:
     """Rebuild the supplied immutable graph; never verify live source authenticity."""
+    return _validate_raw_episode_graph(envelope, records)
+
+
+@dataclass(frozen=True)
+class _TerminalLatchWindow:
+    hold_start_ns: int
+    termination_end_ns: int
+
+
+def _validate_raw_episode_graph(
+    envelope: RawEpisodeEnvelopeV3,
+    records: RawEpisodeRecordsV3,
+    *,
+    latch: _TerminalLatchWindow | None = None,
+) -> RawV3ConsistencyView:
+    """Share unchanged graph rules with the independently proved v4 terminal variant."""
     envelope = _checked(envelope, RawEpisodeEnvelopeV3)
     records = _checked(records, RawEpisodeRecordsV3)
     identity, descriptor = envelope.identity, envelope.clock_descriptor
@@ -1108,8 +1124,14 @@ def validate_raw_episode_v3(
     raw[0] = envelope.reset_state_payload
     if terminal < 120:
         issue("evaluation_start_not_reached", missing=True)
-    if terminal in raw and _digest(raw[terminal]) != _digest(envelope.terminal_state_payload):
-        issue("terminal_snapshot_mismatch")
+    if terminal in raw:
+        expected_terminal = raw[terminal]
+        if latch is not None:
+            if expected_terminal["estop_engaged"] is not False:
+                issue("terminal_latch_already_engaged")
+            expected_terminal = {**expected_terminal, "estop_engaged": True}
+        if _digest(expected_terminal) != _digest(envelope.terminal_state_payload):
+            issue("terminal_snapshot_mismatch")
     for n, snapshot in raw.items():
         if (
             snapshot["episode_id"] != identity.episode_id
@@ -1620,21 +1642,34 @@ def validate_raw_episode_v3(
                 }:
                     issue("camera_pass_state_hash_mismatch")
                 if interval.start_step in raw:
-                    snapshot = raw[interval.start_step]
-                    if frame.joined_physics_observation_hash != _digest(snapshot):
+                    snapshots = (raw[interval.start_step],)
+                    if latch is not None and interval.start_step == terminal:
+                        if interval.start.mono_before_ns >= latch.termination_end_ns:
+                            snapshots = (envelope.terminal_state_payload,)
+                        elif (
+                            interval.end is None or interval.end.mono_after_ns > latch.hold_start_ns
+                        ):
+                            issue("terminal_capture_overlaps_latch", missing=True)
+                            snapshots = (*snapshots, envelope.terminal_state_payload)
+                    if not any(
+                        frame.joined_physics_observation_hash == _digest(s) for s in snapshots
+                    ):
                         issue("frame_render_pass_state_join_mismatch")
-                    if (
-                        not math.isclose(
+                    if not any(
+                        math.isclose(
                             frame.camera_state_payload["sim_time_s"],
                             snapshot["sim_time_s"],
                             abs_tol=1e-9,
                         )
-                        or frame.camera_state_payload["qpos"][:7] != snapshot["joint_positions_rad"]
-                        or frame.camera_state_payload["qpos"][7:9] != snapshot["finger_positions_m"]
-                        or frame.camera_state_payload["qvel"][:7]
-                        != snapshot["joint_velocities_rad_s"]
-                        or frame.camera_state_payload["qvel"][7:9]
-                        != snapshot["finger_velocities_m_s"]
+                        and frame.camera_state_payload["qpos"][:7]
+                        == snapshot["joint_positions_rad"]
+                        and frame.camera_state_payload["qpos"][7:9]
+                        == snapshot["finger_positions_m"]
+                        and frame.camera_state_payload["qvel"][:7]
+                        == snapshot["joint_velocities_rad_s"]
+                        and frame.camera_state_payload["qvel"][7:9]
+                        == snapshot["finger_velocities_m_s"]
+                        for snapshot in snapshots
                     ):
                         issue("camera_state_physics_join_mismatch")
         expected_bytes = [
@@ -1731,6 +1766,8 @@ def validate_raw_episode_v3(
                 and acquisition.start.mono_before_ns < terminal_boundary_ns
             ):
                 issue("terminal_capture_precedes_final_boundary")
+            if latch is not None and acquisition.start.mono_before_ns < latch.termination_end_ns:
+                issue("terminal_capture_precedes_latch_completion")
         if acquisition and attempt:
             if join.relation == "BEFORE_SUBMIT":
                 if acquisition.end is None:

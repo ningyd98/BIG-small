@@ -163,6 +163,40 @@ class BackendOperationBoundary:
         object.__setattr__(self, "result", _operation_detach(self.result))
 
 
+ORIGINAL_SOURCE_LIFECYCLE = (
+    "INITIALIZE",
+    "WARMUP_RESET",
+    "ATTACH",
+    "RESET",
+    "SEAL",
+    "DETACH",
+    "SHUTDOWN",
+)
+
+
+@dataclass(slots=True)
+class _OriginalSourceWitness:
+    owner_thread: int
+    phase: int = 0
+    attempted_faults: int = 0
+    provenance_violations: int = 0
+    verified_step_observer_used: bool = False
+
+    def check_owner(self) -> None:
+        if threading.get_ident() != self.owner_thread:
+            self.provenance_violations += 1
+
+    def advance(self, event: str) -> None:
+        self.check_owner()
+        if (
+            self.phase >= len(ORIGINAL_SOURCE_LIFECYCLE)
+            or ORIGINAL_SOURCE_LIFECYCLE[self.phase] != event
+        ):
+            self.provenance_violations += 1
+        else:
+            self.phase += 1
+
+
 @dataclass(frozen=True, slots=True)
 class ExecutionGuardBoundaryV1:
     """Synchronous execution checkpoint; a description, not admission authority."""
@@ -192,6 +226,8 @@ def _observed_operation(kind: str) -> Callable[[Callable[..., Any]], Callable[..
         @wraps(function)
         def observed(self: MuJoCoPhysicsBackend, *args: Any, **kwargs: Any) -> Any:
             self._require_not_in_observer_callback()
+            if self._original_source_witness is not None:
+                self._original_source_witness.check_owner()
             safe = function.__name__ in {"hold_current_joints", "_emergency_stop_observed"} or (
                 function.__name__ == "_apply_control"
                 and getattr(self._guard_stop_context, "control_active", False)
@@ -242,7 +278,10 @@ def _observed_operation(kind: str) -> Callable[[Callable[..., Any]], Callable[..
 class MuJoCoPhysicsBackend:
     """MuJoCo-backed deterministic physics backend for Phase 9 core validation."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, witness_original_source: bool = False) -> None:
+        self._original_source_witness = (
+            _OriginalSourceWitness(threading.get_ident()) if witness_original_source else None
+        )
         self._mujoco: Any | None = None
         self._model: Any | None = None
         self._data: Any | None = None
@@ -300,6 +339,7 @@ class MuJoCoPhysicsBackend:
         self, callback: Callable[[ExecutionGuardBoundaryV1], None], *, event_limit: int = 1024
     ) -> Iterator[None]:
         """Install one synchronous guard for this backend's final execution session."""
+        self._note_unsupported_original_source_callback()
         self._require_not_in_observer_callback()
         self._require_loaded()
         if type(event_limit) is not int or not 1024 <= event_limit <= 500_000:
@@ -327,6 +367,7 @@ class MuJoCoPhysicsBackend:
     @contextmanager
     def capture_each_physics_step(self, *, max_captures: int) -> Iterator[None]:
         """One owner-thread sampler; render after each effect, never advance physics."""
+        self._note_unsupported_original_source_callback()
         self._require_not_in_observer_callback()
         self._require_loaded()
         if type(max_captures) is not int or not 1 <= max_captures <= 32768:
@@ -493,6 +534,7 @@ class MuJoCoPhysicsBackend:
             raise RuntimeError("an operation boundary observer is already active")
         if not callable(callback):
             raise TypeError("operation observer must be callable")
+        self._original_source_lifecycle("ATTACH")
         self._operation_sequence = 0
         self._operation_ledger = []
         self._operation_observer_failures = []
@@ -503,6 +545,26 @@ class MuJoCoPhysicsBackend:
         finally:
             if self._operation_observer is callback:
                 self._operation_observer = None
+                self._original_source_lifecycle("DETACH")
+
+    def _original_source_lifecycle(self, event: str) -> None:
+        if self._original_source_witness is not None:
+            self._original_source_witness.advance(event)
+
+    def _note_unsupported_original_source_callback(self) -> None:
+        if self._original_source_witness is not None:
+            self._original_source_witness.provenance_violations += 1
+
+    def seal_original_source_witness(self) -> dict[str, Any]:
+        witness = self._original_source_witness
+        if witness is None:
+            raise RuntimeError("original source ownership was not registered before initialization")
+        self._original_source_lifecycle("SEAL")
+        return {
+            "lifecycle": ORIGINAL_SOURCE_LIFECYCLE[:witness.phase],
+            "attempted_faults": witness.attempted_faults,
+            "provenance_violations": witness.provenance_violations,
+        }
 
     def _operation_camera_state(self) -> dict[str, Any]:
         assert self._data is not None
@@ -691,6 +753,7 @@ class MuJoCoPhysicsBackend:
         model_xml: str | None = None,
     ) -> None:
         self._require_not_in_observer_callback()
+        self._original_source_lifecycle("INITIALIZE")
         self._require_guard_lifecycle_mutable()
         if find_spec("mujoco") is None:
             raise RuntimeError(
@@ -759,6 +822,7 @@ class MuJoCoPhysicsBackend:
     @_observed_operation("RESET")
     def reset(self, scenario: PhysicalScenarioConfig) -> None:
         self._require_not_in_observer_callback()
+        self._original_source_lifecycle("RESET" if self._operation_observer else "WARMUP_RESET")
         self._require_guard_lifecycle_mutable()
         self._require_loaded()
         assert self._mujoco is not None and self._model is not None and self._data is not None
@@ -796,6 +860,8 @@ class MuJoCoPhysicsBackend:
     @_guarded_step
     def step(self, steps: int = 1) -> SimulationStepResult:
         self._require_not_in_observer_callback()
+        if self._original_source_witness is not None:
+            self._original_source_witness.check_owner()
         self._require_loaded()
         self._check_step_capture()
         assert self._mujoco is not None and self._model is not None and self._data is not None
@@ -868,6 +934,7 @@ class MuJoCoPhysicsBackend:
 
     def shutdown(self) -> None:
         self._require_not_in_observer_callback()
+        self._original_source_lifecycle("SHUTDOWN")
         if self._execution_guard_used:
             self._close_execution_guard(None)
         self._step_observer = None
@@ -923,6 +990,16 @@ class MuJoCoPhysicsBackend:
     ) -> Iterator[None]:
         """Observe every mj_step for one episode; never retain a step history."""
         self._require_not_in_observer_callback()
+        witness = self._original_source_witness
+        if witness is not None:
+            witness.check_owner()
+            if (
+                witness.verified_step_observer_used
+                or getattr(callback, "__module__", None) != "cloud_edge_robot_arm.vision.execution"
+                or getattr(callback, "__qualname__", None) != "run_visual_episode.<locals>.collect"
+            ):
+                witness.provenance_violations += 1
+            witness.verified_step_observer_used = True
         if self._execution_guard_closed:
             raise RuntimeError("execution guard session is closed")
         self._require_loaded()
@@ -945,6 +1022,7 @@ class MuJoCoPhysicsBackend:
         self, callback: Callable[[ActuatorStepObservation], None]
     ) -> Iterator[None]:
         """旁路读取每次真实mj_step之前的控制值，不持有逐步历史。"""
+        self._note_unsupported_original_source_callback()
         self._require_not_in_observer_callback()
         if self._execution_guard_closed:
             raise RuntimeError("execution guard session is closed")
@@ -1111,6 +1189,9 @@ class MuJoCoPhysicsBackend:
         )
 
     def inject_fault(self, fault: PhysicalFault) -> None:
+        if self._original_source_witness is not None:
+            self._original_source_witness.check_owner()
+            self._original_source_witness.attempted_faults += 1
         self._require_not_in_observer_callback()
         if fault.fault_type != PhysicalFaultType.EMERGENCY_STOP:
             self._require_guard_lifecycle_mutable()
