@@ -176,6 +176,10 @@ class DomainRandomizationDraft(BaseModel):
         return self
 
 
+PLAN_REPLY_AGE_PARAMETER = "plan_reply_age_policy"
+PLAN_REPLY_AGE_ORIGINAL_FRAME_10S = "ORIGINAL_FRAME_10S_V1"
+
+
 class ExperimentDraft(BaseModel):
     """前端提交的高层实验草稿，不包含机器人低层控制命令。"""
 
@@ -246,6 +250,21 @@ class ExperimentDraft(BaseModel):
         present = forbidden.intersection(self.parameter_overrides)
         if present:
             raise ValueError(f"forbidden simulation parameter: {sorted(present)[0]}")
+        if PLAN_REPLY_AGE_PARAMETER in self.parameter_overrides:
+            policy = self.parameter_overrides[PLAN_REPLY_AGE_PARAMETER]
+            if type(policy) is not str or policy != PLAN_REPLY_AGE_ORIGINAL_FRAME_10S:
+                raise ValueError("unsupported PLAN reply age policy")
+            if (
+                self.job_type != "SIMULATION"
+                or self.backend != SimulationBackend.MUJOCO
+                or self.input_mode != "RGBD"
+                or self.execution_scope != "VISION_CLOSED_LOOP"
+                or self.scenarios != ["S01_NORMAL_STATIC"]
+                or self.domain_randomization.enabled
+            ):
+                raise ValueError(
+                    "PLAN reply age policy requires fixed S01 MuJoCo RGB-D closed loop"
+                )
         invalid_modes = sorted(set(self.control_modes).difference({"PCSC", "ETEAC", "AUTO"}))
         if invalid_modes:
             raise ValueError(f"unsupported control mode: {invalid_modes[0]}")

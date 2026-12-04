@@ -1172,14 +1172,26 @@ class _VisualEpisode:
             )
             if runtime is not None:
                 assert isinstance(claim_id, str)
-                self.worker_call(
-                    partial(
-                        runtime.complete_plan,
-                        claim_id,
-                        draft,
-                        self.robot.get_state(),
+                try:
+                    self.worker_call(
+                        partial(
+                            runtime.complete_plan,
+                            claim_id,
+                            draft,
+                            self.robot.get_state(),
+                        )
                     )
-                )
+                finally:
+                    if getattr(runtime, "accepts_ten_second_plan_replies", False):
+                        checks = runtime.take_plan_reply_clock_checks(claim_id)
+                        if checks:
+                            self.records.append(
+                                {
+                                    "layer": "WORKER_PLAN_REPLY_CLOCK",
+                                    "call_index": self.calls,
+                                    "checks": checks,
+                                }
+                            )
                 self.budget = runtime.verification_state
                 self.records.append(
                     {

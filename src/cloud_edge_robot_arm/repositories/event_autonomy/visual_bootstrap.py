@@ -545,9 +545,11 @@ class VisualBootstrapTransitionInput(_FrozenJSON):
             return LocalVisualBootstrapTransitionInput.from_payload(raw)
         raw = cast(dict[str, Any], _plain(raw))
         if "operational_windows" in raw:
-            from cloud_edge_robot_arm.vision.operational_windows import _validate_references
+            from cloud_edge_robot_arm.vision.operational_windows import (
+                _validate_bootstrap_transition_references,
+            )
 
-            _validate_references(raw["operational_windows"])
+            _validate_bootstrap_transition_references(raw)
         if set(raw) - {"operational_windows"} != {
             "schema_version",
             "scope",
@@ -846,8 +848,11 @@ def derive_bootstrap(
             return VisualBootstrapTransitionResult(record, "HISTORICAL_DUPLICATE")
     from cloud_edge_robot_arm.vision.operational_windows import _consume_transition
 
+    payload = request.to_payload()
     _consume_transition(
-        request.to_payload(), required=record.definition.operational_windows is not None
+        payload,
+        required=record.definition.operational_windows is not None,
+        plan_observation=record.observation if payload["kind"] == "COMPLETE_PLAN" else None,
     )
     return VisualBootstrapTransitionResult(_derive(record, request, now=now), "NEW_COMMIT")
 

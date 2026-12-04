@@ -37,6 +37,8 @@ if TYPE_CHECKING:
     from cloud_edge_robot_arm.simulation_runtime.worker import SimulationWorker
 
 _FIVE_NS = 5_000_000_000
+_TEN_NS = 10_000_000_000
+_PLAN_REPLY_SCHEMA = "simulation.operational-plan-reply.v1"
 _SCHEMA = "simulation.operational-window.v1"
 _KINDS = frozenset(
     {"bootstrap", "capture", "plan", "grounding", "supervision", "marker", "condition"}
@@ -138,6 +140,16 @@ class _Startup:
     binding_hash: str
     thread_id: int
     mode: str
+    plan_reply_10s: bool
+
+
+@dataclass(frozen=True)
+class _PlanReplyClaim:
+    claim_id: str
+    observation_sha256: str
+    original_capture_id: str
+    frame_window_id: str
+    token: OperationalEventToken
 
 
 @dataclass(frozen=True)
@@ -169,14 +181,25 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
         SQLiteSimulationJobRepository,
     )
     from cloud_edge_robot_arm.simulation_runtime.worker import SimulationWorker
-    from cloud_edge_robot_arm.simulation_workbench.models import ExperimentDraft
+    from cloud_edge_robot_arm.simulation_workbench.models import (
+        PLAN_REPLY_AGE_PARAMETER,
+        ExperimentDraft,
+    )
     from cloud_edge_robot_arm.vision.runtime_binding import RoleRuntimeBinding
 
+    parameters = job.draft.get("parameter_overrides", {})
+    plan_reply_10s = type(parameters) is dict and PLAN_REPLY_AGE_PARAMETER in parameters
     if getattr(worker, "_operational_prefix_application", None) is not None or (
         getattr(worker, "_native_clock_prefix_application", None) is not None
     ):
+        if plan_reply_10s:
+            raise OperationalTimeError(
+                "PLAN reply age policy requires the regular Workbench worker"
+            )
         return False
     if worker.visual_role_binding is None:
+        if plan_reply_10s:
+            raise OperationalTimeError("PLAN reply age policy requires an actual visual role")
         return False
     draft = ExperimentDraft.model_validate(job.draft)
     if not (
@@ -186,6 +209,8 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
         and draft.execution_scope == "VISION_CLOSED_LOOP"
         and worker.visual_role_binding is not None
     ):
+        if plan_reply_10s:
+            raise OperationalTimeError("PLAN reply age policy job differs from its fixed S01 draft")
         return False
     if (
         type(worker) is not SimulationWorker
@@ -201,6 +226,15 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
         raise OperationalTimeError("startup cannot be issued twice")
     current = worker.repository.get_job(job.job_id)
     mode = worker._frozen_operational_time_mode
+    if plan_reply_10s and (
+        mode != "UTC_LEGACY_VETO"
+        or current.draft != job.draft
+        or current.manifest["normalized_config"]["parameter_overrides"] != parameters
+        or current.manifest["reproducibility_hash"] != current.reproducibility_hash
+    ):
+        raise OperationalTimeError(
+            "PLAN reply age policy requires its original Workbench manifest and clock"
+        )
     if mode == "LOCAL_TEMPORAL_PUBLICATION_V1":
         session = worker._operational_lease_session
         with worker.repository._local_read_scope(
@@ -239,6 +273,7 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
         binding_hash,
         threading.get_ident(),
         mode,
+        plan_reply_10s,
     )
     return True
 
@@ -255,6 +290,10 @@ class OperationalWindowOwner:
         self._windows: dict[str, _Window] = {}
         self._observations: dict[str, tuple[OperationalBracket, str]] = {}
         self._observation_values: dict[str, object] = {}
+        self._plan_reply_frames: dict[str, str] = {}
+        self._plan_reply_claims: dict[str, _PlanReplyClaim] = {}
+        self._plan_reply_windows: dict[str, _PlanReplyClaim] = {}
+        self._plan_reply_checks: dict[str, list[dict[str, Any]]] = {}
         self._references: dict[tuple[str, str, int], str] = {}
         self._policies: dict[tuple[str, str], tuple[int, str]] = {}
         self._maximum_ages: dict[str, tuple[int, str]] = {}
@@ -296,6 +335,10 @@ class OperationalWindowOwner:
             _revoke_worker(worker)
             raise
         return owner
+
+    @property
+    def accepts_ten_second_plan_replies(self) -> bool:
+        return self._startup.plan_reply_10s
 
     @property
     def clock(self) -> OperationalClockOwner:
@@ -545,6 +588,11 @@ class OperationalWindowOwner:
         cap = self._startup.task_ns if kind == "bootstrap" else _FIVE_NS
         if kind not in _KINDS or type(budget_ns) is not int or not 0 < budget_ns <= cap:
             raise OperationalTimeError("unregistered kind or enlarged original budget")
+        return self._issue(kind, event, budget_ns=budget_ns, parent_ids=parent_ids)
+
+    def _issue(
+        self, kind: str, event: OperationalBracket, *, budget_ns: int, parent_ids: tuple[str, ...]
+    ) -> str:
         if type(parent_ids) is not tuple or len(set(parent_ids)) != len(parent_ids):
             raise OperationalTimeError("exact issued parent identities required")
         # An actual OC1 event and its own current establish authenticity/causality.
@@ -582,9 +630,61 @@ class OperationalWindowOwner:
         )
         return identifier
 
-    def check(self, window_id: str, *, after: OperationalEventToken) -> EvidenceVerdict:
+    def bind_plan_reply(
+        self, claim_id: str, observation: object, token: OperationalEventToken
+    ) -> None:
+        self._check_live()
+        observation_sha256 = _observation_key(observation)
+        frame = self._plan_reply_frames.get(observation_sha256)
+        if (
+            not self.accepts_ten_second_plan_replies
+            or frame is None
+            or claim_id in self._plan_reply_claims
+        ):
+            raise OperationalTimeError(
+                "PLAN reply lacks its originally captured frame or unique claim"
+            )
+        event, original_capture = self._observations[observation_sha256]
+        if self._windows[frame].event is not event:
+            raise OperationalTimeError("PLAN reply and action frame have different capture origins")
+        self._plan_reply_claims[claim_id] = _PlanReplyClaim(
+            claim_id, observation_sha256, original_capture, frame, token
+        )
+
+    def issue_plan_reply(self, claim_id: str, event: OperationalBracket) -> str:
+        self._check_live()
+        binding = self._plan_reply_claims.pop(claim_id)
+        if _event_token(self, event) is not binding.token:
+            raise OperationalTimeError("PLAN reply effect does not belong to its original claim")
+        identifier = self._issue(
+            "plan_reply", event, budget_ns=_TEN_NS, parent_ids=(binding.frame_window_id,)
+        )
+        self._plan_reply_windows[identifier] = binding
+        return identifier
+
+    def take_plan_reply_checks(self, claim_id: str) -> list[dict[str, Any]]:
+        return self._plan_reply_checks.pop(claim_id, [])
+
+    def check(
+        self,
+        window_id: str,
+        *,
+        after: OperationalEventToken,
+        _plan_reply_stage: str | None = None,
+    ) -> EvidenceVerdict:
         from cloud_edge_robot_arm.edge.evidence.models import EvidenceVerdict
 
+        diagnostic = None
+        if _plan_reply_stage is not None:
+            binding = self._plan_reply_windows[window_id]
+            diagnostic = {
+                "phase": _plan_reply_stage,
+                "status": "UNKNOWN",
+                "reason": "operational_window_authority_unavailable",
+                "clock": "CLOCK_BOOTTIME",
+                "ages": [],
+            }
+            self._plan_reply_checks.setdefault(binding.claim_id, []).append(diagnostic)
         try:
             self._check_live()
             window = self._windows[window_id]
@@ -599,13 +699,35 @@ class OperationalWindowOwner:
             self._clock.read_current(after=after)
             for age in window.ages:
                 current = self._clock.read_current(after=_event_token(self, age.event))
-                if not self._clock.within_age(age.event, current, max_age_ns=age.budget_ns):
+                if diagnostic is None:
+                    valid = self._clock.within_age(age.event, current, max_age_ns=age.budget_ns)
+                else:
+                    bounds = self._clock.age_bounds(age.event, current)
+                    valid = bounds.upper_ns <= age.budget_ns
+                    diagnostic["ages"].append(
+                        {
+                            "origin": age.source_id.rsplit(":", 1)[-1],
+                            "lower_age_ns": bounds.lower_ns,
+                            "upper_age_ns": bounds.upper_ns,
+                            "limit_ns": age.budget_ns,
+                            "accepted": valid,
+                        }
+                    )
+                if not valid:
+                    if diagnostic is not None:
+                        diagnostic.update(status="INVALID", reason="original_age_exhausted")
                     return EvidenceVerdict("INVALID", ("original_age_exhausted",))
             for hard in window.hard:
                 current = self._clock.read_current(after=_event_token(self, hard.deadline.origin))
                 if not self._clock.before_deadline(hard.deadline, current):
+                    if diagnostic is not None:
+                        diagnostic.update(
+                            status="INVALID", reason="original_hard_deadline_exhausted"
+                        )
                     return EvidenceVerdict("INVALID", ("original_hard_deadline_exhausted",))
             self._check_live()
+            if diagnostic is not None:
+                diagnostic.update(status="VALID", reason=None)
             return EvidenceVerdict("VALID", ())
         except (OperationalTimeError, ValueError, TypeError, KeyError, OSError):
             return EvidenceVerdict("UNKNOWN", ("operational_window_authority_unavailable",))
@@ -638,7 +760,8 @@ class OperationalWindowOwner:
         deadline = min(item["deadline_ns"] for item in hard)
         upper = min([deadline, *(age["expiry_upper_ns"] for age in ages)])
         s = self._startup
-        return {
+        reply = self._plan_reply_windows.get(window_id)
+        recorded = {
             "schema_version": (
                 "simulation.operational-window.local.v1"
                 if s.mode == "LOCAL_TEMPORAL_PUBLICATION_V1"
@@ -677,6 +800,14 @@ class OperationalWindowOwner:
             ),
             "live_authority": "NOT_EXPORTED",
         }
+        if reply is not None:
+            recorded.update(
+                schema_version=_PLAN_REPLY_SCHEMA,
+                plan_claim_id=reply.claim_id,
+                observation_sha256=reply.observation_sha256,
+                original_capture_window_id=reply.original_capture_id,
+            )
+        return recorded
 
 
 def _event_token(
@@ -729,6 +860,9 @@ def _revoke_worker(worker: object) -> None:
             del _HANDOFFS[token]
     owner._windows.clear()
     owner._observations.clear()
+    owner._plan_reply_frames.clear()
+    owner._plan_reply_claims.clear()
+    owner._plan_reply_windows.clear()
     try:
         owner._clock.close()
     except OperationalTimeError:
@@ -788,7 +922,11 @@ def _observation_key(observation: object) -> str:
 
 
 def _register_observation(
-    owner: OperationalWindowOwner, event: OperationalBracket, observation: object
+    owner: OperationalWindowOwner,
+    event: OperationalBracket,
+    observation: object,
+    *,
+    for_plan_reply: bool = False,
 ) -> None:
     owner._check_live()
     if observation.episode_id != owner._episode_id:
@@ -799,6 +937,10 @@ def _register_observation(
     window = owner.issue("capture", event, budget_ns=_FIVE_NS, parent_ids=())
     owner._observations[key] = (event, window)
     owner._observation_values[key] = observation.model_copy(deep=True)
+    if for_plan_reply and owner.accepts_ten_second_plan_replies:
+        owner._plan_reply_frames[key] = owner._issue(
+            "plan_reply_capture", event, budget_ns=_TEN_NS, parent_ids=()
+        )
 
 
 def _reference_for_observation(
@@ -825,7 +967,7 @@ def _reference_for_observation(
     return owner.export_record(window)
 
 
-def _check_reference(reference: object) -> EvidenceVerdict:
+def _check_reference(reference: object, *, _plan_reply_claim: str | None = None) -> EvidenceVerdict:
     from cloud_edge_robot_arm.edge.evidence.models import EvidenceVerdict
 
     try:
@@ -841,14 +983,29 @@ def _check_reference(reference: object) -> EvidenceVerdict:
 
             _validate_local_reference(reference)
         elif mode in {"UTC_LEGACY_VETO", "OPERATIONAL_LEASE_FOUNDATION_V1"}:
-            _validate_references([reference])
+            _validate_references([reference], _plan_reply=_plan_reply_claim is not None)
         else:
             raise OperationalTimeError("unsupported live operational owner mode")
         identifier = reference["window_id"]
+        if _plan_reply_claim is not None:
+            binding = owner._plan_reply_windows.get(identifier)
+            if (
+                binding is None
+                or binding.claim_id != _plan_reply_claim
+                or not owner.accepts_ten_second_plan_replies
+                or owner._plan_reply_frames.get(binding.observation_sha256)
+                != binding.frame_window_id
+                or owner._observations[binding.observation_sha256][1] != binding.original_capture_id
+            ):
+                raise OperationalTimeError("PLAN reply claim or original capture source changed")
         if _json(reference) != _json(owner.export_record(identifier)):
             raise OperationalTimeError("descriptor differs from immutable registered window")
         window = owner._windows[identifier]
-        verdict = owner.check(identifier, after=_event_token(owner, window.event))
+        verdict = owner.check(
+            identifier,
+            after=_event_token(owner, window.event),
+            _plan_reply_stage="SQLITE_COMMIT" if _plan_reply_claim is not None else None,
+        )
         if verdict.status != "VALID":
             return verdict
         for key, (event, _) in owner._observations.items():
@@ -928,7 +1085,9 @@ def _transition_scope(
         _TRANSITIONS.pop(threading.get_ident(), None)
 
 
-def _consume_transition(payload: dict[str, Any], *, required: bool = False) -> None:
+def _consume_transition(
+    payload: dict[str, Any], *, required: bool = False, plan_observation: object = None
+) -> None:
     references = payload.get("operational_windows")
     if not references:
         if required or _current_owner() is not None:
@@ -937,8 +1096,24 @@ def _consume_transition(payload: dict[str, Any], *, required: bool = False) -> N
     scope = _TRANSITIONS.pop(threading.get_ident(), None)
     if scope is None or _current_owner() is not scope[0] or scope[1] != _hash(payload):
         raise OperationalTimeError("replayed public transition has no live effect authority")
+    owner = scope[0]
+    reply = None
+    if any(ref.get("schema_version") == _PLAN_REPLY_SCHEMA for ref in references):
+        reply = _validate_bootstrap_transition_references(payload)
+    expects_reply = owner.accepts_ten_second_plan_replies and payload["kind"] == "COMPLETE_PLAN"
+    if expects_reply != (reply is not None):
+        raise OperationalTimeError("original PLAN reply age policy changed")
+    if reply is not None and (
+        plan_observation is None
+        or _observation_key(plan_observation) != reply["observation_sha256"]
+    ):
+        raise OperationalTimeError(
+            "PLAN reply frame differs from the current bootstrap observation"
+        )
     if tuple(r["window_id"] for r in references) != scope[2] or any(
-        _check_reference(r).status != "VALID" for r in references
+        _check_reference(r, _plan_reply_claim=payload["claim_id"] if r is reply else None).status
+        != "VALID"
+        for r in references
     ):
         raise OperationalTimeError("original transition obligations unavailable or exhausted")
 
@@ -1054,11 +1229,56 @@ def _validate_domain(value: object) -> None:
         raise ValueError("original positive descriptive resolution required")
 
 
-def _validate_references(references: object) -> None:
+def _validate_bootstrap_transition_references(payload: dict[str, Any]) -> dict[str, Any] | None:
+    references = payload["operational_windows"]
+    if type(references) is not list or not any(
+        type(ref) is dict and ref.get("schema_version") == _PLAN_REPLY_SCHEMA for ref in references
+    ):
+        _validate_references(references)
+        return None
+    if (
+        payload.get("kind") != "COMPLETE_PLAN"
+        or payload.get("scope") != "BOOTSTRAP_SOURCE_ONLY"
+        or len(references) != 2
+    ):
+        raise ValueError("PLAN reply evidence is restricted to a single bootstrap completion")
+    task, reply = references
+    _validate_references([task])
+    _validate_references([reply], _plan_reply=True)
+    if task["kind"] != "bootstrap" or reply["plan_claim_id"] != payload["claim_id"]:
+        raise ValueError("PLAN reply lacks its original task and claim")
+    if any(
+        task[key] != reply[key]
+        for key in (
+            "domain",
+            "task_origin_event_id",
+            "source_hashes",
+            "source_identity",
+            "job_id",
+            "run_id",
+            "worker_id",
+            "lease_id",
+            "attempt",
+            "fencing",
+            "episode_id",
+        )
+    ):
+        raise ValueError("PLAN reply and bootstrap task have different original sources")
+    return reply
+
+
+def _validate_references(references: object, *, _plan_reply: bool = False) -> None:
     """Pure typed history validation; never authenticates source or owner."""
     references = _descriptor_plain(references)
     if type(references) is not list or not references:
         raise ValueError("nonempty versioned operational references required")
+    age_cap = _TEN_NS if _plan_reply else _FIVE_NS
+    schema, kinds = (_PLAN_REPLY_SCHEMA, {"plan_reply"}) if _plan_reply else (_SCHEMA, _KINDS)
+    extra_fields = (
+        {"plan_claim_id", "observation_sha256", "original_capture_window_id"}
+        if _plan_reply
+        else set()
+    )
     for record in references:
         record = _descriptor_fields(
             record,
@@ -1090,12 +1310,13 @@ def _validate_references(references: object) -> None:
                 "effective_upper",
                 "lease_deadline_domain",
                 "live_authority",
-            },
+            }
+            | extra_fields,
         )
         if (
-            record["schema_version"] != _SCHEMA
+            record["schema_version"] != schema
             or type(record["kind"]) is not str
-            or record["kind"] not in _KINDS
+            or record["kind"] not in kinds
         ):
             raise ValueError("unsupported operational reference schema/kind")
         bootstrap = record["kind"] == "bootstrap"
@@ -1125,7 +1346,7 @@ def _validate_references(references: object) -> None:
         if record["episode_id"] is not None:
             _descriptor_text(record["episode_id"])
         budget = _descriptor_integer(record["budget_ns"], positive=True)
-        if not bootstrap and budget > _FIVE_NS:
+        if not bootstrap and budget > age_cap:
             raise ValueError("evidence budget exceeds original maximum")
         _validate_domain(record["domain"])
         hashes = record["source_hashes"]
@@ -1145,6 +1366,19 @@ def _validate_references(references: object) -> None:
         hard = record["hard_deadlines"]
         if type(ages) is not list or type(hard) is not list or not hard:
             raise ValueError("complete typed operational constraints required")
+        if _plan_reply:
+            _descriptor_digest(record["plan_claim_id"])
+            _descriptor_digest(record["observation_sha256"])
+            capture = _descriptor_text(record["original_capture_window_id"])
+            if (
+                budget != _TEN_NS
+                or len(parents) != 1
+                or capture in (record["window_id"], parents[0])
+                or len(ages) != 2
+            ):
+                raise ValueError(
+                    "PLAN reply requires its original capture and single frame age parent"
+                )
         endpoints = []
         own_age = False
         for age in ages:
@@ -1169,13 +1403,28 @@ def _validate_references(references: object) -> None:
             expiry = _descriptor_integer(age["expiry_upper_ns"], positive=True)
             if (
                 lower > upper
-                or maximum > _FIVE_NS
+                or maximum > age_cap
                 or expiry != lower + maximum
                 or age["upper_age_inclusive"] is not True
             ):
                 raise ValueError("inconsistent original AGE_CLOSED constraint")
             own_age |= age["event_id"] == record["event_id"] and maximum == budget
             endpoints.append(expiry)
+        if _plan_reply and (
+            {age["source_id"] for age in ages}
+            != {
+                record["source_identity"] + ":plan_reply",
+                record["source_identity"] + ":plan_reply_capture",
+            }
+            or len({age["event_id"] for age in ages}) != 2
+            or any(age["max_age_ns"] != _TEN_NS for age in ages)
+            or any(
+                (age["event_id"] == record["event_id"])
+                != (age["source_id"] == record["source_identity"] + ":plan_reply")
+                for age in ages
+            )
+        ):
+            raise ValueError("PLAN reply requires both original age constraints")
         if not bootstrap and not own_age:
             raise ValueError("original evidence event age constraint required")
         hard_endpoints = []

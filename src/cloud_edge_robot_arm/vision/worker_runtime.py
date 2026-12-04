@@ -1898,6 +1898,8 @@ class VisualWorkerRuntime:
             return
         token = owner.clock.begin_event(kind + ":ENCLOSING_EFFECT")
         owner.clock.mark_event(token)
+        if kind == "plan" and owner.accepts_ten_second_plan_replies:
+            owner.bind_plan_reply(claim, observation, token)
         self._operational_pending[claim] = (token, kind, observation)
 
     def _operational_finish(self, claim: str):
@@ -1906,12 +1908,18 @@ class VisualWorkerRuntime:
             return None
         token, kind, observation = self._operational_pending.pop(claim)
         receipt = owner.clock.end_event(token)
-        parents = ()
-        if observation is not None:
-            original = _reference_for_observation(observation, "capture")
-            parents = (original["window_id"],)
-        identifier = owner.issue(kind, receipt, budget_ns=5_000_000_000, parent_ids=parents)
-        if owner.check(identifier, after=token).status != "VALID":
+        if kind == "plan" and owner.accepts_ten_second_plan_replies:
+            identifier = owner.issue_plan_reply(claim, receipt)
+        else:
+            parents = ()
+            if observation is not None:
+                original = _reference_for_observation(observation, "capture")
+                parents = (original["window_id"],)
+            identifier = owner.issue(kind, receipt, budget_ns=5_000_000_000, parent_ids=parents)
+        stage = (
+            "WORKER_COMPLETE" if kind == "plan" and owner.accepts_ten_second_plan_replies else None
+        )
+        if owner.check(identifier, after=token, _plan_reply_stage=stage).status != "VALID":
             raise RuntimeError("original enclosing effect window expired")
         self._operational_completed[claim] = identifier
         return receipt
@@ -2921,7 +2929,15 @@ class VisualWorkerRuntime:
             observation=observation,
             draft=draft,
             operational_windows=self._operational_references(
-                claim_id, record.observation if kind != "COMPLETE_CAPTURE" else None
+                claim_id,
+                record.observation
+                if kind != "COMPLETE_CAPTURE"
+                and not (
+                    kind == "COMPLETE_PLAN"
+                    and self._operational_owner is not None
+                    and self._operational_owner.accepts_ten_second_plan_replies
+                )
+                else None,
             ),
         )
         with _transition_scope(self._operational_owner, request.to_payload()):
@@ -3002,7 +3018,9 @@ class VisualWorkerRuntime:
                 "COMPLETE_CAPTURE", robot_state, claim_id=claim_id, observation=observation
             )
             if receipt is not None:
-                _register_observation(self._operational_owner, receipt, observation)
+                _register_observation(
+                    self._operational_owner, receipt, observation, for_plan_reply=True
+                )
             self._last_observation = observation.model_copy(deep=True)
             del self._claims[claim_id]
 
@@ -3014,6 +3032,15 @@ class VisualWorkerRuntime:
             self._claims[record.pending_claim_id] = "PLAN"
             self._operational_begin(record.pending_claim_id, "plan", record.observation)
             return record.pending_claim_id
+
+    @property
+    def accepts_ten_second_plan_replies(self) -> bool:
+        owner = self._operational_owner
+        return owner is not None and owner.accepts_ten_second_plan_replies
+
+    def take_plan_reply_clock_checks(self, claim_id: str) -> list[dict[str, object]]:
+        owner = self._operational_owner
+        return [] if owner is None else owner.take_plan_reply_checks(claim_id)
 
     def complete_plan(self, claim_id: str, draft: PlannerDraft, robot_state: RobotState) -> None:
         with self._lock:
