@@ -30,6 +30,8 @@
 
 **2026-12-02 B0 向量深度候选真实 Sol 复验。** 既有凭据和软件 EGL 单帧经过零网络复验。候选用 GPT‑6.2 Sol 实发四次同步双图请求，四次均命中物块与目标区，从帧采集到几何复核为 4.008–4.704 秒。双读一致，零动作。向量候选获得开发名义来源包，本次名义探针完成时八步实时门尚未验证。[真实请求与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/step-report.md)
 
+**2026-12-05 GPT‑6.2 Sol 同代角色及真实 PLAN 丢包。** 四笔名义双图请求全部通过，真实用量 3,099 token。独立场景 984583 在本地丢包后 0.384 秒触发保护，内外均结论 MODEL_REQUEST_FAILED，正常导出命令及故障记录。零技能、零停机后积分，物块仍在目标区外。三次冷读一致，正式 B0/G3 零新增。[原生实测与角色回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-role-20261205/step-report.md)
+
 **2026-12-05 原生 PLAN 等待失效。** 候选在既有逐物理步观察器检查已到失败。真实隔离 MuJoCo 对照保留原完整批次、采集步号、原 RGB-D 字节与守卫；注入首步失败时止于 121，零后续积分或批尾采集。发布基线定向回归 198 项、主检出兼容 23 项通过。同代 worker 与正式门仍待单独核验。[本轮实测](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-native-batch-capture-20261204/step-report.md)
 
 **2026-12-04 G3 原生 PLAN 丢包。** 独立历史同代模拟种子 984580 完成 120 步落稳和首帧。30,325 字节请求在本地 30.536 毫秒结算，零远端调用。归属作业超时后在第 1,416 步保护停止，零技能、零后续积分，物块仍在目标区外。两次拒网冷读核对 705 项原件。原始记录仍未绑定，正式 G3 无新增。[原生与只读回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-bound-raw-transport-20261204/step-report.md)

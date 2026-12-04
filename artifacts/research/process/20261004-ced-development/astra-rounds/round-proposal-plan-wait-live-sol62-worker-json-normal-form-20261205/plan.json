@@ -1,0 +1,25 @@
+{
+  "round": "round-proposal-plan-wait-live-sol62-worker-json-normal-form-20261205",
+  "model": "gpt-6.2-astra",
+  "sections": {
+    "原始 RED": "工具 d55a4b，启动断言第240行位于任何锁/claim/worker/物理调用前。已核 worker-preflight-a/b.json 字节相同，worker.claim.json 和 worker/ 均不存在，保留 worker.exit/stderr/stdout/strace。seed 984583 已登记但未消费，4850 references、最近约2.555 mm、六个历史负控。四次先前角色请求与双冷原件仍有效。",
+    "具体差异与验证门": "include_consumed_history 返回 consumed_history.consumed，源码以整数 984572/984576/984580 为 map key，磁盘 JSON 的对应键都是字符串。先开全新禁网进程只调 load_stage/preflight 并返回，不调 main/run、执行器或创建 claim；新输出根记录第一差异 JSON 路径、两侧类型并枚举全部类型/值差异。须确认仅该映射的三个预期键不同，内部 seed 与 assignment.physics_seed 仍为整数，其余字段值、类型、数组次序一致。若找到其他差异，封存并暂停。",
+    "最窄修复": "只修外层登记比较。仍先逐字 cmp 两份冻结登记；对 freshly built registration 采用与 save 完全相同的 json.dumps(indent=2,sort_keys=True,allow_nan=False) 加末尾换行与 UTF-8，要求编码字节等于两件原件，同时 json.loads 后核 JSON 语义一致。仅允许上述三个整数 map keys 在表示边界变成字符串，拒绝同一对象中键字符串化冲突、非有限数、未知类型及不在预期路径的非字符串键。禁止 default=str、递归任意转型、改动原件、改 assignment 或改变执行器入参。claim 仍以磁盘原件 SHA 绑定，原独占锁与先后顺序保留。",
+    "验收": "当前一对原件仅作只读输入。隔离冷对照中改变历史键/内部 seed 类型、源摘要、参考数量、最近几何或 assignment 任一项，均须在 claim 前拒绝；保留原 6 个负控和逐字双冷门。原真实失败证据只读，修复验证日志使用新名；再次真实 worker 仅在本轮比较验证完成且父计划的原条件仍成立后使用原未消费登记，独立新 stdout/stderr/exit/strace，排他创建相同绑定的唯一 claim。源代、角色、池或注册字节变化须停止，不能重签或重付。本轮仅写计划，未启动 worker 或发送模型请求。"
+  },
+  "inputs_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-role-20261205/run_live_request_loss.py": "de10644ffee693b4b454ef6988410cb964227834531ebc5c46b7a2e522e36df2",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-role-20261205/run_live_role.py": "fa0dfb31777d4c5d7b79e2bfdd6482bd53b5911bef7a8b63d55a2465643e1e68",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-role-20261205/plan.json": "56d08f04b0af3393de4565f85dfb7732fb1f85cc66f29fa4a7dd21b59aa726a5",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-worker-history-20261205/plan.json": "c4b9e6cd0f507479de70b4b414b2e0f8693873a4d6aad7e642b32654857e338c",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/worker-preflight-a.json": "1d3f5fd104ffdcc6667be77868ce1444b272e4a3f01fd1dc18bae8d54c76622f",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/worker-preflight-b.json": "1d3f5fd104ffdcc6667be77868ce1444b272e4a3f01fd1dc18bae8d54c76622f",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/worker.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/worker.stderr": "b94bb191e4f36ba5107eb60153afb903773825f1c1c528cf33b51d4d097f1fff",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/worker.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/worker-network.strace": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/cold-a.json": "373658e31e06624ca77c0885c86c7a9ba78b6e67191cd56ec0d03f06144f397b",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/cold-b.json": "373658e31e06624ca77c0885c86c7a9ba78b6e67191cd56ec0d03f06144f397b",
+    "/tmp/bigsmall-plan-wait-development.ZEGBvi/live-sol62/private/runtime-manifest.json": "7c9b441635a95712985b0b1df7e26233f30e6719b8f519412dcc541e1c26104b"
+  }
+}
