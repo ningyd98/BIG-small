@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 逐案来源与真实 Sol。** 普通结算入口发布版本化案级来源，76 项定向测试通过。新开发案 `984587` 一次真实 GPT‑6.2 Sol 请求，774 tokens，应用输运 3.803 秒，worker 约 51.601 秒才记录返回。原案首步 HOME 的注册约束拒绝经 SQLite 原稿复算。安全停机，零技能，物块区外。58 个案级原件与闭合租约两次复核一致，正式 B0 保持 0/480。[真实结果和后继证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-case-source-contract-20261205/step-report.md)
+
 **2026-12-05 B0 采用前的原生原件。** 新开发试次 `984585` 由普通 MuJoCo worker 运行，本地 PLAN 在发送前丢包。完成 391 个积分步、两条真实保护命令，零普通技能，物块仍在目标区外。两次只读复算一致，八个篡改对照和 131 项定向回归通过。新侧件封存了停机前控制、逐步积分和锁存原件，正式 B0 新增零组。[原件、验收与复现](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-preplan-original-physics-20261205/step-report.md)
 
 **2026-12-05 B0 v3 原件与正式读取入口对照。** 历史、当前两套真实审核都先因984583开发槽缺逐案分配而拒绝。独立验证亦确认缺 v2 context、v3 未发布逐步物理/执行器向量。真实记录保留386个积分、2条保护命令、停后0步，独立核对的派生结局为物块区外。779份归档和31份原件通过，12项负控拒绝，双冷读一致。旧有回复试次及异协议 Workbench v4 保持各自证据。正式 B0 仍为0/480。[真实审核入口与逐项缺口](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-v3-original-audit-20261205/step-report.md)

@@ -212,6 +212,21 @@ def choose_b0_period(
     }
 
 
+def prepare_pilot_case(output: Path, assignment: Mapping[str, Any]) -> Path:
+    """Publish the registered assignment before the case can enter an executor."""
+    identity = assignment["assignment_id"]
+    if (
+        not isinstance(identity, str)
+        or Path(identity).name != identity
+        or identity in ("", ".", "..")
+    ):
+        raise ValueError("pilot assignment ID is not a case directory name")
+    directory = output / "cases" / identity
+    directory.mkdir(parents=True)
+    (directory / "assignment.json").write_text(canonical_json(assignment) + "\n")
+    return directory
+
+
 def run_pilot_stage(
     stage: str,
     pools: Mapping[str, Any],
@@ -244,9 +259,7 @@ def run_pilot_stage(
         (output / name).write_text(canonical_json(data) + "\n")
     records = []
     for assignment in assignments:
-        directory = output / "cases" / assignment["assignment_id"]
-        directory.mkdir(parents=True)
-        (directory / "assignment.json").write_text(canonical_json(assignment) + "\n")
+        directory = prepare_pilot_case(output, assignment)
         row = {
             "assignment_id": assignment["assignment_id"],
             "status": "NOT_EXECUTED",

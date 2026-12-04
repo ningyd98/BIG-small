@@ -139,6 +139,33 @@ def publish_final_costs(
     return inflight
 
 
+def publish_ced_pilot_results(
+    output: Path, report: PilotReport, ledgers: list[tuple[CostLedger, Path]]
+) -> int:
+    """Publish final row bytes before sealing the per-case source coverage."""
+    from cloud_edge_robot_arm.research.pilot_case_source import publish_case_source
+
+    unsettled = publish_final_costs(report, ledgers)
+    for row in report.records:
+        row["cloud_requests"] = row["costs"]["cloud_model_requests"]
+        write_json(output / "cases" / row["assignment_id"] / "case-result.json", row)
+    path = output / "results.json"
+    write_json(path, report.records)
+    published = json.loads(path.read_bytes())
+    identities = [row["assignment_id"] for row in report.records]
+    if (
+        not isinstance(published, list)
+        or [row["assignment_id"] for row in published] != identities
+        or len(set(identities)) != len(identities)
+    ):
+        raise ValueError("published pilot result table has incomplete or foreign cases")
+    for row in published:
+        case = output / "cases" / row["assignment_id"]
+        assignment = json.loads((case / "assignment.json").read_bytes())
+        publish_case_source(case, assignment, row)
+    return unsettled
+
+
 def run_foundation(config_path: Path, output: Path) -> dict[str, Any]:
     settings = yaml.safe_load(config_path.read_text())
     if isinstance(settings, dict) and settings.get("protocol_version") == "ced.research.v2":
@@ -734,11 +761,7 @@ def run_ced_pilot(
     if executor is not None:
         results = json.loads((output / "results.json").read_text())
         report = PilotReport(assigned=len(results), records=results)
-        unsettled = publish_final_costs(report, executor.ledgers)
-        for row in report.records:
-            row["cloud_requests"] = row["costs"]["cloud_model_requests"]
-            write_json(output / "cases" / row["assignment_id"] / "case-result.json", row)
-        write_json(output / "results.json", report.records)
+        unsettled = publish_ced_pilot_results(output, report, executor.ledgers)
         summary["unsettled_requests"] = unsettled
         summary["declared_success"] = sum(r["success"] for r in report.records)
         reasons.append(

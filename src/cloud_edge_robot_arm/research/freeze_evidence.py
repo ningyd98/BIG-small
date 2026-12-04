@@ -686,6 +686,19 @@ def _audit_ced_case(
         raise ValueError("case source/assignment binding is unavailable")
     if read_json(_inside(case, "case-result.json")) != row:
         raise ValueError("case result publication differs from all-original results table")
+    from cloud_edge_robot_arm.research.pilot_case_source import (
+        CASE_SOURCE,
+        CASE_SOURCE_PENDING,
+        inspect_case_source,
+    )
+
+    if _inside(case, CASE_SOURCE).exists():
+        recorded = inspect_case_source(case, assignment, row)
+        if recorded["role_bundle_hash"] != probe["bundle_hash"]:
+            raise ValueError("case source declares a different role bundle")
+        raise ValueError("pilot case source coverage lacks a formal native replay contract")
+    if _inside(case, CASE_SOURCE_PENDING).exists():
+        raise ValueError("pilot case source has not been published after settlement")
     header = read_json(_inside(case, "context.json"))
     if header.get("pilot_assignment_hash") != content_digest(assignment) or (
         header.get("role_bundle_hash") != probe["bundle_hash"]
