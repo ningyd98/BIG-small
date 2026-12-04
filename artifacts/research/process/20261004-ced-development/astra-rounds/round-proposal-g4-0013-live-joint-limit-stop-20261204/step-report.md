@@ -19,3 +19,5 @@
 - `regression_replay.py RAW_DIR OUTPUT` 从原始逐步日志读取两个序列并形成停止点证据。两次独立运行使用 `replay-a` 和 `replay-b` 两个输出目录。
 - `regression_native.py RAW_DIR/execution-plan.json OUTPUT fault|safe` 通过真实后端、教师动作、动作派发记录和收尾落盘运行。冻结副本的故障模式预期在零尾部断言处失败。MuJoCo 使用 `MUJOCO_GL=egl EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1`。
 - `cold_verify.py RAW_DIR EVIDENCE_DIR` 检查原记录、两份顺序回放和三个实跑目录。原版故障目录命名为 `red-native-02`，候选目录命名为 `green-native-fault` 和 `green-native-safe`。将两次回放的标准输出分别保存为 `replay-a.json` 和 `replay-b.json`。
+
+后续两个独立夹具已接入生产墙钟路径。首次越限步的物理与 BOOTTIME 日志一致，安全对照推进至第 25 步。两案均为开发资格结果。[生产墙钟实测](../round-proposal-g4-hard-limit-wall-owner-20261204/step-report.md)
