@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 Workbench 在线 v4 的真实 Sol 验证。** 定向回归 246 通过。四笔角色复验与一笔普通 Workbench GPT‑6.2 Sol 请求实际完成。原建议两处 10 秒门通过。实际 TAKEN 后取得新 SOURCE，扣重拍预算一次。第 120 步安全停机，零普通技能和停机后积分，物块还在区外。两独立冷读得到同一在线 v4 COMPLETE，确认了实际作业、计划采用、重拍、终态与租约释放。旧 v3 终态不匹配原样保留，正式 G3 放置无新增。[真实调用、落点与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-v4-workbench-live-source-20261205/step-report.md)
+
 **2026-12-05 Workbench v4 原始图。** 软件回归 177 通过。独立无网 MuJoCo 0524 在第 120 步锁存急停，停机只用原有两次物理读取，之后零积分。三帧、两命令、120 步都能从 38 件原件重建，双冷读一致。v4 源图 COMPLETE，旧 v3 保持 INVALID。停机后帧与跨界帧的软件对照已验证，正式在线来源、校准与放置仍待实际准入。[原生验真与回归](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-versioned-original-graph-20261205/step-report.md)
 
 **2026-12-05 Workbench 零步急停的独立证据。** 定向回归 88 通过。离线原生试次 0523 在第 120 步完成 hold 和 emergency stop，零额外积分。前后采样 0.136 和 0.134 毫秒，仅急停锁存位变化。双冷读复核原 RESET 内唯一采帧和 247 项操作分配，22 组负控均拒绝。新附属证据为 COMPLETE，原 v3 仍因终态不匹配为 INVALID。普通视觉入口拒绝离线诊断模式。零云请求、零技能、零放置与零正式样本。[原生原件、回归与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-terminal-native-reset-capture-ledger-20261205/step-report.md)
