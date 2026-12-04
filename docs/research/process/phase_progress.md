@@ -30,6 +30,8 @@
 
 **2026-12-02 B0 向量深度候选真实 Sol 复验。** 既有凭据和软件 EGL 单帧经过零网络复验。候选用 GPT‑6.2 Sol 实发四次同步双图请求，四次均命中物块与目标区，从帧采集到几何复核为 4.008–4.704 秒。双读一致，零动作。向量候选获得开发名义来源包，本次名义探针完成时八步实时门尚未验证。[真实请求与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/step-report.md)
 
+**2026-12-04 G3 单像素无效深度。** 原实拍及同次 Sol 原回复在干净帧上复现抓取几何。只清零目标右邻的一个深度像素及有效位后，原局部抓取深度门请求重观测。两次系统调用审计确认盲读取范围。当前标记资产仍被正式 pilot 场景编译拒绝，B3/JOINT 提交和正式 G3 均无新增。[同帧对照与预检](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-native-depth-invalid-20261204/step-report.md)
+
 **2026-12-04 GPT‑6.2 Sol 抓持后 LOCAL／B4 开发配对。** 同一已抓持检查点、同一双图及前缀，两臂各实发一次。LOCAL 仅 LIFT 获准修改，B4 为完整四步。两臂各闭爪一次、抓取重提零，并分别在 7.903 和 8.319 墙钟秒核验放稳。付费冷读一致，正式 G4 无新增。[配对与复现](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-sol62-held-pair-20261204/step-report.md)
 
 **2026-12-04 G4 生产墙钟硬限位开发资格。** 独立候选在真实 BOOTTIME 和教师派发路径第 10 步越限停住，无后续命令、控制或积分。无越限对照推进至第 25 步。双独立冷读确认失败回执和无放置资格，原池13槽复核一致，正式在线零新增。[两案实测](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-hard-limit-wall-owner-20261204/step-report.md)
