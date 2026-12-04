@@ -41,3 +41,7 @@ RoboMIND目标h5_franka_1rgb的两个任务需要68分卷、720,810,482,287bytes
 ```
 
 当前deploy实测退出3，分别给出BLOCKED_BUDGET和BLOCKED_NETWORK，无新增归档数据字节。[部署说明](../../../../docs/rgbd_datasets_deployment.md)记录配置、命令与目录。缺单位/K/对齐/基座外参/时序不补造；真实预览、CPU0/2worker和划分审计通过后才升级verified_scope。模型训练、抓取基准、动作成功、闭环控制与Sim2Real均未运行。
+
+## 2026-12-04 复核
+
+已重新验证 RoboMIND 的原目录与候选镜像 schema，并整表核对 GraspClutter6D 精选发布覆盖和本机原卷断点。两项真实回归仍待原数据装配。[来源复核记录](readback-20261204/step-report.md)
