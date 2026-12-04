@@ -30,6 +30,10 @@
 
 **2026-12-02 B0 向量深度候选真实 Sol 复验。** 既有凭据和软件 EGL 单帧经过零网络复验。候选用 GPT‑6.2 Sol 实发四次同步双图请求，四次均命中物块与目标区，从帧采集到几何复核为 4.008–4.704 秒。双读一致，零动作。向量候选获得开发名义来源包，本次名义探针完成时八步实时门尚未验证。[真实请求与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/step-report.md)
 
+**2026-12-05 Workbench 的真实 Sol 试次。** 固定 S01 走普通入队、专属 MuJoCo worker 和原安全门。一笔 GPT‑6.2 Sol 请求实耗 747 token，原帧至回包 5.744 秒。开发指令错写蓝块，原相机帧只有红块，Sol 请求重观测。作业保留第 3 版待决 PLAN，随后安全停止，零普通技能、零放置、零正式样本。外层 10 秒已满足，独立的原生 5 秒父窗与拒绝相符，实际完成守卫缺少同域时标。归档冷读复核 134 个文件。已登记 PLAN 专用 10 秒策略的 Astra 计划，尚未实施。[实际试次](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-bound-positive-20261205/step-report.md) · [回包与原生时钟证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-complete-plan-refusal-20261205/step-report.md)
+
+**2026-12-05 B0 等待守卫分项。** 当代发布版只跑守卫约 300 毫秒，来源校验约 118 毫秒，作业读取、租约和取消合计约 140 毫秒。四项均按零耗时估计仍余约 42 毫秒，已超过八步 33.333 毫秒整窗，尚未计入积分与渲染。本次没有新原生试次或正式样本。[计量与分项收据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-current-guards-accounting-20261205/step-report.md)
+
 **2026-12-05 GPT‑6.2 Sol 同代角色及真实 PLAN 丢包。** 四笔名义双图请求全部通过，真实用量 3,099 token。独立场景 984583 在本地丢包后 0.384 秒触发保护，内外均结论 MODEL_REQUEST_FAILED，正常导出命令及故障记录。零技能、零停机后积分，物块仍在目标区外。三次冷读一致，正式 B0/G3 零新增。[原生实测与角色回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-role-20261205/step-report.md)
 
 **2026-12-05 原生 PLAN 等待失效。** 候选在既有逐物理步观察器检查已到失败。真实隔离 MuJoCo 对照保留原完整批次、采集步号、原 RGB-D 字节与守卫；注入首步失败时止于 121，零后续积分或批尾采集。发布基线定向回归 198 项、主检出兼容 23 项通过。同代 worker 与正式门仍待单独核验。[本轮实测](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-native-batch-capture-20261204/step-report.md)

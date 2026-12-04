@@ -1,0 +1,49 @@
+{
+  "model": "gpt-6.2-astra",
+  "head": "fe46c8925a94808d13d1fe02d6b3f09fca366053",
+  "sections": {
+    "首选实际入口": "采用独立应用接线启动器，非 HTTP 默认 dispatcher。SimulationWorkbenchService(artifact_root=私有根)，SIMULATION_RUNTIME_DB 指向新空库；service.runtime.start() 完成 recovery 后，任何 create_run 之前调用 service.runtime.dispatcher.stop()，其 join 只有 2s，必须观测线程确已退出、库零 job/attempt/lease，并持独占进程/路径锁。service.validate(draft) 无 blockers；service.create_run(draft) 因 runtime 已 started 不重启 dispatcher，生成真实 manifest、CREATED→QUEUED。重新确认旧线程未活、唯一 QUEUED、零 lease；专属生产 SimulationWorker(planner_factory=真实受信工厂, visual_role_binding=真实绑定, visual_event_repository=SQLiteEventAutonomyRepository(新私有库),visual_robot_id=新身份,repository=service.runtime.repository,backend=\"MUJOCO\",artifact_root=同根,worker_id=新ID).poll_once() 仅一次。不得覆写 dispatcher 私有成员、插入 SQL、直接调用 _execute、伪造时钟或 owner。普通服务仅传 planner_factory，缺三项绑定将不能产生目标 raw。将上述接线落为单独可复现研究 CLI，列 manifest/source、参数和实际 argv；它不属于现有通用 HTTP 功能。",
+    "冻结与收费前预检": "锁定 fe46c892 Git 对象及所有运行 import；与 88e516ba 对 src/configs/scripts/assets 无差异仍须逐一核真实角色 source maps、实际工厂所需+recorder 源并验证。role 984583 的 4 个历史 nominal 回应只作角色身份，普通 verify_role_probe_evidence、make_binding/validate、活动应用 profile、当前真实 role/asset 均须通过。登记 S01_NORMAL_STATIC、默认场景/顶视/标记实际配置、单一新 seed/job/episode/租约，排除曾用 984580、984583；比较记录实际复位物块及区域坐标，如重合，标同初态重复运行。此前 2mm 是不同摆放对照的入选门，本产品接线重复不据此计独立样本或正式机会。",
+    "作业与时钟": "ExperimentDraft single/MUJOCO/RGBD/VISION_CLOSED_LOOP，parameter_overrides.advance_physics_during_wait 使用布尔 false，严格读取生产 job 原草稿，默认 S01 reset 与 120 SETTLE 原样；物理 WAIT 不推进与真实墙钟过期检查并存。先以公开构造默认 UTC_LEGACY_VETO 进行严格 SQLite 兼容链核验，此为有真实 startup owner 的 compatibility 运行。LOCAL_TEMPORAL_PUBLICATION_V1 需要本身 bootstrap、operational session、新鲜度及原授权来源，不做备用方式来延长寿命。如果目标必须实测 LOCAL 本地时钟语义，预先登记该构造模式，并在另一个免费隔离诊断作业证明普通 poll_once 能签发与验证上述来源才运行；禁止中途换钟。明确实证10秒回包上限的真正起点/终点及 issuer（不能把 job 120s、HTTP 30s、常规5s观测 TTL 或 bootstrap 的 min(task,verification) 称为10秒）；若该模式无产品10秒校验，在唯一传输许可层加严按真实观测时标/回包时标拒绝任何超10秒或不可校时的结果，优先读原签发期限，两者取严，额外门需显式记为诊断限定。无法可靠绑定则不付费。原 G0/G1 签发适用于正式槽；此普通开发 ABI 只使用正常产品来源与角色门，若真实入口要求正式签发，止于首拒。",
+    "零普通技能的前提": "worker 有角色时固定 OPENCV、真实 recorder 在 reset 前进入。complete_plan 后 run_worker_online 先 adopt_plan、bind_worker_source，再 tracker/可选 supervision、CLOUD_RETURN 的 require_native_action_evidence，然后才至各技能。当前 native_action_contract 对任意步骤恒产生 geometric_error_bound_m=None 和 motion_bound_m_s=None，validate_evidence 通用缺 bound 返回 UNKNOWN（可能更早 INVALID/UNKNOWN）；即便 worker_route 给 CONTINUE，本地仍要求 verdict==VALID，否则停止。REOBSERVE 只准原预算推进及原重新评估。确认同代最终全控制流及真实拒网测试中没有早期普通 dispatch，也无 replace/patch/注入证据源。保留 STOP/保持及安全边界，任何可能普通派发或硬件入口即不启动。NativeCalibrationSource.from_application 不会自动供给该 gate；不新建或替换目录和证书。",
+    "单笔许可": "实施封存 CLI 的 offline→queue-dry→paid-once→cold-a→cold-b 分阶段，每阶段独立输出。dry 使用不同 job/seed/namespace 且无网不取代正式开发正例，验证真 SQLite、作业归属、STEP/租约/heartbeat 与零普通派发。原 SolRequestBudget 的 _reserve 固定允许 TWO，名义 probe 允许 FOUR，两者不能原样用于正例。复用已验证 endpoint/path/body/SHA、线程绑定 permit、底层 HTTP/send/redirect 与 audit 拒绝；收紧为单一原子 PLAN 图片请求许可，跨重试/监督/重观测/redirect/并发均累计，入场前核回复时间策略。无网自测一次通过第二次拒、错误 token profile/model/path/generation/请求正文摘要被拒、拒绝重定向和外连旁路、晚返回与取消。私有活动 profile 保留原配置、真实批准秘密仅交生产传输，禁泄漏/复制。一次 claim、并发1、单次 poll；仅获准的隔离模型出口开一个 HTTPS 请求，其余默认拒网，禁实体设备。不自动 retry，即使 job.max_attempts=2。真实成功回应也可能被普通编译/TTL/lease/跟踪拒绝。无回复或无符合条件计划记录实况，预算不补发。",
+    "证据和冷读": "归档作业草稿/manifest/源签发及 owner、源绑定 recorder 完整 raw-envelope/raw-records/worker-source、采集与原始账本、请求和回复、门 verdict/reason 和各时域。两份隔离副本只读具体 SQLite 与 WAL，核唯一 RUNNING attempt/有效租约、真正 COMPLETE_PLAN/ADOPT、公有发布及 recorder 实际 BOUND、reset/120 settle/相机、全部 raw 哈希和 V3 validator；按真实结果区分 BOUND 与完整性，未绑定照录。以起终真实样本的物块位置、区域范围、稳定放置时长、抬升和 episode physical-outcome 打分，检查零普通技能、逐项列保护动作，不能据最后位置或 plan 声称任务完成。负控错 role/owner/seed/包 SHA、缺原件、过期回复、有重复请求、默认 dispatcher 抢租均须拒。输出注册及可重跑只读 CLI、实付 token 与金额如可得、端到端时标/自然终态。真实 BOUND 只支持本固定场景接线；正式 B0/G1/G3、独立样本、标记装配或校准均不计。"
+  },
+  "inputs_sha256": {
+    "cache/research/proposal-all-tests-sol62-20261130/plan-wait-sol62-worker-984583/cold-a.json": "373658e31e06624ca77c0885c86c7a9ba78b6e67191cd56ec0d03f06144f397b",
+    "cache/research/proposal-all-tests-sol62-20261130/plan-wait-sol62-worker-984583/cold-b.json": "373658e31e06624ca77c0885c86c7a9ba78b6e67191cd56ec0d03f06144f397b",
+    "cache/research/proposal-all-tests-sol62-20261130/plan-wait-sol62-worker-984583/runtime-manifest.json": "7c9b441635a95712985b0b1df7e26233f30e6719b8f519412dcc541e1c26104b",
+    "cache/research/proposal-all-tests-sol62-20261130/plan-wait-sol62-worker-984583/worker-preflight-a.json": "1d3f5fd104ffdcc6667be77868ce1444b272e4a3f01fd1dc18bae8d54c76622f",
+    "cache/research/proposal-all-tests-sol62-20261130/plan-wait-sol62-worker-984583/verification.json": "a5a61a13b8d7c917eb2885e0228d0c197e7fd0043eb0e20d10839298b624285a",
+    "cache/research/proposal-all-tests-sol62-20261130/plan-wait-sol62-worker-984583/nominal/probe/role-probe-report.json": "c19ac1accc8d93fed558e04dbe3aa6437a2fda90f467d294db48d11cd77aa0cf",
+    "cache/research/proposal-all-tests-sol62-20261130/plan-wait-sol62-worker-984583/nominal/probe/roles-frozen.json": "6a7d07ec4b88969741dba5deca51ef7d6d20de4acda321d6af6ce7b99b63604f",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-single-native-admission-20261202/sol-request-budget-candidate.py": "986761774ef931b39ed59baf03b314102836d2b2bc276a9bc1ade538db45745b",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-role-20261205/run_live_role.py": "fa0dfb31777d4c5d7b79e2bfdd6482bd53b5911bef7a8b63d55a2465643e1e68",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-role-20261205/run_live_request_loss.py": "8ea9e6add994d08181bf53aaf8e5c280f98050df7458ecc2702c003abd35a410"
+  },
+  "git_inputs_sha256": {
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation_workbench/service.py": "1821a8a6af37e22e488a09fc2251cac7a09cba3de755d32ebb62e3a932ece0a7",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation_workbench/models.py": "bba064e03c24af82e55b3e966e115d391951633ce52b85557594cee6cbd381e2",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation_runtime/worker.py": "65fc357b187eb621a928c3e610fe57c1bcf4696729cb082e331aad90d5637edd",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation_runtime/service.py": "36654295dd5d713a9d0a8677a5f32403f9b35c1e0645207c4e796b1db2b39eb7",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation_runtime/dispatcher.py": "bf5e8fb98e9ab166e7a157ee1c767e097830bb42284fb92fe96bfbe39360d17b",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation_runtime/sqlite_repository.py": "429e922859e951191243b2bf286bd63effc27c6d088f63cb758ed4003f986e9e",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/repositories/event_autonomy/sqlite.py": "6ef1a4e97213d3c1821896cc154fa75aa26de7db2820e39d6b8489e6e09cbac7",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/repositories/event_autonomy/visual_bootstrap.py": "5e089b1608994daec50285c3a7f83166dfa51e4a373c7d4b72759a5a638a0517",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/owner_registration.py": "e2043dd40ee6bc23fb6138cafc6aa9c4e9f1a2c784d5b5f66d1940b3ad169b90",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/operational_windows.py": "2b53d80e922a92680fe96ef2893d093bfc0e5372c12d36dff4d7551aadab9838",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/runtime_binding.py": "d6e6c7a42cc57a2ef0aa2e205c6499fe84244be53c8ca91241137265d2fc69dc",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/execution.py": "b30b3fc3ca74065984b285b4956140cee3cbc071e76408e52fe6c6a27a9eed4b",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/action_evidence.py": "74bac4e1b2b0f11799240a88c55e1bfc6d18012f1a501cc9d3463947013548f4",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/native_calibration.py": "a707ac74d5e668b57a5a7883154a2e9b83d3d1695f1fbe42f7681f5c03d35fff",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/raw_recorder_v3.py": "4eabd3bf9cdf15b3942c4a740781a95c22ea684f410853c853d0336952d7a303",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/worker_runtime.py": "100bc8d81f7a77b2a78a465240a6f31d13b64b2df0baef623dc7bb5697512db7",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/worker_owner.py": "de95ed7cdf6b960e00598cde4b4a157ba7276040cd9d60980b5348b063ff359b",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/edge/evidence/validator.py": "cb71ee7c8e05bdb751b34ce6be17c0c7fa29d7cd20fa557b240592d426552674",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation/config.py": "ece5dba5a710f63ba46bc99260ae768cec07c2773e7e0687bd2f55a4758f1d7b",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation/models.py": "35099db3aa50672ccc915431632fad464c62f5c64a47f393a02e560e848b26dc",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/simulation/mujoco/backend.py": "498efa2b2947d70cce8e311aa57a77fbcb50a978db592f44cba8d0ac2f5aa7e0",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:assets/robots/franka_panda/scene.xml": "66a0e27047e530a141259f1d74155d404d71a4d7cae4520f7e0c87140dbe87e2",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:configs/research/ced_roles.yaml": "9ec3f29c9a8c60b7206a55c531b64023b893a9d006975e1efb8b50856cbd8bb8"
+  }
+}

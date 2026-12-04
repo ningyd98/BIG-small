@@ -1,0 +1,37 @@
+{
+  "round": "round-proposal-g3-workbench-target-and-wire-refusal-20261205",
+  "model": "gpt-6.2-astra",
+  "sections": {
+    "现场与拒绝": "工具 98f490 的 reader 对 parsed_json 强取 steps 触发 KeyError。queued draft/launcher 要求 blue block→green region。HTTP JSON 原文的 target_pixel=null、destination_pixel=null、confidence=0、skills=[]，模型解释仅见红块；_ground_response 根据实际冻结 profile、有效 JSON 和空目标返回 _more_observation。parse_error=null 仅代表输入可解析。保留旧 reader 和失败日志；不重发同一帧。",
+    "独立颜色核验": "默认发布 XML 为 object_geom rgba=(0.9,0.2,0.15,1)，target_region_geom=(0.1,0.6,0.2,0.4)。用已封存 request 的模型图像变换与本帧重建比对；frames/001 与 acquisition-3 原 RGB PNG SHA 均为 20c49e8096679fef8bb8683a3274adfdfc52303851423bb3e52b9d8561ac0cb7，A3 的 observation_id、checksum、episode、sim_time、内外参均匹配；captured_at 的 Z 与 +00:00 是同一 UTC 时刻。A1/A2 的空 instances 不作为真值。在 A3 的 320×240 RGB 对应 signed little-endian int32 标签，11=object_geom 的196个像素全部 R>G 且 R>B，中位数(255,158,143)；12=target_region_geom 的870个像素全部 G>R 且 G>B，中位数(101,198,121)。使用实例仅作事后核验，不能向模型传标签、改原指令或将同代 nominal 的另一场景视作本物块。",
+    "最窄 reader 修正与验收": "在彼此隔离的两份只读冷副本重建真实 frame/request/reply 的 PlannerDraft；区分 parse_error、合法完整合同以及 REQUEST_MORE_OBSERVATION sentinel。只有完整合同读 steps；sentinel 核 _reason、无 grounded_target/destination、无 steps、实际模型原文和 observation/role/snapshot 一致。未知类型拒绝，缺 steps 不默认成成功空合同。用错 role、错 RGB、错实例尺寸或空 skills 被强称正合同负控。按原 _proposal_usable 对此 sentinel 应 false；若 COMPLETE_PLAN 真通过其它 guard，_derive 会以 planning_source_usable=false 提交并递增 revision。因此 sentinel 可以解释不可采用，不能单独解释原 rev3 pending。按前轮分别核原生 5s capture parent、PLAN effect 和租约，保留无法重建的下限/上限与可能分支。真实结局零普通动作、UNBOUND，无新机会。",
+    "下一轮条件": "固定目标应依据用户意图与预登记 S01 实际装配；若允许红块任务，事先冻结明确的 red block→green region 并以原相机/资产验证。若任务必须蓝块，须另有真实获准蓝块资产和同代来源，不能重标此物块。另行预登记新开发 job/seed/episode 和预算，当前原件和旧事务不重用。时钟改动须独立设计并先验证：如果同域证据定位 PLAN 回包独立窗口耗尽，研究拆分云端 PLAN 结果接收的原始10s上限和后续行动证据严格5s；请求识别、拒绝 sentinel 也走正常数据库判定，但绝不把已过期捕获延长成可调度行动依据。区分 PLAN 自身与继承父窗；只在证据、授权、完整安全测试，包括过期不能 adopt/dispatch、重新真实观测和完整重编译、租约期限、核不回填时钟或凭据均通过后，再登记一次独立测试。本轮仅读与计划，无付费/仿真/产品变更。"
+  },
+  "inputs_sha256": {
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-complete-plan-refusal-20261205/plan.json": "65bb50b237965c56d375967fa102377b6fa5fac11f0a7184d1c87ffa49e4a23a",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-complete-plan-refusal-20261205/read_workbench_complete_plan.py": "bbe28d71574aeb5e76edcc8b98192857e137fe86ef6bf12dc6b7ef7fa1d38cdd",
+    "artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-bound-positive-20261205/run_workbench_bound.py": "72b0e4210abba4706270663e41bb1d3e481d35339274b77817543831717912a8",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/queued.json": "3a1b7ad67605f45c20b829eb05b1ee7ec79303cb4324b4d9bd3270226c74bb64",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/frame-age.json": "167f80424f18ec5cce24ae52a3d80cbeae7138115502cccbb150ba8109209015",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/wire-evidence/wire/00000.request.raw": "6c6ff95a9d7393e2341bf4e76d408c1893cf59e317b5b26b35e21425ebff13cf",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/wire-evidence/wire/00000.response.raw": "c2c8aa0ae1d3834fe8cdfbd23ac985f7e1b15c43e64c4e098bb1278abd2ba9dd",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/events.sqlite": "39776383f4d75fecd1355dfc6920ddecd4451d985dcb73c7783f675b349e636e",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/visual_episode/episode.json": "0706f0b6c455a52aa5879d74c17b356d35ca3c64ee990cdfa23008980305cc7d",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/raw_episode_v3/frames/acquisition-3/depth.f32": "3ee3c956681e91de61244285f5ecdabb31196c904666d6d8798e253a5a1718c1",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/raw_episode_v3/frames/acquisition-3/instances.i32": "296e7f631d2393bee7963251538c52e852289838f295f5d7b4db5b1aa1004bf1",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/raw_episode_v3/frames/acquisition-3/mask.u8": "92b225e17fa1a966a3ea0243ead8ac1d16284a2bd08f92345a104af8fa21b5db",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/raw_episode_v3/frames/acquisition-3/rgb.png": "20c49e8096679fef8bb8683a3274adfdfc52303851423bb3e52b9d8561ac0cb7",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/raw_episode_v3/frames/acquisition-3/source-frame.json": "39ff8370fbde615b6b5c93a20a8a77f6b9bf6415e55f5f1c3d7bca4c8964f994",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/visual_episode/frames/001/depth.f32": "3ee3c956681e91de61244285f5ecdabb31196c904666d6d8798e253a5a1718c1",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/visual_episode/frames/001/depth.png": "d5141c18c22f6866f31c280cb16975b908a43ef49851e49143f700d570bcd810",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/visual_episode/frames/001/observation.json": "43012e8e52f4cff639892db6c84384bc0114bab5f37aceff8d611b5de68df8fa",
+    "/tmp/bigsmall-g3-workbench-development.KB6xRs/private/paid-once/simulation/phase11_1/runtime/sim-43dab0dd4d70/rgbd-attempts/lease-7e1e4f26a23c4237/visual_episode/frames/001/rgb.png": "20c49e8096679fef8bb8683a3274adfdfc52303851423bb3e52b9d8561ac0cb7"
+  },
+  "git_object_sha256": {
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:assets/robots/franka_panda/scene.xml": "66a0e27047e530a141259f1d74155d404d71a4d7cae4520f7e0c87140dbe87e2",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/planner.py": "5053232556f66f4e9f0eb85aa8c26ddfc8638a4cf05b2f104ee568ac55448977",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/operational_windows.py": "2b53d80e922a92680fe96ef2893d093bfc0e5372c12d36dff4d7551aadab9838",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/vision/worker_runtime.py": "100bc8d81f7a77b2a78a465240a6f31d13b64b2df0baef623dc7bb5697512db7",
+    "fe46c8925a94808d13d1fe02d6b3f09fca366053:src/cloud_edge_robot_arm/repositories/event_autonomy/visual_bootstrap.py": "5e089b1608994daec50285c3a7f83166dfa51e4a373c7d4b72759a5a638a0517"
+  }
+}
