@@ -2411,6 +2411,11 @@ def _safe_stop_with_evidence(
         try:
             return robot.safe_stop()
         finally:
+            try:
+                if getattr(recorder, "raw_v4_enabled", False):
+                    recorder.record_raw_v4_stop_return(None, None)
+            except BaseException as audit_error:
+                report_evidence_error("V4_RETURN", audit_error)
             report_evidence_error("ENTER", error)
 
     token = None
@@ -2430,6 +2435,11 @@ def _safe_stop_with_evidence(
         stop_error = error
         raise
     finally:
+        try:
+            if getattr(recorder, "raw_v4_enabled", False):
+                recorder.record_raw_v4_stop_return(parent_id, result)
+        except BaseException as error:
+            report_evidence_error("V4_RETURN", error)
         if begin_error is not None:
             report_evidence_error("PRE_SAMPLE", begin_error)
         if token is not None:

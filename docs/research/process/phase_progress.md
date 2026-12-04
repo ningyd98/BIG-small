@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 Workbench v4 原始图。** 软件回归 177 通过。独立无网 MuJoCo 0524 在第 120 步锁存急停，停机只用原有两次物理读取，之后零积分。三帧、两命令、120 步都能从 38 件原件重建，双冷读一致。v4 源图 COMPLETE，旧 v3 保持 INVALID。停机后帧与跨界帧的软件对照已验证，正式在线来源、校准与放置仍待实际准入。[原生验真与回归](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-versioned-original-graph-20261205/step-report.md)
+
 **2026-12-05 Workbench 零步急停的独立证据。** 定向回归 88 通过。离线原生试次 0523 在第 120 步完成 hold 和 emergency stop，零额外积分。前后采样 0.136 和 0.134 毫秒，仅急停锁存位变化。双冷读复核原 RESET 内唯一采帧和 247 项操作分配，22 组负控均拒绝。新附属证据为 COMPLETE，原 v3 仍因终态不匹配为 INVALID。普通视觉入口拒绝离线诊断模式。零云请求、零技能、零放置与零正式样本。[原生原件、回归与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-terminal-native-reset-capture-ledger-20261205/step-report.md)
 
 **2026-12-05 Workbench 真实 Sol 过期重拍。** 同代四笔双图名义请求全部命中物块和目标区。新入队 2026120522 实发一笔 GPT‑6.2 Sol，八步计划获采用。预登记返回后等待 1.182 秒，两个十秒门通过。拍摄前独立证实 TAKEN，预算扣一次，在第 120 步取得新 SOURCE 并安全急停，零普通技能、未放置。两次独立冷读一致，v3 仅保留原急停终态不一致。新帧盲读得一个红色和一个绿色组件，顶面高出支撑 68.294 毫米，姿态仍为 UNKNOWN。[真实云端与顶视实拍](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-live-sol62-capture-only-20261205/step-report.md) · [新帧盲读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-captured-frame-identity-20261205/step-report.md)

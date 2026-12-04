@@ -8,6 +8,7 @@ Raw geometry is written for offline evaluation and is never returned to a policy
 from __future__ import annotations
 
 import base64
+import fcntl
 import hashlib
 import json
 import math
@@ -36,9 +37,27 @@ from cloud_edge_robot_arm.research.raw_episode_v3 import (
     RawEpisodeRecordsV3,
     RawIntervalV3,
     RawPhysicsStepV3,
+    RawV3ConsistencyView,
     TypedActionSpanV3,
     _replay_transform,
     validate_raw_episode_v3,
+)
+from cloud_edge_robot_arm.research.raw_episode_v4 import (
+    SCHEMA as RAW_V4_SCHEMA,
+)
+from cloud_edge_robot_arm.research.raw_episode_v4 import (
+    V4_SOURCE_PATHS,
+    CommandEndV4,
+    OriginalFileV4,
+    RawV4Manifest,
+    RawV4Registration,
+    StopReturnV4,
+    TerminalReadV4,
+    claim_raw_episode_v4,
+    publish_raw_episode_v4,
+    raw_episode_v4_claimed,
+    raw_v3_report_matches,
+    read_sealed_original_files,
 )
 from cloud_edge_robot_arm.research.terminal_transition_v1 import (
     SNAPSHOT_BUDGET_NS,
@@ -112,6 +131,21 @@ class _TerminalLatchSlot:
     gap: str | None = None
 
 
+@dataclass(slots=True)
+class _RawV4Sources:
+    registration: RawV4Registration
+    sequence: int = 0
+    stop_parent: str | None = None
+    hold_end: BackendOperationBoundary | None = None
+    emergency_end: BackendOperationBoundary | None = None
+    stop_return: StopReturnV4 | None = None
+    terminal: TerminalReadV4 | None = None
+    claimed: bool = False
+    sealed_manifest: RawV4Manifest | None = None
+    sealed_report: dict[str, Any] | None = None
+    gap: str | None = None
+
+
 def _plain(value: Any) -> Any:
     if is_dataclass(value) and not isinstance(value, type):
         return _plain(asdict(value))
@@ -154,6 +188,7 @@ class VisualRawRecorderV3:
         source_hashes: Mapping[str, str],
         terminal_snapshot_budget_ns: int | None = None,
         terminal_reset_source_sha256: str | None = None,
+        raw_v4_registration: RawV4Registration | None = None,
     ) -> None:
         if (
             not isinstance(backend, MuJoCoPhysicsBackend)
@@ -173,6 +208,19 @@ class VisualRawRecorderV3:
         self.backend, self.capture_session, self.executor = backend, capture, executor
         self.directory, self.source_root = Path(directory), Path(source_root)
         self._required_sources = RECORDER_SOURCE_PATHS
+        if raw_v4_registration is not None:
+            if (
+                type(raw_v4_registration) is not RawV4Registration
+                or type(backend) is not MuJoCoPhysicsBackend
+                or backend._original_source_witness is None
+                or raw_v4_registration.source_kind != "SOFTWARE_ONLY"
+                or dict(raw_v4_registration.source_hashes) != dict(source_hashes)
+                or terminal_snapshot_budget_ns is not None
+            ):
+                raise ValueError("v4 requires one registered concrete MuJoCo source mode")
+            self._required_sources |= V4_SOURCE_PATHS
+        self._raw_v4 = _RawV4Sources(raw_v4_registration) if raw_v4_registration else None
+        self.raw_v4_publication_error: str | None = None
         if terminal_snapshot_budget_ns is not None:
             if (
                 type(terminal_snapshot_budget_ns) is not int
@@ -291,6 +339,18 @@ class VisualRawRecorderV3:
         pin_worker_source_inventory(
             self.source_root, self.source_hashes, required_paths=self._required_sources
         )
+        if self._raw_v4 is not None:
+            metadata = self._reset_metadata
+            if (
+                self._reset_count != 1 or metadata is None
+                or not self._raw_v4.registration.matches(identity)
+                or identity.clock_domain_id != self._clock_domain_id
+                or metadata["asset_hash"] != self._current_asset_hash()
+                or metadata["asset_hash"] != identity.asset_hash
+                or _digest(metadata["config"]) != identity.config_hash
+                or _digest(metadata["scenario"]) != identity.scene_hash
+            ):
+                raise ValueError("v4 source differs from registered native reset")
         info = time.get_clock_info("monotonic")
         self._descriptor = ClockDescriptorV3(
             identity.clock_domain_id,
@@ -623,6 +683,38 @@ class VisualRawRecorderV3:
         after = time.monotonic_ns()
         return self._clock_seq, before, utc_at, after
 
+    def _v4_clock(self, source: _RawV4Sources) -> ClockPairV3:
+        source.sequence += 1
+        before = time.monotonic_ns()
+        utc_at = datetime.now(UTC)
+        after = time.monotonic_ns()
+        return self._paired((source.sequence, before, utc_at, after))
+
+    @property
+    def raw_v4_enabled(self) -> bool:
+        return self._raw_v4 is not None
+
+    def record_raw_v4_stop_return(self, parent_id: str | None, result: ActionResult | None) -> None:
+        source = self._raw_v4
+        if source is None:
+            return
+        self._require_open()
+        if (
+            parent_id is None
+            or source.stop_parent != parent_id
+            or source.stop_return is not None
+            or result is None
+        ):
+            source.gap = "safe_stop_return_unavailable"
+            return
+        source.stop_return = StopReturnV4(
+            parent_id,
+            self._v4_clock(source),
+            self.backend._operation_sequence,
+            len(self.backend._command_records),
+            result.model_dump(mode="json"),
+        )
+
     def _new_interval(
         self, interval_id: str, kind: str, step: int, sim_time: float
     ) -> dict[str, Any]:
@@ -669,6 +761,11 @@ class VisualRawRecorderV3:
         except BaseException as audit_error:
             self._audit_failures.append(_error(audit_error))
         self._purpose_stack.append(interval_id)
+        if kind == "TERMINATION" and self._raw_v4 is not None:
+            if self._raw_v4.stop_parent is None:
+                self._raw_v4.stop_parent = interval_id
+            else:
+                self._raw_v4.gap = "multiple_stop_intervals"
         error = None
         try:
             yield interval_id
@@ -759,6 +856,20 @@ class VisualRawRecorderV3:
                 )
             self._previous_state = payload
         elif event.kind == "COMMAND":
+            source = self._raw_v4
+            if (
+                source is not None and source.stop_parent == operation["parent"]
+                and event.error_type is None
+            ):
+                commands = result.get("command_records", ())
+                if (
+                    len(commands) == 1 and commands[0]["accepted"] is True
+                    and "physics_state" in result
+                ):
+                    if commands[0]["type"] == "hold_current_joints" and source.hold_end is None:
+                        source.hold_end = event
+                    elif commands[0]["type"] == "emergency_stop" and source.emergency_end is None:
+                        source.emergency_end = event
             known = {command["command_seq"] for command in self._commands}
             for command in result.get("command_records", ()):
                 if command["command_seq"] in known:
@@ -1182,11 +1293,32 @@ class VisualRawRecorderV3:
             or self._reset_result is None
         ):
             raise RuntimeError("complete bound source and actual observed RESET required")
+        source = self._raw_v4
+        if source is None:
+            terminal = _plain(self.backend.current_physics_observation())
+        else:
+            operation_before = self.backend._operation_sequence
+            command_before = len(self.backend._command_records)
+            start = self._v4_clock(source)
+            observed = self.backend.current_physics_observation()
+            end = self._v4_clock(source)
+            operation_after = self.backend._operation_sequence
+            command_after = len(self.backend._command_records)
+            terminal = _plain(observed)
+            source.terminal = TerminalReadV4(
+                start,
+                end,
+                operation_before,
+                operation_after,
+                command_before,
+                command_after,
+                _digest(terminal),
+            )
         return RawEpisodeEnvelopeV3(
             self._identity,
             self._descriptor,
             self._reset_result["physics_state"],
-            _plain(self.backend.current_physics_observation()),
+            terminal,
             120,
             self._reset_result["physics_dt_s"],
             len(self.backend.command_records),
@@ -1208,9 +1340,104 @@ class VisualRawRecorderV3:
         (self.directory / name).write_bytes(content)
         return hashlib.sha256(content).hexdigest()
 
+    def _publish_raw_v4(
+        self,
+        hashes: dict[str, str],
+        report: dict[str, Any],
+        original_view: RawV3ConsistencyView | None,
+        ledger: Mapping[str, Any],
+    ) -> None:
+        source = self._raw_v4
+        assert source is not None
+        if (
+            self._identity is None
+            or self._reset_count != 1
+            or self._reset_metadata is None
+            or source.terminal is None
+            or not self._physics
+            or source.gap is not None
+        ):
+            raise ValueError(source.gap or "v4_originals_unavailable")
+        if (
+            original_view is None
+            or not raw_v3_report_matches(report, original_view.to_payload())
+            or ledger["observer_failures"]
+            or (source.stop_parent is None and original_view.status != "COMPLETE")
+        ):
+            raise ValueError("v4 writer preserved an original source rejection")
+
+        def command_end(event: BackendOperationBoundary | None) -> CommandEndV4 | None:
+            if event is None or event.result is None:
+                return None
+            physics = _plain(event.result["physics_state"])
+            return CommandEndV4(event.operation_id, physics, _digest(physics))
+
+        last = self._physics[-1]
+        witness = self.backend.seal_original_source_witness()
+        if witness["attempted_faults"] or witness["provenance_violations"]:
+            raise ValueError("original_source_mutation_or_lifecycle")
+        manifest = RawV4Manifest(
+            RAW_V4_SCHEMA,
+            "SOURCE_CONSISTENCY_ONLY",
+            source.registration,
+            self._identity,
+            self._reset_metadata,
+            witness["lifecycle"],
+            witness["attempted_faults"],
+            witness["provenance_violations"],
+            last["physics_interval_id"],
+            _digest(last["post_state_payload"]),
+            source.terminal,
+            "UNCHANGED" if source.stop_parent is None else "SAFE_STOP_LATCH",
+            command_end(source.hold_end),
+            command_end(source.emergency_end),
+            source.stop_return,
+            {
+                name: OriginalFileV4(digest, (self.directory / name).stat().st_size)
+                for name, digest in hashes.items()
+            },
+        )
+        publish_raw_episode_v4(self.directory, manifest)
+        source.sealed_manifest = manifest
+        source.sealed_report = _plain(report)
+
     def flush(self) -> dict[str, Any]:
         self._require_open()
-        self.directory.mkdir(parents=True, exist_ok=True)
+        source = self._raw_v4
+        if (
+            source is not None
+            and source.sealed_manifest is not None
+            and source.sealed_report is not None
+        ):
+            sealed = source.sealed_manifest
+            read_sealed_original_files(self.directory, sealed.originals)
+            witness = self.backend._original_source_witness
+            assert witness is not None
+            if (
+                self.backend._operation_sequence != sealed.terminal.operation_after
+                or witness.attempted_faults != sealed.attempted_faults
+                or witness.provenance_violations != sealed.provenance_violations
+            ):
+                self.raw_v4_publication_error = "post_seal_activity_outside_originals"
+            return _plain(source.sealed_report)
+        if source is not None and source.claimed:
+            raise RuntimeError("v4 original run already claimed without a complete seal")
+        self.directory.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(self.directory.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return self._flush_originals(source)
+        finally:
+            os.close(fd)
+
+    def _flush_originals(self, source: _RawV4Sources | None) -> dict[str, Any]:
+        if source is not None:
+            source.claimed = True
+            claim_raw_episode_v4(self.directory)
+        else:
+            if raw_episode_v4_claimed(self.directory):
+                raise RuntimeError("cannot overwrite originals claimed by a v4 source")
+            self.directory.mkdir(parents=True, exist_ok=True)
         ledger = {
             "scope": "SOURCE_CONSISTENCY_ONLY",
             "source_binding": "BOUND" if self._identity else "UNBOUND",
@@ -1237,6 +1464,7 @@ class VisualRawRecorderV3:
                 "worker-source.json", self._worker_source_metadata
             )
         status, reasons = "INCOMPLETE", []
+        view: RawV3ConsistencyView | None = None
         try:
             pin_worker_source_inventory(
                 self.source_root, self.source_hashes, required_paths=self._required_sources
@@ -1278,6 +1506,13 @@ class VisualRawRecorderV3:
             "allocated_acquisitions": len(self._allocated_frames),
         }
         report_hash = self._write_json("raw-artifacts.json", report)
+        if self._raw_v4 is not None:
+            try:
+                self._publish_raw_v4(
+                    {**hashes, "raw-artifacts.json": report_hash}, report, view, ledger
+                )
+            except BaseException as error:
+                self.raw_v4_publication_error = _error(error)
         if self.terminal_transition_enabled:
             try:
                 self._publish_terminal_latch({**hashes, "raw-artifacts.json": report_hash})

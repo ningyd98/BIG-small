@@ -32,7 +32,10 @@ from tests.test_visual_raw_recorder_v3 import recorder_fixture
 def reset_software_fixture(backend):
     backend._mujoco.mj_resetData = lambda _model, data: setattr(data, "time", 0.0)
     backend._mujoco.mj_forward = lambda _model, _data: None
-    backend._model.joint = lambda name: SimpleNamespace(id=0 if name == "finger_left_joint" else 1)
+    backend._model.joint = lambda name: SimpleNamespace(
+        id=0 if name == "finger_left_joint" else 1,
+        qposadr=(0,),
+    )
     backend._model.jnt_qposadr = [7, 8]
     backend._set_free_body_pose = lambda *_args: None
     backend._set_body_mass = lambda *_args: None

@@ -34,7 +34,10 @@ def recorder_fixture(tmp_path, **recorder_options):
     from cloud_edge_robot_arm.vision.owner_registration import freeze_original_visual_plan
     from tests.test_visual_owner_registration import values
 
-    backend = software_backend()
+    if recorder_options.get("raw_v4_registration") is None:
+        backend = software_backend()
+    else:
+        backend = software_backend(witness_original_source=True)
     robot = MuJoCoSkillRobot(backend)
     executor = SkillExecutor(robot=robot, registry=SkillRegistry.default())
     capture = MuJoCoCaptureSession(backend._config, backend=backend)
@@ -44,6 +47,8 @@ def recorder_fixture(tmp_path, **recorder_options):
     source_paths = module.RECORDER_SOURCE_PATHS
     if recorder_options.get("terminal_snapshot_budget_ns") is not None:
         source_paths = source_paths | module.TERMINAL_TRANSITION_SOURCE_PATHS
+    if recorder_options.get("raw_v4_registration") is not None:
+        source_paths = source_paths | module.V4_SOURCE_PATHS
     for name in source_paths:
         content = (repository / name).read_bytes()
         target = source_root / name
@@ -148,9 +153,12 @@ def recorder_api():
     return import_module("cloud_edge_robot_arm.vision.raw_recorder_v3")
 
 
-def software_backend():
+def software_backend(*, witness_original_source=False):
     """No MjData/renderer/real physics: preserve real backend dispatch/control semantics."""
-    backend = MuJoCoPhysicsBackend()
+    backend = MuJoCoPhysicsBackend(witness_original_source=witness_original_source)
+    if witness_original_source:
+        backend._original_source_lifecycle("INITIALIZE")
+        backend._original_source_lifecycle("WARMUP_RESET")
     backend._config = SimulatorConfig(physics_dt_s=1 / 240, domain_randomization=False)
     backend._scenario = PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=0)
     backend._episode_id = "software-episode"
