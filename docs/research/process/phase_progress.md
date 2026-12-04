@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 Workbench 停机命令与重拍准入。** 视觉失败出口记录真实停机父区间，136 项定向回归通过。独立真 MuJoCo 诊断在第 120 步停机，两条命令的父引用和原时标均经双冷读验证，未投递技能，物块未放置。v3 只剩同一步急停锁存的终态不一致。SQLite 四个对照显示，云计划 10 秒窗采用后，普通重拍在本地首帧 5 秒时可申领，5 秒加 1 纳秒即在写路由前拒绝。本轮零新增云请求和正式试次。[实际停机与回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-safe-stop-interval-fix-20261205/step-report.md) · [重拍对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-capture-only-authorization-20261205/step-report.md)
+
 **2026-12-03 RGB-D 标记登记与扩展回归。** 匹配生产深度校验的开发标记登记和 P5 夹具已建立并通过原 283 项扩展回归，保留此前 45 项来源拒绝。新实拍在 45 毫米标记组识别 ID7，无标记组返回 UNKNOWN。当前去重 692 项定向检查通过，已实际完成的 Sol 名义角色绑定经离线复核有效。[来源、实拍与完整回归](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-rgbd-vector-mask-marker-registry-20261203/step-report.md)
 
 **2026-12-03 RGB-D 生产优化与 Sol 复验。** 向量化深度掩膜已接入生产，401 项定向回归通过。NVIDIA EGL 新回合完成 600 步与 601 帧，均检出 ID7，2.5 秒模拟用时从 24.868 秒降至 18.413 秒，实时门仍未达。GPT-6.2 Sol 四次真实名义请求全部命中物块和目标区，实发请求逐字匹配出站审查，当前轮无物理命令。Astra 计划、原始失败、出站审查和双冷读已归档。[软件、原生 GPU 与云端证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-rgbd-vector-mask-production-20261203/step-report.md)

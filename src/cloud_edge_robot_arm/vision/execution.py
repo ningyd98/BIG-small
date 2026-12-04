@@ -82,7 +82,9 @@ from cloud_edge_robot_arm.vision.top_grasp import (
 )
 
 if TYPE_CHECKING:
+    from cloud_edge_robot_arm.contracts import ActionResult
     from cloud_edge_robot_arm.vision.native_commit_evidence import NativeCommitRecorder
+    from cloud_edge_robot_arm.vision.raw_recorder_v3 import VisualRawRecorderV3
     from cloud_edge_robot_arm.vision.tracking import OpenCVTargetTracker
     from cloud_edge_robot_arm.vision.worker_runtime import VisualWorkerRuntime
 
@@ -2325,6 +2327,51 @@ class _VisualEpisode:
         return True
 
 
+def _safe_stop_with_evidence(
+    robot: MuJoCoSkillRobot,
+    recorder: VisualRawRecorderV3 | None,
+    records: list[dict[str, Any]],
+) -> ActionResult:
+    if recorder is None:
+        return robot.safe_stop()
+
+    # Recording may fail at either edge of the interval. The stop has just one owner.
+    try:
+        interval = recorder.purpose("TERMINATION")
+        interval.__enter__()
+    except BaseException as error:
+        records.append(
+            {
+                "layer": "SAFE_STOP_EVIDENCE_ERROR",
+                "phase": "ENTER",
+                "error_type": type(error).__name__,
+            }
+        )
+        return robot.safe_stop()
+
+    stop_error: BaseException | None = None
+    try:
+        return robot.safe_stop()
+    except BaseException as error:
+        stop_error = error
+        raise
+    finally:
+        try:
+            if stop_error is None:
+                interval.__exit__(None, None, None)
+            else:
+                interval.__exit__(type(stop_error), stop_error, stop_error.__traceback__)
+        except BaseException as error:
+            if error is not stop_error:
+                records.append(
+                    {
+                        "layer": "SAFE_STOP_EVIDENCE_ERROR",
+                        "phase": "EXIT",
+                        "error_type": type(error).__name__,
+                    }
+                )
+
+
 def run_visual_episode(
     planner: RGBDPlannerAdapter,
     robot: MuJoCoSkillRobot,
@@ -2377,7 +2424,9 @@ def run_visual_episode(
                     str(exc) if isinstance(exc, _EpisodeStopped) else f"{type(exc).__name__}: {exc}"
                 )
             if not online_complete:
-                stop = robot.safe_stop()
+                stop = _safe_stop_with_evidence(
+                    robot, getattr(policy, "raw_recorder", None), run.records
+                )
                 run.records.append({"layer": "SAFE_STOP", "action": stop.model_dump(mode="json")})
     finally:
         run._physics_observer_thread = None

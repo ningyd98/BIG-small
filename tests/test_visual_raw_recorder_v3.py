@@ -755,3 +755,117 @@ def test_worker_binding_uses_real_open_attempt_and_actual_reset_sources(
             assert identity.attempt_id.startswith("attempt-")
             assert len(identity.attempt_id) == 72
     assert backend.command_records == [] and backend.total_physics_steps == 0
+
+
+@pytest.mark.parametrize(
+    ("audit_failure", "stop_failure", "recorder_enabled", "online_complete"),
+    [
+        (None, False, True, False),
+        ("enter", False, True, False),
+        ("exit", False, True, False),
+        (None, True, True, False),
+        ("exit", True, True, False),
+        (None, False, False, False),
+        (None, False, True, True),
+    ],
+)
+def test_visual_failure_brackets_protective_stop_without_replaying_it(
+    monkeypatch, tmp_path, audit_failure, stop_failure, recorder_enabled, online_complete
+):
+    from contextlib import contextmanager
+
+    from cloud_edge_robot_arm.contracts.models import RobotState
+    from cloud_edge_robot_arm.vision import execution
+
+    recorder, backend, capture, executor, identity, original = recorder_fixture(tmp_path)
+    robot = executor._robot
+    monkeypatch.setattr(
+        robot, "get_state", lambda: RobotState(connected=True, estop_engaged=backend.estop_engaged)
+    )
+    actual_stop = robot.safe_stop
+    stop_calls = []
+    stop_error = RuntimeError("stop failed after sending its original commands")
+
+    def counted_stop():
+        stop_calls.append(backend.total_physics_steps)
+        result = actual_stop()
+        if stop_failure:
+            raise stop_error
+        return result
+
+    monkeypatch.setattr(robot, "safe_stop", counted_stop)
+
+    actual_purpose = recorder.purpose
+
+    @contextmanager
+    def failing_audit(kind):
+        if audit_failure == "enter":
+            raise RuntimeError("collector unavailable before opening the interval")
+        try:
+            with actual_purpose(kind) as interval:
+                yield interval
+        finally:
+            raise RuntimeError("collector unavailable while closing the interval")
+
+    policy = SimpleNamespace(raw_recorder=recorder if recorder_enabled else None, output_dir=None)
+    run = SimpleNamespace(
+        run_online=lambda: online_complete,
+        policy=policy,
+        supervision=None,
+        wait_clock=None,
+        records=[],
+        calls=0,
+        count=0,
+        actions=0,
+    )
+    monkeypatch.setattr(execution, "_VisualEpisode", lambda *args, **kwargs: run)
+    with capture, recorder:
+        recorder.bind_source(identity, original)
+        if audit_failure:
+            monkeypatch.setattr(recorder, "purpose", failing_audit)
+        planner = SimpleNamespace(cost_ledger=None)
+        if stop_failure:
+            with pytest.raises(RuntimeError) as stopped:
+                execution.run_visual_episode(planner, robot, capture, policy)
+            assert stopped.value is stop_error
+        else:
+            outcome = execution.run_visual_episode(planner, robot, capture, policy)
+            assert outcome.executed_actions == 0
+        records = recorder.build_records()
+
+    assert backend.total_physics_steps == 0
+    if online_complete:
+        assert not stop_calls and not records.commands
+        assert all(interval.kind != "TERMINATION" for interval in records.intervals)
+        return
+
+    assert stop_calls == [0]
+    assert backend.estop_engaged
+    assert [row["type"] for row in backend.command_records] == [
+        "hold_current_joints",
+        "emergency_stop",
+    ]
+    assert not records.actions
+    if audit_failure:
+        errors = [row for row in run.records if row["layer"] == "SAFE_STOP_EVIDENCE_ERROR"]
+        assert [(row["phase"], row["error_type"]) for row in errors] == [
+            (audit_failure.upper(), "RuntimeError")
+        ]
+    if not stop_failure:
+        [stop] = [row["action"] for row in run.records if row["layer"] == "SAFE_STOP"]
+        assert stop["success"] and stop["details"]["physics_steps"] == 0
+    if not recorder_enabled or audit_failure == "enter":
+        return
+
+    [parent] = [interval for interval in records.intervals if interval.kind == "TERMINATION"]
+    intervals = {interval.interval_id: interval for interval in records.intervals}
+    assert len(records.commands) == 2
+    assert parent.start_step == parent.end_step == 0
+    for command in records.commands:
+        assert command.parent_interval_id == parent.interval_id
+        assert command.owner_action_span_id is None
+        child = intervals[command.interval_id]
+        assert child.kind == "COMMAND"
+        assert child.start_step == child.end_step == 0
+        assert parent.start.sequence < child.start.sequence < child.end.sequence
+        assert child.end.sequence < parent.end.sequence
