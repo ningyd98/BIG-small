@@ -986,7 +986,7 @@ class SimulationWorker:
         self._raise_if_cancelled_or_timed_out(job.job_id, job, start_monotonic)
         recipe = load_r593_reset_recipe()
         frame, state = capture_r593_reset(recipe, seed=job.seed)
-        check_r593_reset_job(self.repository, job, draft, worker_id=self.worker_id)
+        attempt = check_r593_reset_job(self.repository, job, draft, worker_id=self.worker_id)
         self._raise_if_cancelled_or_timed_out(job.job_id, job, start_monotonic)
         paths = save_captured_frame(frame, directory)
         paths["compiled_xml"] = directory / "r593-compiled.xml"
@@ -1004,7 +1004,7 @@ class SimulationWorker:
             "job_id": job.job_id,
             "run_id": job.run_id,
             "worker_id": self.worker_id,
-            "attempt": job.attempt,
+            "attempt": attempt.attempt,
             "lease_id": job.lease_id,
             "seed": job.seed,
             "frame_checksum_sha256": frame.observation.checksum_sha256,

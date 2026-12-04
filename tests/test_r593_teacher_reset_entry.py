@@ -224,4 +224,8 @@ def test_r593_recipe_requires_the_registered_active_job(
         with pytest.raises(ValueError, match="first live Workbench owner and lease"):
             registration.check_r593_reset_job(repository, job, draft, worker_id="worker")
     else:
-        registration.check_r593_reset_job(repository, job, draft, worker_id="worker")
+        leased_snapshot = replace(job, status=RuntimeJobStatus.LEASED, attempt=0)
+        owned_attempt = registration.check_r593_reset_job(
+            repository, leased_snapshot, draft, worker_id="worker"
+        )
+        assert owned_attempt == attempt and owned_attempt.attempt == 1

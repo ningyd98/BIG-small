@@ -27,7 +27,10 @@ from cloud_edge_robot_arm.simulation_workbench.models import (
 from cloud_edge_robot_arm.vision.pose_markers import PoseMarkerRegistration
 
 if TYPE_CHECKING:
-    from cloud_edge_robot_arm.simulation_runtime.models import SimulationJobRecord
+    from cloud_edge_robot_arm.simulation_runtime.models import (
+        SimulationJobAttempt,
+        SimulationJobRecord,
+    )
     from cloud_edge_robot_arm.simulation_runtime.repository import SimulationJobRepository
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -189,7 +192,7 @@ def check_r593_reset_job(
     draft: ExperimentDraft,
     *,
     worker_id: str,
-) -> None:
+) -> SimulationJobAttempt:
     """Check registration and the single live lease before starting or publishing capture."""
     normalized = draft.model_dump(mode="json")
     if (
@@ -245,3 +248,4 @@ def check_r593_reset_job(
         or attempts[0].ended_at is not None
     ):
         raise ValueError("r593 reset requires the first live Workbench owner and lease")
+    return attempts[0]
