@@ -103,7 +103,7 @@ def fresh_directory(path: Path) -> Path:
     return path
 
 
-def source_inventory() -> dict[str, str]:
+def source_inventory(*, extra_paths: tuple[str, ...] = ()) -> dict[str, str]:
     paths = sorted((ROOT / "src/cloud_edge_robot_arm").rglob("*.py"))
     paths += [
         ROOT / CONFIG,
@@ -111,14 +111,15 @@ def source_inventory() -> dict[str, str]:
         ROOT / MARKED_ASSET,
         ROOT / "scripts/collect_native_calibration.py",
         ROOT / "pyproject.toml",
+        *(ROOT / name for name in extra_paths),
     ]
     return {
         str(p.relative_to(ROOT)): hashlib.sha256(regular(p).read_bytes()).hexdigest() for p in paths
     }
 
 
-def check_sources(expected: dict[str, str]) -> None:
-    if source_inventory() != expected:
+def check_sources(expected: dict[str, str], *, extra_paths: tuple[str, ...] = ()) -> None:
+    if source_inventory(extra_paths=extra_paths) != expected:
         raise ValueError("registered source generation changed")
 
 
@@ -235,7 +236,15 @@ def _protocol(config: Path) -> dict[str, Any]:
 
 
 def prepare_native_calibration(config: Path, *, output: Path) -> dict[str, Any]:
-    protocol = _protocol(config)
+    from cloud_edge_robot_arm.research.native_r593_action_collection import (
+        build_r593_action_protocol,
+        is_r593_action,
+    )
+
+    protocol = (
+        build_r593_action_protocol(config) if is_r593_action(load_json(config))
+        else _protocol(config)
+    )
     destination = fresh_directory(output)
     save_exclusive(destination / "protocol.json", protocol)
     return dict(
@@ -243,7 +252,7 @@ def prepare_native_calibration(config: Path, *, output: Path) -> dict[str, Any]:
         protocol_sha256=digest(protocol),
         physical_budget=protocol["physical_budget"],
         assigned_groups=9,
-        released_assignments=["native-r439-0001"],
+        released_assignments=[protocol["settings"]["released_assignment"]],
         native_qualification="UNKNOWN",
     )
 
@@ -267,6 +276,18 @@ def read_protocol(path: Path, *, current_sources: bool = True) -> dict[str, Any]
     return protocol
 
 
+def read_collection_protocol(path: Path) -> dict[str, Any]:
+    """Dispatch a private worker only after full reconstruction of its fixed protocol."""
+    from cloud_edge_robot_arm.research.native_r593_action_collection import (
+        is_r593_action,
+        read_r593_action_protocol,
+    )
+
+    if is_r593_action(load_json(path / "protocol.json")):
+        return read_r593_action_protocol(path)
+    return read_protocol(path)
+
+
 def collect_native_calibration_once(
     protocol: Path, *, assignment_id: str, output: Path
 ) -> dict[str, Any]:
@@ -283,6 +304,12 @@ def verify_native_calibration_collection(protocol: Path, *, output: Path) -> dic
     from cloud_edge_robot_arm.research.native_full_horizon_originals import (
         reconstruct_native_full_horizon_registry,
     )
+    from cloud_edge_robot_arm.research.native_r593_action_collection import is_r593_action
+
+    if is_r593_action(load_json(protocol / "protocol.json")):
+        from cloud_edge_robot_arm.research.native_r593_action_reader import verify_r593_action
+
+        return verify_r593_action(protocol, output=output)
 
     data = read_protocol(protocol, current_sources=False)
     roots = {}

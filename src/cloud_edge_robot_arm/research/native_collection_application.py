@@ -33,7 +33,7 @@ from cloud_edge_robot_arm.research.native_calibration_collection import (
     check_sources,
     digest,
     fresh_directory,
-    read_protocol,
+    read_collection_protocol,
     save_exclusive,
 )
 from cloud_edge_robot_arm.research.native_calibration_collection import detached as _plain
@@ -479,7 +479,7 @@ class NativeCollectionApplication:
     ) -> NativeCollectionApplication:
         if cls is not NativeCollectionApplication:
             raise TypeError("exact collection factory required")
-        registration = read_protocol(protocol)
+        registration = read_collection_protocol(protocol)
         if assignment_id != registration["settings"]["released_assignment"]:
             raise ValueError("only the first preregistered assignment is released")
         claim = protocol / "claims" / (assignment_id + ".json")
@@ -534,7 +534,7 @@ class NativeCollectionApplication:
         if live.prepared:
             raise RuntimeError("collection assignment may be prepared once")
         live.prepared = True
-        protocol = read_protocol(live.protocol_path)
+        protocol = read_collection_protocol(live.protocol_path)
         if canonical(protocol) != live.protocol_json:
             raise ValueError("original preregistration changed")
         save_exclusive(
@@ -575,7 +575,7 @@ class NativeCollectionApplication:
             scenario_id="S01_NORMAL_STATIC",
             control_mode="PCSC",
             seed=assignment["seed"],
-            manifest_id="native.calibration.operational.v2",
+            manifest_id=protocol["schema_version"],
             reproducibility_hash=digest(assignment),
             draft=draft,
             timeout_seconds=self.policy["task_timeout_s"],
@@ -643,6 +643,8 @@ class NativeCollectionApplication:
                         r for r in live.repository.list_events(run_id) if r.job_id == live.job_id
                     ],
                 }
+                if "reset_registration" in self.protocol:
+                    queries["leases"] = lambda: live.repository.list_leases(run_id)
                 for name, query in queries.items():
                     try:
                         worker_snapshot[name] = _plain(query())
@@ -1113,6 +1115,11 @@ class NativeCollectionApplication:
         from cloud_edge_robot_arm.research.native_full_horizon_recorder import (
             NativeFullHorizonRecorder,
         )
+        from cloud_edge_robot_arm.research.native_r593_action_collection import (
+            EXTRA_SOURCE_PATHS,
+            is_r593_action,
+        )
+        from cloud_edge_robot_arm.research.r593_reset_recipe import load_r593_reset_recipe
         from cloud_edge_robot_arm.simulation.config import SimulatorConfig
         from cloud_edge_robot_arm.simulation.models import PhysicalScenarioConfig
         from cloud_edge_robot_arm.simulation.mujoco.backend import MuJoCoPhysicsBackend
@@ -1133,6 +1140,9 @@ class NativeCollectionApplication:
             raise RuntimeError("sole actual worker entry required")
         live.entered = True
         live.worker_origin = worker._active_task_origin
+        protocol = self.protocol
+        single_action = is_r593_action(protocol)
+        source_options = {"extra_paths": EXTRA_SOURCE_PATHS} if single_action else {}
         primary: BaseException | None = None
         recorder = None
         phase = "preflight"
@@ -1141,7 +1151,7 @@ class NativeCollectionApplication:
         render_accounting: dict[str, Any] | None = None
         try:
             self.check_active()
-            check_sources(self.protocol["source_hashes"])
+            check_sources(protocol["source_hashes"], **source_options)
             if shutil.disk_usage(live.output).free < self.policy["free_disk_min_bytes"]:
                 raise RuntimeError("registered 32GiB free disk prerequisite unavailable")
             live.progress["preflight_completed"] = True
@@ -1161,8 +1171,17 @@ class NativeCollectionApplication:
             live.capture = MuJoCoCaptureSession(config, backend=live.backend)
             phase = "backend_initialization"
             live.progress["backend_initialization_attempted"] = True
-            live.backend.initialize(config)
+            reset_recipe = load_r593_reset_recipe() if single_action else None
+            if reset_recipe is None:
+                live.backend.initialize(config)
+            else:
+                live.backend.initialize(config, model_xml=reset_recipe.model_xml)
             live.progress["backend_initialized"] = True
+            if single_action and (
+                live.backend.model_parameter_evidence["spec_xml_sha256"]
+                != protocol["settings"]["marked_asset_sha256"]
+            ):
+                raise RuntimeError("r593 loaded model differs from its published compiler input")
             if not matches_calibrated_gripper(live.backend._model, self.policy["grasp_profile"]):
                 raise RuntimeError("registered original gripper profile mismatch")
             phase = "capture_entry"
@@ -1184,14 +1203,20 @@ class NativeCollectionApplication:
             recorder.__enter__()
             live.progress["recorder_entered"] = True
             phase = "collection_body"
-            live.backend.reset(PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=job.seed))
+            scenario = (
+                reset_recipe.scenario(job.seed) if reset_recipe is not None
+                else PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=job.seed)
+            )
+            live.backend.reset(scenario)
             recorder.require_clean_reset()
+            if reset_recipe is not None:
+                recorder._write_blob("compiled-model.xml", reset_recipe.model_xml.encode("utf-8"))
             with _collection_guard(live, self._guard, self.policy["guard_event_limit"]):
                 with live.backend.capture_each_physics_step(
                     max_captures=self.protocol["physical_budget"]
                 ):
                     with recorder.purpose("SETTLE"):
-                        live.backend.step(120)
+                        live.backend.step(self.policy["settle_steps"])
                     observation = recorder.capture()
                     live.tracker, live.grounding_evidence = _record_bootstrap_tracker(
                         live,
@@ -1222,8 +1247,9 @@ class NativeCollectionApplication:
                             role_sha256=digest(self.protocol["role"]),
                         ),
                         geometry=self.protocol["geometry"],
-                        source_hashes=self.protocol["source_hashes"],
+                        source_hashes=protocol["source_hashes"],
                         observation=observation,
+                        move_above_only=single_action,
                     )
                     recorder.bind_collection_source(self)
                     recorder._write_original("bootstrap.json", live.grounding_evidence)
@@ -1237,8 +1263,8 @@ class NativeCollectionApplication:
                     live.session = _issue_collection_session(self)
                     shield = research_safety_shield(self.policy["task_timeout_s"])
                     recorder.record_shield_config(shield)
-                    for index in range(8):
-                        check_sources(self.protocol["source_hashes"])
+                    for index in range(len(protocol["actions"])):
+                        check_sources(protocol["source_hashes"], **source_options)
                         contract, step, binding, _, _ = _collect_grounded_step(
                             live,
                             index,
@@ -1321,16 +1347,17 @@ class NativeCollectionApplication:
                         live.completed.append(receipt)
                         live.executed_steps.append(step)
                         live.next_index += 1
-                    self._evaluate_collection_admission(
-                        phase="TERMINAL",
-                        step=step,
-                        conditions=conditions,
-                        observation=observation,
-                        shield=post,
-                        receipt=receipt,
-                        binding=binding,
-                        shield_source=dict(post_source, reused_from="POST"),
-                    )
+                    if not single_action:
+                        self._evaluate_collection_admission(
+                            phase="TERMINAL",
+                            step=step,
+                            conditions=conditions,
+                            observation=observation,
+                            shield=post,
+                            receipt=receipt,
+                            binding=binding,
+                            shield_source=dict(post_source, reused_from="POST"),
+                        )
                     self.check_active()
         except BaseException as error:
             primary = error

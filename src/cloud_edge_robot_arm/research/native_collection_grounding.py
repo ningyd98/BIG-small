@@ -315,9 +315,14 @@ def build_collection_contract(
     geometry: Mapping[str, Any],
     source_hashes: Mapping[str, str],
     observation: RGBDObservation,
+    move_above_only: bool = False,
 ) -> VisualOriginalPlan:
+    from cloud_edge_robot_arm.research.native_r593_action_collection import COMPLETION
+
     validate_camera(observation, geometry)
     horizons = action_horizons()
+    if move_above_only:
+        horizons = horizons[:1]
     issued = current_owner["issued_at"]
     contract = TaskContract(
         task_id=current_owner["task_id"],
@@ -327,7 +332,10 @@ def build_collection_contract(
         issued_at=issued,
         valid_until=current_owner["deadline_at"],
         control_mode=ControlMode.PERIODIC_CLOUD_SUPERVISION,
-        user_instruction="Move the red block to the green region.",
+        user_instruction=(
+            "Move above the red block." if move_above_only
+            else "Move the red block to the green region."
+        ),
         scene_version=0,
         expected_scene_version=0,
         task_target=TaskTarget(
@@ -356,7 +364,9 @@ def build_collection_contract(
             on_safety_rejection="STOP",
             on_network_loss="STOP",
         ),
-        completion_criteria=["object_placed", "placement_stable"],
+        completion_criteria=(
+            list(COMPLETION) if move_above_only else ["object_placed", "placement_stable"]
+        ),
     )
     lease = current_owner["lease"]
     identity = lease.identity(

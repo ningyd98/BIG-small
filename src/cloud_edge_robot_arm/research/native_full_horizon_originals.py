@@ -183,6 +183,15 @@ def _bracket(value: dict[str, Any], domain: Any, deadline: int) -> None:
 
 
 class _Audit:
+    action_count = 8
+    terminal_placement_check = True
+    completion_criteria = ("object_placed", "placement_stable")
+    action_boundary_limit = 16
+
+    @property
+    def tracker_clock_count(self) -> int:
+        return 2 + 3 * self.action_count + int(self.terminal_placement_check)
+
     def __init__(self, protocol: dict[str, Any], assignment: dict[str, Any], root: Path) -> None:
         self.protocol, self.assignment, self.root = protocol, assignment, root
         self.directory = root / "originals"
@@ -345,13 +354,13 @@ class _Audit:
         )
         _same(
             self.original.contract.completion_criteria,
-            ["object_placed", "placement_stable"],
+            list(self.completion_criteria),
             "completion criteria changed",
         )
         _require(
             [s.skill.value for s in self.original.contract.steps]
             == [row["skill"] for row in self.protocol["actions"]],
-            "original eight-action sequence changed",
+            "original registered action sequence changed",
         )
         _require(
             not any(
@@ -737,7 +746,7 @@ class _Audit:
             "required per-step three-pass slot missing",
         )
         _require(
-            roles["REGISTERED_ACTION_BOUNDARY"] <= 16
+            roles["REGISTERED_ACTION_BOUNDARY"] <= self.action_boundary_limit
             and roles["IMPLICIT_SENSOR_CACHE_UPDATE"] <= self.protocol["implicit_capture_budget"],
             "original capture budget exceeded",
         )
@@ -754,8 +763,11 @@ class _Audit:
     def horizons(self) -> None:
         raw = self.raw
         _require(
-            len(raw["actions"]) == len(raw["horizons"]) == len(raw["allocated_actions"]) == 8,
-            "all eight original actions required",
+            len(raw["actions"])
+            == len(raw["horizons"])
+            == len(raw["allocated_actions"])
+            == self.action_count,
+            "all registered original actions required",
         )
         cursor = 120
         for action, receipt, registered in zip(
@@ -967,7 +979,8 @@ class _Audit:
             _same(row[name], value, "original tracker clock differs:" + name)
         key = (purpose, index, step_id)
         _require(
-            key not in self.tracker_clock_keys and len(self.tracker_clock_keys) < 27,
+            key not in self.tracker_clock_keys
+            and len(self.tracker_clock_keys) < self.tracker_clock_count,
             "duplicate or excess tracker clock",
         )
         acquisition = row["acquisition"]
@@ -1265,7 +1278,10 @@ class _Audit:
             self.unknown.update(
                 v["condition_name"] for v in row["inputs"]["verdicts"] if v["status"] == "UNKNOWN"
             )
-        _require(len(rows) == 17, "complete PRE/POST/TERMINAL decision inventory required")
+        _require(
+            len(rows) == 2 * self.action_count + int(self.terminal_placement_check),
+            "complete registered decision inventory required",
+        )
         tracker, evidence = self.registration_bootstraps()
         shield = research_safety_shield(self.protocol["settings"]["task_timeout_s"])
         config = self.read("shield/config.json")
@@ -1283,8 +1299,11 @@ class _Audit:
         )
         for n, row in enumerate(rows):
             item, recorded = row["inputs"], row["decision"]
-            index = min(n // 2, 7)
-            phase = "TERMINAL" if n == 16 else "PRE" if n % 2 == 0 else "POST"
+            index = min(n // 2, self.action_count - 1)
+            if n == 2 * self.action_count and self.terminal_placement_check:
+                phase = "TERMINAL"
+            else:
+                phase = "PRE" if n % 2 == 0 else "POST"
             _require(
                 item["phase"] == phase
                 and item["skill"] == self.protocol["actions"][index]["skill"],
@@ -1609,7 +1628,8 @@ class _Audit:
         for row in self.read("capture-consumptions.json"):
             self.consumption(row)
         _require(
-            len(self.tracker_clock_keys) == 27, "complete original tracker clock inventory required"
+            len(self.tracker_clock_keys) == self.tracker_clock_count,
+            "complete original tracker clock inventory required",
         )
         self.decision_ok = True
 
