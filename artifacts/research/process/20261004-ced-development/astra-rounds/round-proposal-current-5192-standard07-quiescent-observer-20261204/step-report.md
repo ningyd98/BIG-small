@@ -23,3 +23,5 @@
 见[第三次补测与监护对照核验](standard07-attempt03-verification.public.json)。
 
 第四轮资格诊断已实际复现根目录切换后同一只读映射路径不可见。原生压力对照证实监护到期也可先于 procfs 错误。已完成一组连续二十轮带计时的满载对照，最大间隔为 79.725 毫秒。无插桩复验超时，第四次原用例仍待同负载的两组独立合格。见[映射与监护期限核验](../round-proposal-current-5192-standard07-readonly-mapped-source-20261204/native-pressure-verification.public.json)。
+
+04 同锁证据通过满载，磁盘正控自然退出后的 cgroup 短暂清退未被旧观察器签收，原用例未启动。05 实际通过原两个 pytest 节点，六个 reset 分支与原件均通过双冷读。最终冻结调度的监护签收仍缺逐成员退出回执，原监护总账保留。见[真实节点双冷读](../round-proposal-current-5192-standard07-terminal-freeze-race-20261204/attempt05-actual-pytest.public.json)。
