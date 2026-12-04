@@ -171,7 +171,7 @@ def capture_r593_reset(
             ),
             model_xml=recipe.model_xml,
         )
-        compiled = simulator.model_parameter_evidence()
+        compiled = simulator.model_parameter_evidence
         if (
             compiled["spec_xml_sha256"] != recipe.compiled_xml_sha256
             or not matches_calibrated_gripper(simulator._model, CURRENT_GRASP_PROFILE)
