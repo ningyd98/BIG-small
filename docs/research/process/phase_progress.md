@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 r593 标记深度轴向隔离。** 九帧盲读和反序评分逐字一致，8 项检查通过。标记中心深度最大误差从 0.696 降到 0.183 mm，加入法向估计后 100 mm 外推令一倍范围内的顶面区间扩大到 40–45 mm。原必需域内，理想顶面深度辨出 31 条内部遮挡光线，遗漏全部 23 条边缘遮挡光线。三清晰和六遮挡均为 UNKNOWN，正式校准仍为 0/9。[轴向与边缘归因](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-r593-marker-depth-pose-20261205/step-report.md)
+
 **2026-12-05 r593 同域遮挡可辨识测试。** 复算同祖先的 622 帧误差。随后在固定镜头与姿态下实拍九次，实例确认三张完整与六张真实遮挡。约 19 mm 的一个内部遮挡只在最紧经验范围产生明确前景冲突。连续判据对三个清晰例仍为 UNKNOWN，原安全门保持。独立双盲和双评分一致，正式动作组 0/9。[真实对照、阈值与原件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-r593-real-occlusion-controls-20261205/step-report.md)
 
 **2026-12-05 r593 单动作教师入口。** 现有 CLI 已能准备唯一首槽并独立双读。163 项定向回归通过。同配方 MuJoCo 在第 120 步识别 ID7，但旧外轮廓门拒绝。完整目标投影和实例原件各有 202 像素，无前景遮挡，完整栅格轮廓的原凸性比仍为 0.904。首槽未消费，正式校准组为 0/9。[配方、拒因与原件指纹](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-r593-first-action-calibration-20261205/step-report.md)
