@@ -32,6 +32,8 @@
 
 **2026-12-05 Workbench 的真实 Sol 试次。** 固定 S01 走普通入队、专属 MuJoCo worker 和原安全门。一笔 GPT‑6.2 Sol 请求实耗 747 token，原帧至回包 5.744 秒。开发指令错写蓝块，原相机帧只有红块，Sol 请求重观测。作业保留第 3 版待决 PLAN，随后安全停止，零普通技能、零放置、零正式样本。外层 10 秒已满足，独立的原生 5 秒父窗与拒绝相符，实际完成守卫缺少同域时标。归档冷读复核 134 个文件。已登记 PLAN 专用 10 秒策略的 Astra 计划，尚未实施。[实际试次](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-bound-positive-20261205/step-report.md) · [回包与原生时钟证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-complete-plan-refusal-20261205/step-report.md)
 
+**2026-12-05 Workbench 原 PLAN 时钟基线。** 七项隔离软件对照通过。原始采集后 5.000 秒可写入不可用建议，5.001 秒在 worker 完成前拒绝。前一关 4.999 秒通过后，SQLite 若在 5.001 秒提交也独立拒绝，原待决版本不变。零云、零积分、零正式样本。[边界测试与收据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-owned-plan-ten-second-window-20261205/baseline-report.md)
+
 **2026-12-05 B0 等待守卫分项。** 当代发布版只跑守卫约 300 毫秒，来源校验约 118 毫秒，作业读取、租约和取消合计约 140 毫秒。四项均按零耗时估计仍余约 42 毫秒，已超过八步 33.333 毫秒整窗，尚未计入积分与渲染。本次没有新原生试次或正式样本。[计量与分项收据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-current-guards-accounting-20261205/step-report.md)
 
 **2026-12-05 GPT‑6.2 Sol 同代角色及真实 PLAN 丢包。** 四笔名义双图请求全部通过，真实用量 3,099 token。独立场景 984583 在本地丢包后 0.384 秒触发保护，内外均结论 MODEL_REQUEST_FAILED，正常导出命令及故障记录。零技能、零停机后积分，物块仍在目标区外。三次冷读一致，正式 B0/G3 零新增。[原生实测与角色回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-plan-wait-live-sol62-role-20261205/step-report.md)
