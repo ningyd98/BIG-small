@@ -1,0 +1,161 @@
+diff --git a/src/cloud_edge_robot_arm/research/protocol_generation.py b/src/cloud_edge_robot_arm/research/protocol_generation.py
+index af20aebb..eb46f990 100644
+--- a/src/cloud_edge_robot_arm/research/protocol_generation.py
++++ b/src/cloud_edge_robot_arm/research/protocol_generation.py
+@@ -1800 +1800,2 @@ def _dispatch_teacher_action(
+-    plan: dict, output: Path, backend: Any, ordinal: int, action: Callable[[], Any]
++    plan: dict, output: Path, backend: Any, ordinal: int, action: Callable[[], Any],
++    *, check_stopped: Callable[[], None] | None = None,
+@@ -1835,0 +1837,2 @@ def _dispatch_teacher_action(
++        if check_stopped is not None:
++            check_stopped()
+@@ -1886,0 +1890,41 @@ def _offline_teacher_capture_scope(
++class RecoveryHardLimitStop(RuntimeError):
++    """The offline recovery observer retained a sample beyond the hard range."""
++
++
++def _record_recovery_physics(
++    snapshot: Any,
++    *,
++    backend: Any,
++    raw: list[Any],
++    spool: StepSpool,
++    physics_check: Callable[[Any], None],
++) -> None:
++    from cloud_edge_robot_arm.simulation.mujoco.episode_evaluator import first_joint_limit_breach
++
++    if raw and raw[-1].physics_step == snapshot.physics_step:
++        if raw[-1] != snapshot:
++            raise ValueError("same-step physical snapshot changed")
++        physics_check(snapshot)
++        return
++    raw.append(snapshot)
++    breach = first_joint_limit_breach(snapshot)
++    stop = None
++    if breach is not None:
++        index, position, lo, hi = breach
++        stop = backend._latch_recovery_limit_stop(RecoveryHardLimitStop(
++            f"HARD_JOINT_LIMIT episode={snapshot.episode_id} step={snapshot.physics_step} "
++            f"axis={index} position={position!r} allowed=[{lo!r}, {hi!r}]"
++        ))
++    try:
++        spool.append("PHYSICS", asdict(snapshot))
++        physics_check(snapshot)
++    except BaseException as evidence_error:
++        primary = backend._latch_recovery_limit_stop(evidence_error)
++        if primary is not evidence_error:
++            primary.add_note(f"physical evidence incomplete: {evidence_error}")
++            raise primary from evidence_error
++        raise
++    if stop is not None:
++        raise stop
++
++
+@@ -1940 +1984 @@ def _collect_physical(
+-            if wall_lease is None:
++            if wall_lease is None and not isinstance(first_error, RecoveryHardLimitStop):
+@@ -1949 +1993,4 @@ def _collect_physical(
+-        return _dispatch_teacher_action(plan, output, backend, len(actions) + 1, action)
++        return _dispatch_teacher_action(
++            plan, output, backend, len(actions) + 1, action,
++            check_stopped=backend._raise_recovery_limit_stop,
++        )
+@@ -1975,4 +2022,5 @@ def _collect_physical(
+-        if raw and raw[-1].physics_step == snapshot.physics_step:
+-            if raw[-1] != snapshot:
+-                raise ValueError("same-step physical snapshot changed")
+-            physics_check(snapshot)
++        previous = len(raw)
++        _record_recovery_physics(
++            snapshot, backend=backend, raw=raw, spool=spool, physics_check=physics_check,
++        )
++        if len(raw) == previous:
+@@ -1980,3 +2027,0 @@ def _collect_physical(
+-        raw.append(snapshot)
+-        spool.append("PHYSICS", asdict(snapshot))
+-        physics_check(snapshot)
+@@ -2075,6 +2120,3 @@ def _collect_physical(
+-        if wall_lease is None:
+-            if not isinstance(exc, Exception):
+-                raise
+-            failure = f"{type(exc).__name__}: {exc}"
+-        else:
+-            remember(exc, "session exit")
++        if wall_lease is None and not isinstance(exc, Exception):
++            raise
++        remember(exc, "session exit")
+@@ -2090,6 +2132,3 @@ def _collect_physical(
+-            if wall_lease is None:
+-                if not isinstance(exc, Exception):
+-                    raise
+-                failure = f"raw step spool: {exc}"
+-            else:
+-                remember(exc, "raw step spool")
++            if wall_lease is None and not isinstance(exc, Exception):
++                raise
++            remember(exc, "raw step spool")
+diff --git a/src/cloud_edge_robot_arm/simulation/mujoco/backend.py b/src/cloud_edge_robot_arm/simulation/mujoco/backend.py
+index ce8fb0cd..24ce4b8e 100644
+--- a/src/cloud_edge_robot_arm/simulation/mujoco/backend.py
++++ b/src/cloud_edge_robot_arm/simulation/mujoco/backend.py
+@@ -358,0 +359 @@ class MuJoCoPhysicsBackend:
++        self._recovery_limit_stop: BaseException | None = None
+@@ -1018,0 +1020 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+@@ -1060,0 +1063 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+@@ -1123,0 +1127 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+@@ -1411,0 +1416 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+@@ -1448,0 +1454 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+@@ -1468,0 +1475 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+@@ -1547,0 +1555 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+@@ -1563,0 +1572 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+@@ -1601,0 +1611,11 @@ class MuJoCoPhysicsBackend:
++    def _latch_recovery_limit_stop(self, error: BaseException) -> BaseException:
++        # Called by the recovery observer. This sets Python state without issuing
++        # a simulator command, applying control, or integrating.
++        if self._recovery_limit_stop is None:
++            self._recovery_limit_stop = error
++        return self._recovery_limit_stop
++
++    def _raise_recovery_limit_stop(self) -> None:
++        if self._recovery_limit_stop is not None:
++            raise self._recovery_limit_stop
++
+@@ -1699,0 +1720 @@ class MuJoCoPhysicsBackend:
++        self._raise_recovery_limit_stop()
+diff --git a/src/cloud_edge_robot_arm/simulation/mujoco/episode_evaluator.py b/src/cloud_edge_robot_arm/simulation/mujoco/episode_evaluator.py
+index ee618587..358797d7 100644
+--- a/src/cloud_edge_robot_arm/simulation/mujoco/episode_evaluator.py
++++ b/src/cloud_edge_robot_arm/simulation/mujoco/episode_evaluator.py
+@@ -128,0 +129,14 @@ def sample_physical_state(
++def first_joint_limit_breach(
++    snapshot: PhysicsStepObservation,
++) -> tuple[int, float, float, float] | None:
++    """Return the earliest axis outside the evaluator's inclusive limits."""
++    for index, (position, (lo, hi)) in enumerate(zip(
++        (*snapshot.joint_positions_rad, *snapshot.finger_positions_m),
++        (*snapshot.joint_ranges_rad, *snapshot.finger_ranges_m),
++        strict=True,
++    )):
++        if not lo - 1e-4 <= position <= hi + 1e-4:
++            return index, position, lo - 1e-4, hi + 1e-4
++    return None
++
++
+@@ -142,8 +156 @@ def sample_physical_observation(
+-    hard_limit = any(
+-        not lo - 1e-4 <= position <= hi + 1e-4
+-        for position, (lo, hi) in zip(
+-            (*snapshot.joint_positions_rad, *snapshot.finger_positions_m),
+-            (*snapshot.joint_ranges_rad, *snapshot.finger_ranges_m),
+-            strict=True,
+-        )
+-    )
++    hard_limit = first_joint_limit_breach(snapshot) is not None
