@@ -30,6 +30,8 @@
 
 **2026-12-02 B0 向量深度候选真实 Sol 复验。** 既有凭据和软件 EGL 单帧经过零网络复验。候选用 GPT‑6.2 Sol 实发四次同步双图请求，四次均命中物块与目标区，从帧采集到几何复核为 4.008–4.704 秒。双读一致，零动作。向量候选获得开发名义来源包，本次名义探针完成时八步实时门尚未验证。[真实请求与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-vector-depth-role-requalification-20261202/step-report.md)
 
+**2026-12-04 G3 原生 PLAN 丢包。** 独立历史同代模拟种子 984580 完成 120 步落稳和首帧。30,325 字节请求在本地 30.536 毫秒结算，零远端调用。归属作业超时后在第 1,416 步保护停止，零技能、零后续积分，物块仍在目标区外。两次拒网冷读核对 705 项原件。原始记录仍未绑定，正式 G3 无新增。[原生与只读回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-bound-raw-transport-20261204/step-report.md)
+
 **2026-12-04 G3 校准原件冷读。** 旧代 423 项源码逐件验真，R468 和 R470 各两次只读回执均与历史逐字一致。首组两次尝试同一 seed，联合界为空。本机八个真实来源包均未绑定，无完整 v3 记录对和应用校准目录。[R439 证据与目录盘点](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-r439-originals-and-catalog-20261204/step-report.md)
 
 **2026-12-04 G3 单像素无效深度。** 原实拍及同次 Sol 原回复在干净帧上复现抓取几何。只清零目标右邻的一个深度像素及有效位后，原局部抓取深度门请求重观测。两次系统调用审计确认盲读取范围。当前标记资产仍被正式 pilot 场景编译拒绝，B3/JOINT 提交和正式 G3 均无新增。[同帧对照与预检](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-native-depth-invalid-20261204/step-report.md)
