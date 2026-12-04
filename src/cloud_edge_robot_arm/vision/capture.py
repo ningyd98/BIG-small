@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import struct
-from dataclasses import dataclass
+import time
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from cloud_edge_robot_arm.simulation.backend import SimulatorBackend
 from cloud_edge_robot_arm.simulation.config import SimulatorConfig
@@ -17,6 +19,8 @@ from cloud_edge_robot_arm.vision.observations import RGBDObservation, observatio
 
 if TYPE_CHECKING:
     from cloud_edge_robot_arm.datasets.rgbd.models import SceneSpec
+    from cloud_edge_robot_arm.research.r593_reset_recipe import R593ResetRecipe
+    from cloud_edge_robot_arm.simulation.mujoco.backend import BackendOperationBoundary
 
 
 @dataclass(frozen=True)
@@ -121,6 +125,128 @@ def capture_simulated_observation(
         return observation_from_sensor_frame(simulator.get_sensor_frame(), source=source)
     finally:
         simulator.shutdown()
+
+
+
+def capture_r593_reset(
+    recipe: R593ResetRecipe, *, seed: int
+) -> tuple[CapturedFrame, dict[str, Any]]:
+    """Capture the registered pose at reset step zero using the normal MuJoCo backend."""
+    import numpy as np
+
+    from cloud_edge_robot_arm.simulation.mujoco.motion_controller import MuJoCoMotionController
+    from cloud_edge_robot_arm.vision.pose_markers import detect_pose_marker
+    from cloud_edge_robot_arm.vision.top_grasp import (
+        CURRENT_GRASP_PROFILE,
+        matches_calibrated_gripper,
+    )
+
+    simulator = MuJoCoPhysicsBackend()
+    operations: list[dict[str, Any]] = []
+
+    def record(boundary: BackendOperationBoundary) -> None:
+        operations.append({
+            "operation_id": boundary.operation_id,
+            "kind": boundary.kind,
+            "phase": boundary.phase,
+            "episode_id": boundary.episode_id,
+            "physics_step": boundary.physics_step,
+            "sim_time_s": boundary.sim_time_s,
+            "error_type": boundary.error_type,
+            "monotonic_ns": time.monotonic_ns(),
+        })
+
+    started = time.monotonic_ns()
+    try:
+        simulator.initialize(
+            SimulatorConfig(
+                render_rgb=True,
+                render_depth=True,
+                camera_width=recipe.camera["width"],
+                camera_height=recipe.camera["height"],
+                model_path=str(recipe.model_path),
+                physics_dt_s=1 / 240,
+                domain_randomization=False,
+                seed=seed,
+            ),
+            model_xml=recipe.model_xml,
+        )
+        compiled = simulator.model_parameter_evidence()
+        if (
+            compiled["spec_xml_sha256"] != recipe.compiled_xml_sha256
+            or not matches_calibrated_gripper(simulator._model, CURRENT_GRASP_PROFILE)
+        ):
+            raise ValueError("r593 reset loaded model or gripper differs from the recipe")
+        with simulator.observe_operation_boundaries(record):
+            simulator.reset(recipe.scenario(seed))
+            state = simulator.current_physics_observation()
+            frame, ids, labels, hashes = simulator.capture_sensor_frame_with_instances()
+            after = simulator.current_physics_observation()
+        if (
+            len(hashes) != 3
+            or len(set(hashes)) != 1
+            or frame.episode_id != state.episode_id
+            or frame.sim_time_s != 0
+            or state.physics_step != 0
+            or state.sim_time_s != 0
+            or state != after
+            or simulator.command_records
+            or simulator.fault_records
+            or simulator.operation_observer_failures
+            or [(row["kind"], row["phase"]) for row in operations] != [
+                ("RESET", "BEGIN"), ("CAPTURE", "BEGIN"), ("CAPTURE", "END"),
+                ("RESET", "END"), ("CAPTURE", "BEGIN"), ("CAPTURE", "END"),
+            ]
+        ):
+            raise ValueError("r593 reset must retain one unchanged step-zero physical state")
+
+        yaw = recipe.object_yaw_rad
+        cosine, sine = math.cos(yaw), math.sin(yaw)
+        expected_rotation = [cosine, -sine, 0, sine, cosine, 0, 0, 0, 1]
+        if (
+            not np.allclose(state.object_position_m, recipe.object_xyz, atol=1e-9, rtol=0)
+            or not np.allclose(
+                state.object_geom_rotation_row_major, expected_rotation, atol=1e-9, rtol=0
+            )
+            or state.object_half_extent_m != recipe.cube_half_extent_m
+            or state.region_center_m != recipe.target_geom_center_m
+        ):
+            raise ValueError("r593 reset physical object or support differs from its registration")
+
+        observation = observation_from_sensor_frame(frame, source="mujoco_camera")
+        x, y, z = recipe.camera["position"]
+        focal = observation.height / (2 * math.tan(math.radians(recipe.camera["fovy_deg"]) / 2))
+        width, height = recipe.camera["width"], recipe.camera["height"]
+        intrinsics = (focal, focal, (width - 1) / 2, (height - 1) / 2)
+        if (
+            observation.calibration_version != recipe.camera["calibration_version"]
+            or (observation.width, observation.height) != (width, height)
+            or observation.camera_to_world != (1, 0, 0, x, 0, -1, 0, y, 0, 0, -1, z, 0, 0, 0, 1)
+            or observation.intrinsics != intrinsics
+        ):
+            raise ValueError("r593 reset camera differs from the loaded registration")
+        marked_ids = {key for key, label in labels.items() if label in recipe.marker_geom_names}
+        if len(marked_ids) != len(recipe.marker_geom_names):
+            raise ValueError("r593 reset loaded model has incomplete marker geometry")
+        marker = detect_pose_marker(observation, recipe.marker)
+        estimate = asdict(marker)
+        estimate["captured_at"] = marker.captured_at.isoformat()
+        output_frame = CapturedFrame(observation, ids, labels, hashes[0], hashes)
+        evidence = {
+            "renderer_input": compiled,
+            "controller": f"{MuJoCoMotionController.__module__}.{MuJoCoMotionController.__name__}",
+            "operations": operations,
+            "physics_state": asdict(state),
+            "physics_steps": simulator.total_physics_steps,
+            "command_count": len(simulator.command_records),
+            "fault_count": len(simulator.fault_records),
+            "marker": estimate,
+            "marker_visible_pixels": sum(value in marked_ids for value in ids),
+        }
+    finally:
+        simulator.shutdown()
+    evidence["capture_interval_ns"] = [started, time.monotonic_ns()]
+    return output_frame, evidence
 
 
 def save_observation(observation: RGBDObservation, directory: Path) -> dict[str, Path]:

@@ -200,6 +200,10 @@ def workbench_raw_graph_nonce(parameters: Mapping[str, object]) -> str | None:
     return nonce
 
 
+R593_RESET_RECIPE_PARAMETER = "r593_reset_recipe"
+R593_RESET_RECIPE = "teacher.reset.recipe.r593.v1"
+
+
 class ExperimentDraft(BaseModel):
     """前端提交的高层实验草稿，不包含机器人低层控制命令。"""
 
@@ -314,6 +318,26 @@ class ExperimentDraft(BaseModel):
             or self.parameter_overrides["timeout_seconds"] != 120
         ):
             raise ValueError("raw graph requires the fixed capture-only Workbench with a 120 second task")
+        if R593_RESET_RECIPE_PARAMETER in self.parameter_overrides and (
+            self.parameter_overrides != {
+                R593_RESET_RECIPE_PARAMETER: R593_RESET_RECIPE,
+                "timeout_seconds": 120,
+            }
+            or type(self.parameter_overrides["timeout_seconds"]) is not int
+            or self.job_type != "SIMULATION"
+            or self.backend != SimulationBackend.MUJOCO
+            or self.run_type != SimulationRunType.SINGLE
+            or self.input_mode != "RGBD"
+            or self.execution_scope != "CAPTURE_ONLY"
+            or self.scenarios != ["S01_NORMAL_STATIC"]
+            or self.control_modes != ["PCSC"]
+            or len(self.seeds) != 1
+            or self.repetitions != 1
+            or self.network_profiles != [NetworkDraft()]
+            or self.fault_profiles != [FaultProfileDraft()]
+            or self.domain_randomization.enabled
+        ):
+            raise ValueError("r593 reset requires a registered MuJoCo capture-only job")
         invalid_modes = sorted(set(self.control_modes).difference({"PCSC", "ETEAC", "AUTO"}))
         if invalid_modes:
             raise ValueError(f"unsupported control mode: {invalid_modes[0]}")

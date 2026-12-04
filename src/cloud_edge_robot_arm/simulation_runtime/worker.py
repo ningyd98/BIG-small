@@ -38,6 +38,7 @@ from cloud_edge_robot_arm.simulation.evaluation.metrics import run_mujoco_physic
 from cloud_edge_robot_arm.simulation_runtime.models import RuntimeJobStatus, SimulationJobRecord
 from cloud_edge_robot_arm.simulation_runtime.repository import SimulationJobRepository
 from cloud_edge_robot_arm.simulation_workbench.models import (
+    R593_RESET_RECIPE_PARAMETER,
     ExperimentDraft,
     NetworkDraft,
     SimulationBackend,
@@ -853,6 +854,15 @@ class SimulationWorker:
 
         run_dir = self._rgbd_work_dir(job)
         try:
+            config = job.manifest.get("normalized_config")
+            declaration_sections = [job.draft.get("parameter_overrides"), draft.parameter_overrides]
+            if isinstance(config, dict):
+                declaration_sections.append(config.get("parameter_overrides"))
+            if any(
+                isinstance(section, dict) and R593_RESET_RECIPE_PARAMETER in section
+                for section in declaration_sections
+            ):
+                return self._run_r593_reset(job, draft, run_dir, start_monotonic=start_monotonic)
             if job.backend not in {"MUJOCO", "ISAAC_SIM"}:
                 raise RuntimeError(
                     "RGBD_CAMERA_REQUIRED: select MuJoCo or Isaac; Mock is legacy only"
@@ -960,6 +970,74 @@ class SimulationWorker:
             [],
             [metric],
         )
+
+    def _run_r593_reset(
+        self, job: SimulationJobRecord, draft: ExperimentDraft, directory: Path, *,
+        start_monotonic: float,
+    ) -> tuple[dict[str, Any], list[TimelineEvent], list[SimulationMetric]]:
+        from cloud_edge_robot_arm.research.r593_reset_recipe import (
+            check_r593_reset_job,
+            load_r593_reset_recipe,
+        )
+        from cloud_edge_robot_arm.simulation_workbench.models import R593_RESET_RECIPE
+        from cloud_edge_robot_arm.vision.capture import capture_r593_reset, save_captured_frame
+
+        check_r593_reset_job(self.repository, job, draft, worker_id=self.worker_id)
+        self._raise_if_cancelled_or_timed_out(job.job_id, job, start_monotonic)
+        recipe = load_r593_reset_recipe()
+        frame, state = capture_r593_reset(recipe, seed=job.seed)
+        check_r593_reset_job(self.repository, job, draft, worker_id=self.worker_id)
+        self._raise_if_cancelled_or_timed_out(job.job_id, job, start_monotonic)
+        paths = save_captured_frame(frame, directory)
+        paths["compiled_xml"] = directory / "r593-compiled.xml"
+        _atomic_write_text(paths["compiled_xml"], recipe.model_xml)
+
+        receipt = {
+            "schema_version": "workbench.r593.reset.receipt.v1",
+            "recipe": R593_RESET_RECIPE,
+            "source_commit": job.source_commit,
+            "source_tree_hash": job.source_tree_hash,
+            "config_sha256": recipe.config_sha256,
+            "asset_sha256": recipe.marker.marked_asset_sha256,
+            "compiled_xml_sha256": recipe.compiled_xml_sha256,
+            "source_hashes": recipe.source_hashes,
+            "job_id": job.job_id,
+            "run_id": job.run_id,
+            "worker_id": self.worker_id,
+            "attempt": job.attempt,
+            "lease_id": job.lease_id,
+            "seed": job.seed,
+            "frame_checksum_sha256": frame.observation.checksum_sha256,
+            "episode_id": frame.observation.episode_id,
+            "pass_state_hashes": frame.pass_state_hashes,
+            "marker_center_in_object_m": recipe.marker_center_in_object_m,
+            "files": {
+                key: {"path": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                for key, path in paths.items()
+            },
+            "task_execution": "NOT_RUN",
+            "native_qualification": "UNKNOWN",
+            **state,
+        }
+        _atomic_write_json(directory / "r593-reset.json", receipt)
+        self.repository.append_event(
+            job.job_id,
+            event_type="rgbd_captured",
+            source="rgbd_camera",
+            payload=frame.observation.evidence(),
+        )
+        return {
+            "evaluation_scope": "CAPTURE_ONLY",
+            "task_success": False,
+            "task_execution": "NOT_RUN",
+            "observation": frame.observation.evidence(),
+            "r593_reset": {
+                "recipe": R593_RESET_RECIPE,
+                "optical_status": receipt["marker"]["status"],
+                "native_qualification": "UNKNOWN",
+                "physics_steps": 0,
+            },
+        }, [], []
 
     def _run_visual_closed_loop(
         self, job: SimulationJobRecord, draft: ExperimentDraft, *, start_monotonic: float
@@ -1636,6 +1714,10 @@ class SimulationWorker:
                 "depth_visualization": "depth.png",
                 "observation": "observation.json",
                 "visual_plan": "visual_plan.json",
+                "r593_reset": "r593-reset.json",
+                "r593_compiled_xml": "r593-compiled.xml",
+                "r593_valid_mask": "valid_mask.u8",
+                "r593_instances": "instance_geom_ids.i32",
                 "visual_episode": "visual_episode/episode.json",
                 "verification_state": "visual_episode/verification-state.json",
                 "physical_outcome": "visual_episode/physical-outcome.json",

@@ -877,7 +877,9 @@ class MuJoCoPhysicsBackend:
         self._last_contacts = []
         self._command_records = []
         self._pending_joint_targets = []
-        self._set_free_body_pose("object", scenario.object_pose)
+        self._set_free_body_pose(
+            "object", scenario.object_pose, scenario.object_quaternion_wxyz
+        )
         for finger_name in ("finger_left_joint", "finger_right_joint"):
             finger_id = self._model.joint(finger_name).id
             self._data.qpos[self._model.jnt_qposadr[finger_id]] = 0.04
@@ -1413,12 +1415,15 @@ class MuJoCoPhysicsBackend:
             2.0,
         )
 
-    def _set_free_body_pose(self, body_name: str, pose: Pose) -> None:
+    def _set_free_body_pose(
+        self, body_name: str, pose: Pose,
+        orientation: tuple[float, float, float, float] | None,
+    ) -> None:
         assert self._model is not None and self._data is not None
         joint_id = self._model.joint(f"{body_name}_free").id
         qpos_addr = self._model.jnt_qposadr[joint_id]
         self._data.qpos[qpos_addr : qpos_addr + 3] = [pose.x, pose.y, pose.z]
-        self._data.qpos[qpos_addr + 3 : qpos_addr + 7] = [1.0, 0.0, 0.0, 0.0]
+        self._data.qpos[qpos_addr + 3 : qpos_addr + 7] = orientation or (1.0, 0.0, 0.0, 0.0)
 
     def _set_body_mass(self, body_name: str, mass_kg: float) -> None:
         assert self._model is not None

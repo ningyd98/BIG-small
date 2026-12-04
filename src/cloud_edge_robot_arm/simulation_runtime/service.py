@@ -15,8 +15,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from cloud_edge_robot_arm.dashboard.event_stream import DashboardEventStream
 from cloud_edge_robot_arm.cloud.planning.adapter import PlannerAdapter
+from cloud_edge_robot_arm.dashboard.event_stream import DashboardEventStream
 from cloud_edge_robot_arm.dashboard.models import DashboardEvent
 from cloud_edge_robot_arm.experiments.reproducibility import stable_hash
 from cloud_edge_robot_arm.experiments.runner import git_sha
@@ -35,10 +35,12 @@ from cloud_edge_robot_arm.simulation_runtime.recovery import ArtifactRecoverySer
 from cloud_edge_robot_arm.simulation_runtime.resource_limits import SimulationResourcePolicy
 from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import SQLiteSimulationJobRepository
 from cloud_edge_robot_arm.simulation_workbench.models import (
+    R593_RESET_RECIPE_PARAMETER,
     BatchProgress,
     BatchRecord,
     ExperimentDraft,
     ExperimentManifest,
+    PublicationStatusView,
     ReproductionResponse,
     SimulationArtifactsResponse,
     SimulationBackend,
@@ -50,7 +52,6 @@ from cloud_edge_robot_arm.simulation_workbench.models import (
     SimulationRunStatus,
     SimulationRunType,
     TimelineEvent,
-    PublicationStatusView,
     workbench_raw_graph_nonce,
 )
 
@@ -149,7 +150,10 @@ class SimulationRuntimeService:
             draft=draft.model_dump(mode="json"),
             manifest=manifest.model_dump(mode="json"),
             timeout_seconds=timeout_seconds,
-            max_attempts=1 if workbench_raw_graph_nonce(draft.parameter_overrides) else 2,
+            max_attempts=1 if (
+                workbench_raw_graph_nonce(draft.parameter_overrides)
+                or R593_RESET_RECIPE_PARAMETER in draft.parameter_overrides
+            ) else 2,
             artifact_root=(self.runs_root / run_id).relative_to(self.artifact_root).as_posix(),
             source_commit=manifest.source_commit,
             source_tree_hash=manifest.source_tree_hash,

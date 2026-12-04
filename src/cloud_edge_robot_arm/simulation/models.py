@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from math import isclose, isfinite
 
 from cloud_edge_robot_arm.contracts import Pose
 
@@ -89,6 +90,19 @@ class PhysicalScenarioConfig:
     object_pose: Pose = field(default_factory=lambda: Pose(x=0.45, y=0.0, z=0.035))
     target_region_pose: Pose = field(default_factory=lambda: Pose(x=0.2, y=0.25, z=0.035))
     max_episode_s: float = 60.0
+    object_quaternion_wxyz: tuple[float, float, float, float] | None = None
+
+    def __post_init__(self) -> None:
+        orientation = self.object_quaternion_wxyz
+        if orientation is not None and (
+            type(orientation) is not tuple
+            or len(orientation) != 4
+            or any(type(component) not in {int, float} or not isfinite(component)
+                   for component in orientation)
+            or not isclose(sum(component * component for component in orientation), 1.0,
+                           rel_tol=0, abs_tol=1e-12)
+        ):
+            raise ValueError("object reset orientation must be a finite unit quaternion in wxyz")
 
     @classmethod
     def scenario(cls, scenario_id: str, *, seed: int) -> PhysicalScenarioConfig:
