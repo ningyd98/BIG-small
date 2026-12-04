@@ -563,6 +563,12 @@ class _VisualEpisode:
         *,
         commit_evidence_sink: NativeCommitRecorder | None = None,
     ) -> None:
+        recorder = policy.raw_recorder
+        if recorder is not None:
+            from cloud_edge_robot_arm.vision.raw_recorder_v3 import VisualRawRecorderV3
+
+            if type(recorder) is VisualRawRecorderV3 and recorder.terminal_transition_requested:
+                raise ValueError("offline terminal diagnostic cannot enter visual execution")
         if commit_evidence_sink is not None:
             from cloud_edge_robot_arm.vision.native_commit_evidence import NativeCommitRecorder
 
@@ -621,19 +627,17 @@ class _VisualEpisode:
         self.tracker: RGBDTargetTracker | OpenCVTargetTracker | None = None
         self.require_continuous_grasp = False
         self.shield = research_safety_shield(policy.timeout_s)
-        if policy.raw_recorder is not None:
-            from cloud_edge_robot_arm.vision.raw_recorder_v3 import VisualRawRecorderV3
-
+        if recorder is not None:
             if (
-                type(policy.raw_recorder) is not VisualRawRecorderV3
-                or policy.raw_recorder.backend is not self.backend
-                or policy.raw_recorder.capture_session is not capture
-                or policy.raw_recorder.executor._robot is not robot
+                type(recorder) is not VisualRawRecorderV3
+                or recorder.backend is not self.backend
+                or recorder.capture_session is not capture
+                or recorder.executor._robot is not robot
             ):
                 raise ValueError(
                     "raw recorder must share the actual capture and sole skill executor"
                 )
-            self.executor = policy.raw_recorder.executor
+            self.executor = recorder.executor
         else:
             self.executor = SkillExecutor(robot=robot, registry=SkillRegistry.default())
         self.supervision: PeriodicSupervision | None = None
@@ -2381,27 +2385,58 @@ def _safe_stop_with_evidence(
     if recorder is None:
         return robot.safe_stop()
 
-    # Recording may fail at either edge of the interval. The stop has just one owner.
+    def report_evidence_error(phase: str, error: BaseException) -> None:
+        try:
+            recorder.mark_terminal_latch_gap(
+                f"audit_{phase.lower()}", missed_parent=phase == "ENTER"
+            )
+        except BaseException:
+            pass
+        try:
+            records.append(
+                {
+                    "layer": "SAFE_STOP_EVIDENCE_ERROR",
+                    "phase": phase,
+                    "error_type": type(error).__name__,
+                }
+            )
+        except BaseException:
+            pass
+
+    # Keep the actual stop independent of every evidence and error-reporting hook.
     try:
         interval = recorder.purpose("TERMINATION")
-        interval.__enter__()
+        parent_id = interval.__enter__()
     except BaseException as error:
-        records.append(
-            {
-                "layer": "SAFE_STOP_EVIDENCE_ERROR",
-                "phase": "ENTER",
-                "error_type": type(error).__name__,
-            }
-        )
-        return robot.safe_stop()
+        try:
+            return robot.safe_stop()
+        finally:
+            report_evidence_error("ENTER", error)
+
+    token = None
+    begin_error: BaseException | None = None
+    try:
+        if getattr(recorder, "terminal_transition_enabled", False):
+            token = recorder.begin_terminal_latch(parent_id)
+    except BaseException as error:
+        begin_error = error
 
     stop_error: BaseException | None = None
+    result: ActionResult | None = None
     try:
-        return robot.safe_stop()
+        result = robot.safe_stop()
+        return result
     except BaseException as error:
         stop_error = error
         raise
     finally:
+        if begin_error is not None:
+            report_evidence_error("PRE_SAMPLE", begin_error)
+        if token is not None:
+            try:
+                recorder.finish_terminal_latch(token, result, stop_error)
+            except BaseException as error:
+                report_evidence_error("POST_SAMPLE", error)
         try:
             if stop_error is None:
                 interval.__exit__(None, None, None)
@@ -2409,13 +2444,7 @@ def _safe_stop_with_evidence(
                 interval.__exit__(type(stop_error), stop_error, stop_error.__traceback__)
         except BaseException as error:
             if error is not stop_error:
-                records.append(
-                    {
-                        "layer": "SAFE_STOP_EVIDENCE_ERROR",
-                        "phase": "EXIT",
-                        "error_type": type(error).__name__,
-                    }
-                )
+                report_evidence_error("EXIT", error)
 
 
 def run_visual_episode(

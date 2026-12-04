@@ -16,14 +16,14 @@ import struct
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import get_ident
 from typing import Any
 from uuid import uuid4
 
-from cloud_edge_robot_arm.contracts import TaskContract, TaskStep
+from cloud_edge_robot_arm.contracts import ActionResult, TaskContract, TaskStep
 from cloud_edge_robot_arm.edge.runtime.skill_executor import SkillExecutor, StepExecutionResult
 from cloud_edge_robot_arm.research.raw_episode_v3 import (
     ActionFrameJoinV3,
@@ -40,10 +40,18 @@ from cloud_edge_robot_arm.research.raw_episode_v3 import (
     _replay_transform,
     validate_raw_episode_v3,
 )
+from cloud_edge_robot_arm.research.terminal_transition_v1 import (
+    SNAPSHOT_BUDGET_NS,
+    StopOutcome,
+)
+from cloud_edge_robot_arm.research.terminal_transition_v1 import (
+    SOURCE_PATH as TERMINAL_TRANSITION_SOURCE_PATH,
+)
 from cloud_edge_robot_arm.simulation.models import SensorFrame
 from cloud_edge_robot_arm.simulation.mujoco.backend import (
     BackendOperationBoundary,
     MuJoCoPhysicsBackend,
+    PhysicsStepObservation,
 )
 from cloud_edge_robot_arm.simulation.mujoco.skill_robot import MuJoCoSkillRobot
 from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import SQLiteSimulationJobRepository
@@ -74,6 +82,34 @@ _KINDS = {
     "CAPTURE": "ACQUISITION",
 }
 _PURPOSES = {"SETTLE", "WAIT", "VERIFY_ADVANCE", "HOLD", "TERMINATION"}
+TERMINAL_TRANSITION_SOURCE_PATHS = frozenset(
+    {TERMINAL_TRANSITION_SOURCE_PATH, "src/cloud_edge_robot_arm/vision/execution.py"}
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _LiveTerminalSample:
+    start: tuple[int, int, datetime, int]
+    end: tuple[int, int, datetime, int]
+    command_seq: int
+    operation_cursor: int
+    physics: PhysicsStepObservation
+
+    @property
+    def elapsed_ns(self) -> int:
+        return self.end[3] - self.start[1]
+
+
+@dataclass(slots=True)
+class _TerminalLatchSlot:
+    transition_id: str
+    attempts: int = 0
+    parent_id: str | None = None
+    pre: _LiveTerminalSample | None = None
+    post: _LiveTerminalSample | None = None
+    outcome: StopOutcome = "UNAVAILABLE"
+    exception_type: str | None = None
+    gap: str | None = None
 
 
 def _plain(value: Any) -> Any:
@@ -116,6 +152,8 @@ class VisualRawRecorderV3:
         directory: Path,
         source_root: Path,
         source_hashes: Mapping[str, str],
+        terminal_snapshot_budget_ns: int | None = None,
+        terminal_reset_source_sha256: str | None = None,
     ) -> None:
         if (
             not isinstance(backend, MuJoCoPhysicsBackend)
@@ -134,9 +172,27 @@ class VisualRawRecorderV3:
             raise ValueError("recorder must borrow the same backend for capture and sole executor")
         self.backend, self.capture_session, self.executor = backend, capture, executor
         self.directory, self.source_root = Path(directory), Path(source_root)
+        self._required_sources = RECORDER_SOURCE_PATHS
+        if terminal_snapshot_budget_ns is not None:
+            if (
+                type(terminal_snapshot_budget_ns) is not int
+                or terminal_snapshot_budget_ns != SNAPSHOT_BUDGET_NS
+            ):
+                raise ValueError("offline diagnostic uses the fixed 5 ms observation budget")
+            if terminal_reset_source_sha256 is None:
+                raise ValueError("offline diagnostic requires a pre-registered reset source digest")
+            self._required_sources = self._required_sources | TERMINAL_TRANSITION_SOURCE_PATHS
+        elif terminal_reset_source_sha256 is not None:
+            raise ValueError("terminal source digest requires the offline diagnostic budget")
         self.source_hashes = pin_worker_source_inventory(
-            self.source_root, source_hashes, required_paths=RECORDER_SOURCE_PATHS
+            self.source_root, source_hashes, required_paths=self._required_sources
         )
+        self._terminal_snapshot_budget_ns = terminal_snapshot_budget_ns
+        self._terminal_reset_source_sha256 = terminal_reset_source_sha256
+        self._terminal_latch_slot: _TerminalLatchSlot | None = None
+        self._terminal_registration_gap: str | None = None
+        self._terminal_unrecorded_attempts = 0
+        self.terminal_transition_publication_error: str | None = None
         self._thread_id = get_ident()
         self._open = False
         self._entered = False
@@ -233,7 +289,7 @@ class VisualRawRecorderV3:
         ):
             raise ValueError("complete current recorder/original source inventory must match")
         pin_worker_source_inventory(
-            self.source_root, self.source_hashes, required_paths=RECORDER_SOURCE_PATHS
+            self.source_root, self.source_hashes, required_paths=self._required_sources
         )
         info = time.get_clock_info("monotonic")
         self._descriptor = ClockDescriptorV3(
@@ -246,7 +302,172 @@ class VisualRawRecorderV3:
             None,
             self.source_hashes,
         )
+        if self._terminal_snapshot_budget_ns is not None:
+            self._check_terminal_source(identity)
+            try:
+                self._terminal_latch_slot = _TerminalLatchSlot(uuid4().hex)
+            except Exception as error:
+                self._terminal_registration_gap = type(error).__name__
         self._identity, self._original = identity, original_plan
+
+    def _is_native_terminal_backend(self) -> bool:
+        import mujoco
+
+        return (
+            self.backend._mujoco is mujoco
+            and isinstance(self.backend._model, mujoco.MjModel)
+            and isinstance(self.backend._data, mujoco.MjData)
+        )
+
+    def _check_terminal_source(self, identity: RawEpisodeIdentityV3) -> None:
+        metadata = self._reset_metadata
+        if (
+            identity.source_kind != "SOFTWARE_ONLY"
+            or identity.clock_domain_id != self._clock_domain_id
+            or not self._is_native_terminal_backend()
+            or self._reset_count != 1
+            or metadata is None
+            or metadata["config"] != _plain(self.backend._config)
+            or metadata["scenario"] != _plain(self.backend._scenario)
+            or identity.asset_hash != metadata["asset_hash"]
+            or identity.asset_hash != self._current_asset_hash()
+            or identity.config_hash != _digest(metadata["config"])
+            or identity.scene_hash != _digest(metadata["scenario"])
+            or _digest(metadata) != self._terminal_reset_source_sha256
+        ):
+            raise ValueError(
+                "terminal diagnostic requires the registered native SOFTWARE_ONLY reset"
+            )
+
+    @property
+    def terminal_transition_requested(self) -> bool:
+        return self._terminal_snapshot_budget_ns is not None
+
+    @property
+    def terminal_transition_enabled(self) -> bool:
+        return self._terminal_latch_slot is not None or self._terminal_registration_gap is not None
+
+    def _sample_terminal(self) -> _LiveTerminalSample:
+        start = self._clock_pair()
+        command_seq = len(self.backend._command_records)
+        operation_cursor = self.backend._operation_sequence
+        # The concrete backend returns a frozen snapshot made of detached scalars and tuples.
+        physics = self.backend.current_physics_observation()
+        return _LiveTerminalSample(
+            start, self._clock_pair(), command_seq, operation_cursor, physics
+        )
+
+    def begin_terminal_latch(self, parent_id: str) -> _TerminalLatchSlot | None:
+        self._require_open()
+        slot = self._terminal_latch_slot
+        if slot is None:
+            self._terminal_unrecorded_attempts += 1
+            return None
+        slot.attempts += 1
+        if slot.attempts != 1:
+            return None
+        if (
+            self._purpose_stack != [parent_id]
+            or self._action_stack
+            or self._reset_count != 1
+            or self._identity is None
+            or self.backend._episode_id != self._identity.episode_id
+            or not self._intervals
+            or self._intervals[-1]["interval_id"] != parent_id
+            or self._intervals[-1]["kind"] != "TERMINATION"
+        ):
+            slot.gap = "unavailable_termination_parent"
+            return None
+        slot.parent_id = parent_id
+        slot.pre = self._sample_terminal()
+        assert self._terminal_snapshot_budget_ns is not None
+        if slot.pre.elapsed_ns > self._terminal_snapshot_budget_ns:
+            slot.gap = "pre_sample_budget_exceeded"
+        return slot
+
+    def finish_terminal_latch(
+        self,
+        slot: _TerminalLatchSlot,
+        result: ActionResult | None,
+        stop_error: BaseException | None,
+    ) -> None:
+        self._require_open()
+        if slot is not self._terminal_latch_slot or slot.post is not None:
+            raise RuntimeError("original terminal transition slot required")
+        if stop_error is not None:
+            slot.outcome = "RAISED"
+            slot.exception_type = type(stop_error).__name__
+        elif result is not None:
+            slot.outcome = "RETURNED_SUCCESS" if result.success else "RETURNED_REFUSAL"
+        slot.post = self._sample_terminal()
+        assert self._terminal_snapshot_budget_ns is not None
+        if slot.post.elapsed_ns > self._terminal_snapshot_budget_ns:
+            slot.gap = slot.gap or "post_sample_budget_exceeded"
+
+    def mark_terminal_latch_gap(self, reason: str, *, missed_parent: bool = False) -> None:
+        slot = self._terminal_latch_slot
+        if slot is not None:
+            slot.attempts = max(1, slot.attempts + int(missed_parent))
+            slot.gap = slot.gap or reason
+        elif self._terminal_registration_gap is not None:
+            self._terminal_unrecorded_attempts = max(
+                1, self._terminal_unrecorded_attempts + int(missed_parent)
+            )
+
+    def _publish_terminal_latch(self, hashes: Mapping[str, str]) -> None:
+        slot = self._terminal_latch_slot
+        if slot is None and self._terminal_unrecorded_attempts:
+            slot = _TerminalLatchSlot(
+                self._clock_domain_id.rsplit("-", 1)[-1],
+                attempts=self._terminal_unrecorded_attempts,
+                gap=f"slot_registration_failed:{self._terminal_registration_gap}",
+            )
+        if slot is None or not slot.attempts:
+            return
+        from cloud_edge_robot_arm.research.terminal_transition_v1 import (
+            BASE_FILES,
+            SCHEMA,
+            TerminalSampleV1,
+            TerminalTransitionV1,
+            publish_terminal_transition,
+        )
+
+        def freeze(sample: _LiveTerminalSample | None) -> TerminalSampleV1 | None:
+            if sample is None:
+                return None
+            state = _plain(sample.physics)
+            return TerminalSampleV1(
+                self._paired(sample.start),
+                self._paired(sample.end),
+                sample.command_seq,
+                sample.operation_cursor,
+                state,
+                _digest(state),
+            )
+
+        assert self._identity is not None and self._descriptor is not None
+        assert self._terminal_snapshot_budget_ns is not None
+        assert self._terminal_reset_source_sha256 is not None and self._reset_metadata is not None
+        names = BASE_FILES | {"raw-artifacts.json", "worker-source.json"}
+        record = TerminalTransitionV1(
+            SCHEMA,
+            "DEVELOPMENT_SOURCE_ONLY",
+            self._identity,
+            self._descriptor.digest(),
+            slot.transition_id,
+            slot.attempts,
+            slot.parent_id,
+            self._terminal_snapshot_budget_ns,
+            freeze(slot.pre),
+            freeze(slot.post),
+            slot.outcome,
+            slot.exception_type,
+            (slot.gap,) if slot.gap else (),
+            self._reset_metadata,
+            self._terminal_reset_source_sha256,
+            {name: hashes[name] for name in names & hashes.keys()},
+        )
+        publish_terminal_transition(self.directory, record)
 
     def bind_worker_source(self, runtime: Any) -> RawEpisodeIdentityV3:
         """Derive source IDs from the current concrete job/attempt and actual reset.
@@ -254,6 +475,8 @@ class VisualRawRecorderV3:
         The simulation-job join and event publication are rechecked separately.
         This does not claim a transaction spanning their separate repositories.
         """
+        if self._terminal_snapshot_budget_ns is not None:
+            raise ValueError("terminal snapshot diagnostics are unavailable to workers")
         from cloud_edge_robot_arm.vision.worker_runtime import VisualWorkerRuntime
 
         self._require_open()
@@ -1016,7 +1239,7 @@ class VisualRawRecorderV3:
         status, reasons = "INCOMPLETE", []
         try:
             pin_worker_source_inventory(
-                self.source_root, self.source_hashes, required_paths=RECORDER_SOURCE_PATHS
+                self.source_root, self.source_hashes, required_paths=self._required_sources
             )
         except (ValueError, TypeError, OSError) as source_error:
             status = "INVALID"
@@ -1054,7 +1277,12 @@ class VisualRawRecorderV3:
             "allocated_actions": len(self._allocated_actions),
             "allocated_acquisitions": len(self._allocated_frames),
         }
-        self._write_json("raw-artifacts.json", report)
+        report_hash = self._write_json("raw-artifacts.json", report)
+        if self.terminal_transition_enabled:
+            try:
+                self._publish_terminal_latch({**hashes, "raw-artifacts.json": report_hash})
+            except BaseException as error:
+                self.terminal_transition_publication_error = _error(error)
         return report
 
 

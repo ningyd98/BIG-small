@@ -23,7 +23,7 @@ from tests.test_raw_episode_v3 import state
 runtime_source = runtime_tests.runtime_source
 
 
-def recorder_fixture(tmp_path):
+def recorder_fixture(tmp_path, **recorder_options):
     """Software sources, real boundary dispatch and sole real SkillExecutor."""
     module = recorder_api()
     from cloud_edge_robot_arm.edge.runtime.skill_executor import SkillExecutor
@@ -41,7 +41,10 @@ def recorder_fixture(tmp_path):
     sources = {}
     repository = Path(__file__).resolve().parents[1]
     source_root = tmp_path / "sources"
-    for name in module.RECORDER_SOURCE_PATHS:
+    source_paths = module.RECORDER_SOURCE_PATHS
+    if recorder_options.get("terminal_snapshot_budget_ns") is not None:
+        source_paths = source_paths | module.TERMINAL_TRANSITION_SOURCE_PATHS
+    for name in source_paths:
         content = (repository / name).read_bytes()
         target = source_root / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -92,6 +95,7 @@ def recorder_fixture(tmp_path):
         directory=tmp_path / "raw",
         source_root=source_root,
         source_hashes=sources,
+        **recorder_options,
     )
     return recorder, backend, capture, executor, raw_identity, original
 
