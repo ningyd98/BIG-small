@@ -20,6 +20,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from threading import get_ident
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -544,6 +545,9 @@ def resolved_step(step: TaskStep, robot: MuJoCoSkillRobot, evidence: dict[str, A
 class _VisualEpisode:
     supervision: PeriodicSupervision | None = None
     wait_clock: ExperimentClock | None = None
+    _owned_native_wait = False
+    _physics_observer_thread: int | None = None
+    _wait_step_checkpoint: Callable[[], None] | None = None
     _supervision_started = False
     worker_runtime: VisualWorkerRuntime | None = None
     _commit_evidence_sink: NativeCommitRecorder | None = None
@@ -653,7 +657,7 @@ class _VisualEpisode:
             raise ValueError("loaded gripper geometry differs from calibrated upright-box profile")
         if policy.advance_physics_during_wait:
             # This worker and its recorder exclusively own the same native reset and step loop.
-            owned_native_wait = (
+            self._owned_native_wait = (
                 self.worker_runtime is not None
                 and policy.raw_recorder is not None
                 and type(self.backend) is MuJoCoPhysicsBackend
@@ -661,7 +665,7 @@ class _VisualEpisode:
             self.wait_clock = ExperimentClock(
                 config.physics_dt_s,
                 self._advance_wait_steps if self.worker_runtime is not None else self.backend.step,
-                read_progress=self._wait_progress if owned_native_wait else None,
+                read_progress=self._wait_progress if self._owned_native_wait else None,
             )
         if policy.supervision_period_s is not None:
             self.supervision = PeriodicSupervision(
@@ -1126,15 +1130,24 @@ class _VisualEpisode:
                        if runtime is not None and runtime._local_mode
                        else max(0.001, min(self.deadline - started,
                                 (self.budget.deadline_at - datetime.now(UTC)).total_seconds())))
+            wait_options: dict[str, Any] = {"on_wait": None}
             if self.wait_clock is not None:
                 self.wait_clock.begin_wait()
+                if self._owned_native_wait:
+                    wait_options = {
+                        "cooperative_wait": partial(
+                            self.wait_clock.advance_wait_cooperatively, self._advance_wait_steps
+                        )
+                    }
+                else:
+                    wait_options = {"on_wait": self.wait_clock.advance_wait}
             try:
                 draft = bounded_model_call(
                     partial(self.planner.plan, request),
                     timeout_s=timeout,
                     cancelled=self.policy.cancelled,
                     resource_key=self.planner.base_url,
-                    on_wait=self.wait_clock.advance_wait if self.wait_clock is not None else None,
+                    **wait_options,
                 )
             finally:
                 self._worker_plan_wait_claim = None
@@ -1819,8 +1832,14 @@ class _VisualEpisode:
     def _wait_progress(self) -> tuple[str | None, int]:
         return self.backend._episode_id, self.backend.total_physics_steps
 
-    def _advance_wait_steps(self, steps: int) -> None:
+    def _advance_wait_steps(
+        self, steps: int, checkpoint: Callable[[], None] | None = None
+    ) -> None:
         """Advance the existing passive wait only under its owned planning claim."""
+        if self._wait_step_checkpoint is not None:
+            raise _EpisodeStopped("WORKER_WAIT_CHECKPOINT_ALREADY_ACTIVE")
+        if checkpoint is not None and self._physics_observer_thread != get_ident():
+            raise _EpisodeStopped("WORKER_WAIT_OBSERVER_UNAVAILABLE")
         self.check_active()
         runtime = getattr(self, "worker_runtime", None)
         claim_id = getattr(self, "_worker_plan_wait_claim", None)
@@ -1832,7 +1851,11 @@ class _VisualEpisode:
             )
         recorder = getattr(self.policy, "raw_recorder", None)
         with recorder.purpose("WAIT") if recorder is not None else nullcontext():
-            self.backend.step(steps=steps)
+            self._wait_step_checkpoint = checkpoint
+            try:
+                self.backend.step(steps=steps)
+            finally:
+                self._wait_step_checkpoint = None
         self.check_active()
         if runtime is not None:
             self.worker_call(
@@ -2312,12 +2335,16 @@ def run_visual_episode(
     def collect(snapshot: Any) -> None:
         samples.append(sample_physical_observation(snapshot, criteria))
         run.monitor_physics_state()
+        checkpoint = run._wait_step_checkpoint
+        if checkpoint is not None:
+            checkpoint()
 
     try:
         with (
             run.supervision if run.supervision is not None else nullcontext(),
             robot._backend.observe_physics_steps(collect),
         ):
+            run._physics_observer_thread = get_ident()
             try:
                 online_complete = run.run_online()
                 if not online_complete:
@@ -2338,6 +2365,7 @@ def run_visual_episode(
                 stop = robot.safe_stop()
                 run.records.append({"layer": "SAFE_STOP", "action": stop.model_dump(mode="json")})
     finally:
+        run._physics_observer_thread = None
         # This is the first evaluator call; its result can never enter the online router.
         physical = evaluate_episode(
             robot._backend, criteria, evidence=samples, evaluation_start_step=start_step

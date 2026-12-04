@@ -28,27 +28,49 @@ def bounded_model_call[T](
     cancelled: Callable[[], bool] | None = None,
     resource_key: str = "visual-provider",
     on_wait: Callable[[], object] | None = None,
+    cooperative_wait: Callable[[Callable[[], None]], None] | None = None,
 ) -> T:
+    """Wait on the caller thread, with optional checkpoints inside a native batch."""
     if not math.isfinite(timeout_s) or timeout_s <= 0:
         raise ModelCallTimedOut("visual request deadline expired")
+    if on_wait is not None and cooperative_wait is not None:
+        raise ValueError("visual request wait callbacks are mutually exclusive")
     deadline = time.monotonic() + timeout_s
 
-    def check() -> None:
+    def check_cancelled() -> None:
         if cancelled is not None and cancelled():
             raise ModelCallCancelled("visual request cancelled; result discarded")
-        if on_wait is not None:
-            on_wait()
+
+    def check_deadline() -> None:
         if time.monotonic() >= deadline:
             raise ModelCallTimedOut("visual request deadline expired; result discarded")
+
+    def check_wait(inspect_ready: Callable[[], None] | None = None) -> None:
+        if cooperative_wait is None:
+            check_cancelled()
+            if on_wait is not None:
+                on_wait()
+            check_deadline()
+            return
+
+        def checkpoint() -> None:
+            check_cancelled()
+            check_deadline()
+            if inspect_ready is not None:
+                inspect_ready()
+
+        checkpoint()
+        cooperative_wait(checkpoint)
+        checkpoint()
 
     with _registry_lock:
         slot = _provider_slots.setdefault(resource_key, threading.BoundedSemaphore(1))
     while True:
-        check()
+        check_wait()
         if slot.acquire(timeout=min(0.025, max(0, deadline - time.monotonic()))):
             break
     try:
-        check()
+        check_wait()
     except BaseException:
         slot.release()
         raise
@@ -63,14 +85,38 @@ def bounded_model_call[T](
             # Only the actual request can free capacity, even if the caller left.
             slot.release()
 
-    threading.Thread(target=invoke, name="bounded-visual-request", daemon=True).start()
-    while True:
-        check()
+    try:
+        threading.Thread(target=invoke, name="bounded-visual-request", daemon=True).start()
+    except RuntimeError:
+        slot.release()
+        raise
+
+    reply: tuple[bool, object] | None = None
+
+    def inspect_ready() -> None:
+        nonlocal reply
+        if reply is not None:
+            return
         try:
-            ok, value = result.get(timeout=min(0.025, max(0, deadline - time.monotonic())))
+            reply = result.get_nowait()
         except queue.Empty:
-            continue
-        check()
+            return
+        if not reply[0]:
+            raise cast(BaseException, reply[1])
+
+    while True:
+        check_wait(inspect_ready)
+        if reply is None:
+            try:
+                reply = result.get(timeout=min(0.025, max(0, deadline - time.monotonic())))
+            except queue.Empty:
+                continue
+        ok, value = reply
+        if cooperative_wait is not None and not ok:
+            check_cancelled()
+            check_deadline()
+            raise cast(BaseException, value)
+        check_wait()
         if not ok:
             raise cast(BaseException, value)
         return cast(T, value)

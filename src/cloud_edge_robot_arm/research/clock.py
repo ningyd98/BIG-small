@@ -26,23 +26,45 @@ class ExperimentClock:
         self._wait_anchor = time.monotonic()
 
     def advance_wait(self) -> None:
-        now = time.monotonic()
-        steps = int((now - self._wait_anchor) / self._dt)
-        if not steps:
-            return
+        steps = self._wait_step_debt()
+        if steps:
+            self._advance_and_record(steps, self._advance)
+
+    def advance_wait_cooperatively(
+        self,
+        advance: Callable[[int, Callable[[], None]], object],
+        checkpoint: Callable[[], None],
+    ) -> None:
+        """Advance a fixed batch and retain actual progress if a checkpoint stops it."""
         if self._read_progress is None:
-            self._advance(steps)
+            raise RuntimeError("cooperative PLAN WAIT requires a physics progress reader")
+        steps = self._wait_step_debt()
+        if (
+            steps
+            and self._advance_and_record(steps, lambda count: advance(count, checkpoint)) != steps
+        ):
+            raise RuntimeError("PLAN WAIT requires a complete physics batch")
+
+    def _wait_step_debt(self) -> int:
+        return int((time.monotonic() - self._wait_anchor) / self._dt)
+
+    def _advance_and_record(self, steps: int, advance: Callable[[int], object]) -> int:
+        if self._read_progress is None:
+            advance(steps)
             self._record_wait(steps)
-            return
+            return steps
         before = self._progress()
+        completed = 0
         try:
-            self._advance(steps)
+            advance(steps)
         finally:
             after = self._progress()
             if before is not None and after is not None and before[0] == after[0]:
-                completed = after[1] - before[1]
-                if 0 <= completed <= steps:
-                    self._record_wait(completed)
+                delta = after[1] - before[1]
+                if 0 <= delta <= steps:
+                    self._record_wait(delta)
+                    completed = delta
+        return completed
 
     def _progress(self) -> tuple[str, int] | None:
         """Read a same-episode counter, even when the advance callback raises."""
