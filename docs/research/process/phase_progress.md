@@ -1,5 +1,9 @@
 # 阶段进度
 
+**2026-12-05 当前 Sol 名义角色。** 运行源 `41628692` 已实发 4 笔 GPT‑6.2 Sol 请求，各一对真实仿真 RGB/深度图。4 笔均命中物块及目标区，3,108 tokens。双无网预览与实发请求完全一致，双断网生产冷读一致。零积分、零命令，正式 B0 仍为 0/480。[实跑收据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-current-41628692-sol-role-20261205/step-report.md)
+
+**2026-12-05 B0 私有只读发布。** 原生产来源验证实际使用 54 件，现行配置中新增 `visual_capture_only.py`。在 AB/BA 两次隔离对照中，独立宿主写者使共享只读 bind 的底层原 inode 改字节并触发原拒绝，私有只读复制持续验真。两种顺序中，私有树完整验证耗时中位数 144.637 与 146.815 毫秒，高于整批 33.333 毫秒门槛。角色撤销与八步实际实时仍待验收。[私有发布原件和计量](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-private-release-source-20261205/step-report.md)
+
 **2026-12-05 r593 标记深度轴向隔离。** 九帧盲读和反序评分逐字一致，8 项检查通过。标记中心深度最大误差从 0.696 降到 0.183 mm，加入法向估计后 100 mm 外推令一倍范围内的顶面区间扩大到 40–45 mm。原必需域内，理想顶面深度辨出 31 条内部遮挡光线，遗漏全部 23 条边缘遮挡光线。三清晰和六遮挡均为 UNKNOWN，正式校准仍为 0/9。[轴向与边缘归因](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-r593-marker-depth-pose-20261205/step-report.md)
 
 **2026-12-05 r593 同域遮挡可辨识测试。** 复算同祖先的 622 帧误差。随后在固定镜头与姿态下实拍九次，实例确认三张完整与六张真实遮挡。约 19 mm 的一个内部遮挡只在最紧经验范围产生明确前景冲突。连续判据对三个清晰例仍为 UNKNOWN，原安全门保持。独立双盲和双评分一致，正式动作组 0/9。[真实对照、阈值与原件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-r593-real-occlusion-controls-20261205/step-report.md)
