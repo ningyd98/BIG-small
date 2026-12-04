@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 r593 单动作教师入口。** 现有 CLI 已能准备唯一首槽并独立双读。163 项定向回归通过。同配方 MuJoCo 在第 120 步识别 ID7，但旧外轮廓门拒绝。完整目标投影和实例原件各有 202 像素，无前景遮挡，完整栅格轮廓的原凸性比仍为 0.904。首槽未消费，正式校准组为 0/9。[配方、拒因与原件指纹](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-r593-first-action-calibration-20261205/step-report.md)
+
 **2026-12-05 Workbench r593 顶视登记采集。** 普通队列用已选 ID7/75 mm 资产完成第 0 步原生采帧。同状态 RGB、深度、实例证据和实际 SQLite 尝试均经独立双冷读。实测 404 标记像素，中心误差 0.745 mm，遮盖对照 UNKNOWN。此前保留两个历史试次，其中一次在初始化后失败，一次真采集因尝试号来源错误未验收。定向回归 174 项通过。零积分、零控制命令、零云请求，正式校准组仍为零。[试次、原件及复现入口](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-r593-first-teacher-entry-20261205/step-report.md)
 
 **2026-12-05 Workbench 在线 v4 的真实 Sol 验证。** 定向回归 246 通过。四笔角色复验与一笔普通 Workbench GPT‑6.2 Sol 请求实际完成。原建议两处 10 秒门通过。实际 TAKEN 后取得新 SOURCE，扣重拍预算一次。第 120 步安全停机，零普通技能和停机后积分，物块还在区外。两独立冷读得到同一在线 v4 COMPLETE，确认了实际作业、计划采用、重拍、终态与租约释放。旧 v3 终态不匹配原样保留，正式 G3 放置无新增。[真实调用、落点与双读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-v4-workbench-live-source-20261205/step-report.md)
