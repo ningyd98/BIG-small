@@ -186,6 +186,8 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
         INITIAL_FRAME_CAPTURE_ONLY,
         INITIAL_FRAME_REFRESH_PARAMETER,
         PLAN_REPLY_AGE_PARAMETER,
+        RAW_GRAPH_NONCE_PARAMETER,
+        RAW_GRAPH_VERSION_PARAMETER,
         ExperimentDraft,
     )
     from cloud_edge_robot_arm.vision.runtime_binding import RoleRuntimeBinding
@@ -204,7 +206,10 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
     )
     parameters, manifest_parameters = sources(job)
     persisted = sources(current) if current is not None else ()
-    policy_keys = {PLAN_REPLY_AGE_PARAMETER, INITIAL_FRAME_REFRESH_PARAMETER}
+    policy_keys = {
+        PLAN_REPLY_AGE_PARAMETER, INITIAL_FRAME_REFRESH_PARAMETER,
+        RAW_GRAPH_NONCE_PARAMETER, RAW_GRAPH_VERSION_PARAMETER,
+    }
     if any(
         type(values) is dict and not policy_keys.isdisjoint(values)
         for values in (parameters, manifest_parameters, *persisted)

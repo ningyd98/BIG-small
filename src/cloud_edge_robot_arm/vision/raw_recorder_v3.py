@@ -66,8 +66,14 @@ from cloud_edge_robot_arm.research.terminal_transition_v1 import (
 from cloud_edge_robot_arm.research.terminal_transition_v1 import (
     SOURCE_PATH as TERMINAL_TRANSITION_SOURCE_PATH,
 )
+from cloud_edge_robot_arm.research.workbench_v4_admission import (
+    WORKBENCH_V4_SOURCE_PATHS,
+    WorkbenchV4SourceAdmission,
+)
 from cloud_edge_robot_arm.simulation.models import SensorFrame
 from cloud_edge_robot_arm.simulation.mujoco.backend import (
+    ONLINE_ORIGINAL_SOURCE_LIFECYCLE,
+    ORIGINAL_SOURCE_LIFECYCLE,
     BackendOperationBoundary,
     MuJoCoPhysicsBackend,
     PhysicsStepObservation,
@@ -133,7 +139,7 @@ class _TerminalLatchSlot:
 
 @dataclass(slots=True)
 class _RawV4Sources:
-    registration: RawV4Registration
+    registration: RawV4Registration | None
     sequence: int = 0
     stop_parent: str | None = None
     hold_end: BackendOperationBoundary | None = None
@@ -189,6 +195,7 @@ class VisualRawRecorderV3:
         terminal_snapshot_budget_ns: int | None = None,
         terminal_reset_source_sha256: str | None = None,
         raw_v4_registration: RawV4Registration | None = None,
+        workbench_v4_admission: WorkbenchV4SourceAdmission | None = None,
     ) -> None:
         if (
             not isinstance(backend, MuJoCoPhysicsBackend)
@@ -208,18 +215,36 @@ class VisualRawRecorderV3:
         self.backend, self.capture_session, self.executor = backend, capture, executor
         self.directory, self.source_root = Path(directory), Path(source_root)
         self._required_sources = RECORDER_SOURCE_PATHS
+        self._workbench_v4_admission = workbench_v4_admission
+        witness = backend._original_source_witness
+        if workbench_v4_admission is not None:
+            if (
+                type(workbench_v4_admission) is not WorkbenchV4SourceAdmission
+                or type(backend) is not MuJoCoPhysicsBackend
+                or witness is None
+                or witness.lifecycle != ONLINE_ORIGINAL_SOURCE_LIFECYCLE
+                or raw_v4_registration is not None
+                or terminal_snapshot_budget_ns is not None
+            ):
+                raise ValueError("online v4 requires the registered Workbench source mode")
+            self._required_sources |= V4_SOURCE_PATHS | WORKBENCH_V4_SOURCE_PATHS
         if raw_v4_registration is not None:
             if (
                 type(raw_v4_registration) is not RawV4Registration
                 or type(backend) is not MuJoCoPhysicsBackend
-                or backend._original_source_witness is None
+                or witness is None
+                or witness.lifecycle != ORIGINAL_SOURCE_LIFECYCLE
                 or raw_v4_registration.source_kind != "SOFTWARE_ONLY"
                 or dict(raw_v4_registration.source_hashes) != dict(source_hashes)
                 or terminal_snapshot_budget_ns is not None
             ):
                 raise ValueError("v4 requires one registered concrete MuJoCo source mode")
             self._required_sources |= V4_SOURCE_PATHS
-        self._raw_v4 = _RawV4Sources(raw_v4_registration) if raw_v4_registration else None
+        self._raw_v4 = (
+            _RawV4Sources(raw_v4_registration)
+            if raw_v4_registration is not None or workbench_v4_admission is not None
+            else None
+        )
         self.raw_v4_publication_error: str | None = None
         if terminal_snapshot_budget_ns is not None:
             if (
@@ -309,6 +334,8 @@ class VisualRawRecorderV3:
         except BaseException as audit_error:
             self._audit_failures.append(_error(audit_error))
         finally:
+            if self._workbench_v4_admission is not None:
+                self.backend.abandon_online_original_source_witness()
             self._observer_context.__exit__(exc_type, exc, traceback)
             self._open = False
 
@@ -341,9 +368,21 @@ class VisualRawRecorderV3:
         )
         if self._raw_v4 is not None:
             metadata = self._reset_metadata
+            admission = self._workbench_v4_admission
+            registration = self._raw_v4.registration
+            if admission is None:
+                registered_source = registration is not None and registration.matches(identity)
+            else:
+                registered_source = (
+                    identity.source_kind == "ONLINE_CED"
+                    and identity.assignment_id == admission.run_id
+                    and identity.owner_identity.job_id == admission.job_id
+                    and identity.role_bundle_hash == admission.role_bundle_sha256
+                )
             if (
-                self._reset_count != 1 or metadata is None
-                or not self._raw_v4.registration.matches(identity)
+                self._reset_count != 1
+                or metadata is None
+                or not registered_source
                 or identity.clock_domain_id != self._clock_domain_id
                 or metadata["asset_hash"] != self._current_asset_hash()
                 or metadata["asset_hash"] != identity.asset_hash
@@ -549,6 +588,7 @@ class VisualRawRecorderV3:
         source = runtime.source
         original = runtime.original
         definition = runtime.bootstrap.definition
+        registration = None
         if (
             self._reset_metadata["config"] != _plain(self.backend._config)
             or self._reset_metadata["scenario"] != _plain(self.backend._scenario)
@@ -632,6 +672,28 @@ class VisualRawRecorderV3:
                 self.source_hashes,
                 self._clock_domain_id,
             )
+            admission = self._workbench_v4_admission
+            if admission is not None:
+                admission.validate_active_job(
+                    job, lease_id=source.lease_id, worker_id=source.worker_id
+                )
+                if identity.role_bundle_hash != admission.role_bundle_sha256 or lease.attempt != 1:
+                    raise ValueError(
+                        "online raw graph source differs from its role or first attempt"
+                    )
+                assert self._raw_v4 is not None
+                if self._raw_v4.registration is not None:
+                    raise ValueError("online raw graph source may be bound only once")
+                registration = RawV4Registration(
+                    admission.generation_sha256,
+                    identity.attempt_id,
+                    identity.assignment_id,
+                    "ONLINE_CED",
+                    identity.scene_hash,
+                    identity.asset_hash,
+                    identity.config_hash,
+                    self.source_hashes,
+                )
         self.bind_source(identity, original)
         after = read_visual_worker_lease(
             source.job_repository,
@@ -661,6 +723,9 @@ class VisualRawRecorderV3:
             "identity": identity.to_payload(),
             "cross_repository_atomicity": False,
         }
+        if registration is not None:
+            assert self._raw_v4 is not None
+            self._raw_v4.registration = registration
         return identity
 
     def _current_asset_hash(self) -> str:
@@ -694,9 +759,18 @@ class VisualRawRecorderV3:
     def raw_v4_enabled(self) -> bool:
         return self._raw_v4 is not None
 
+    @property
+    def raw_v4_source_bound(self) -> bool:
+        return (
+            self._raw_v4 is not None
+            and self._raw_v4.registration is not None
+            and self._identity is not None
+            and (self._workbench_v4_admission is None or self._worker_source_metadata is not None)
+        )
+
     def record_raw_v4_stop_return(self, parent_id: str | None, result: ActionResult | None) -> None:
         source = self._raw_v4
-        if source is None:
+        if source is None or not self.raw_v4_source_bound:
             return
         self._require_open()
         if (
@@ -1351,6 +1425,8 @@ class VisualRawRecorderV3:
         assert source is not None
         if (
             self._identity is None
+            or source.registration is None
+            or not self.raw_v4_source_bound
             or self._reset_count != 1
             or self._reset_metadata is None
             or source.terminal is None
@@ -1358,6 +1434,18 @@ class VisualRawRecorderV3:
             or source.gap is not None
         ):
             raise ValueError(source.gap or "v4_originals_unavailable")
+        if self._workbench_v4_admission is not None:
+            metadata = self._worker_source_metadata
+            published = self.directory / "worker-source.json"
+            if (
+                metadata is None
+                or metadata.get("identity") != self._identity.to_payload()
+                or published.name not in hashes
+                or published.is_symlink()
+                or not published.is_file()
+                or hashlib.sha256(published.read_bytes()).hexdigest() != hashes[published.name]
+            ):
+                raise ValueError("v4 writer lacks its bound native worker source")
         if (
             original_view is None
             or not raw_v3_report_matches(report, original_view.to_payload())

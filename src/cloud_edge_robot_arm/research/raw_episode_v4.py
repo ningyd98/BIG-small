@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from cloud_edge_robot_arm.contracts import ActionResult
 from cloud_edge_robot_arm.research.raw_episode_v3 import (
@@ -32,7 +32,13 @@ from cloud_edge_robot_arm.research.raw_episode_v3 import (
     validate_raw_episode_v3,
 )
 from cloud_edge_robot_arm.research.terminal_transition_v1 import BASE_FILES, _verify_ledger
-from cloud_edge_robot_arm.simulation.mujoco.backend import ORIGINAL_SOURCE_LIFECYCLE
+from cloud_edge_robot_arm.simulation.mujoco.backend import (
+    ONLINE_ORIGINAL_SOURCE_LIFECYCLE,
+    ORIGINAL_SOURCE_LIFECYCLE,
+)
+
+if TYPE_CHECKING:
+    from cloud_edge_robot_arm.research.workbench_v4_terminal import WorkbenchV4TerminalInputs
 
 SCHEMA = "rgbd.raw-episode.v4"
 V4_SOURCE_PATHS = frozenset(
@@ -348,8 +354,13 @@ def _verify_graph(
         and _digest(manifest.reset_source["scenario"]) == envelope.identity.scene_hash,
         "original_source_registration",
     )
+    lifecycle = (
+        ONLINE_ORIGINAL_SOURCE_LIFECYCLE
+        if envelope.identity.source_kind == "ONLINE_CED"
+        else ORIGINAL_SOURCE_LIFECYCLE
+    )
     _require(
-        manifest.source_lifecycle == ORIGINAL_SOURCE_LIFECYCLE[:5]
+        manifest.source_lifecycle == lifecycle[: lifecycle.index("SEAL") + 1]
         and manifest.attempted_faults == manifest.provenance_violations == 0,
         "original_source_mutation_or_lifecycle",
     )
@@ -473,7 +484,11 @@ def read_sealed_original_files(
 
 
 def verify_raw_episode_v4(
-    raw_directory: Path, *, expected_registration: RawV4Registration, source_root: Path
+    raw_directory: Path,
+    *,
+    expected_registration: RawV4Registration,
+    source_root: Path,
+    online_terminal: WorkbenchV4TerminalInputs | None = None,
 ) -> dict[str, Any]:
     """Read a new sealed graph. Existing v3 and v1 directories never claim v4 registration."""
     raw = Path(raw_directory)
@@ -484,7 +499,8 @@ def verify_raw_episode_v4(
         return {"status": "INCOMPLETE", "reasons": ["v4_manifest_unsealed"]}
     try:
         _require(not path.is_symlink() and not path.parent.is_symlink(), "foreign_manifest_path")
-        manifest = RawV4Manifest.from_json(path.read_text())
+        manifest_bytes = path.read_bytes()
+        manifest = RawV4Manifest.from_json(manifest_bytes.decode())
         _require(manifest.registration == expected_registration, "unexpected_source_registration")
         from cloud_edge_robot_arm.vision.worker_owner import pin_worker_source_inventory
 
@@ -527,12 +543,36 @@ def verify_raw_episode_v4(
             "original_media_inventory",
         )
         if manifest.registration.source_kind == "ONLINE_CED":
-            return {
-                "status": "INCOMPLETE",
-                "reasons": ["independent_live_worker_originals_unavailable"],
-            }
+            if online_terminal is None:
+                return {
+                    "status": "INCOMPLETE",
+                    "reasons": ["independent_live_worker_originals_unavailable"],
+                }
+            from cloud_edge_robot_arm.research.workbench_v4_terminal import (
+                WorkbenchV4TerminalInputs,
+                verify_workbench_v4_terminal,
+            )
+
+            _require(
+                type(online_terminal) is WorkbenchV4TerminalInputs
+                and "worker-source.json" in files
+                and hashlib.sha256(manifest_bytes).hexdigest() == online_terminal.manifest_sha256,
+                "missing_or_foreign_live_worker_source",
+            )
+            graph = _verify_graph(manifest, envelope, records, ledger, listed)
+            if graph["status"] != "COMPLETE":
+                return graph
+            graph["online_terminal"] = verify_workbench_v4_terminal(
+                online_terminal,
+                manifest,
+                _load(files["worker-source.json"].decode()),
+                records=records,
+            )
+            return graph
         _require(
-            "worker-source.json" not in files and not (raw / "worker-source.json").exists(),
+            online_terminal is None
+            and "worker-source.json" not in files
+            and not (raw / "worker-source.json").exists(),
             "mixed_worker_source_domain",
         )
         return _verify_graph(manifest, envelope, records, ledger, listed)

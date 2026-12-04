@@ -172,11 +172,15 @@ ORIGINAL_SOURCE_LIFECYCLE = (
     "DETACH",
     "SHUTDOWN",
 )
+ONLINE_ORIGINAL_SOURCE_LIFECYCLE = tuple(
+    stage for stage in ORIGINAL_SOURCE_LIFECYCLE if stage != "WARMUP_RESET"
+)
 
 
 @dataclass(slots=True)
 class _OriginalSourceWitness:
     owner_thread: int
+    lifecycle: tuple[str, ...] = ORIGINAL_SOURCE_LIFECYCLE
     phase: int = 0
     attempted_faults: int = 0
     provenance_violations: int = 0
@@ -189,8 +193,8 @@ class _OriginalSourceWitness:
     def advance(self, event: str) -> None:
         self.check_owner()
         if (
-            self.phase >= len(ORIGINAL_SOURCE_LIFECYCLE)
-            or ORIGINAL_SOURCE_LIFECYCLE[self.phase] != event
+            self.phase >= len(self.lifecycle)
+            or self.lifecycle[self.phase] != event
         ):
             self.provenance_violations += 1
         else:
@@ -278,9 +282,17 @@ def _observed_operation(kind: str) -> Callable[[Callable[..., Any]], Callable[..
 class MuJoCoPhysicsBackend:
     """MuJoCo-backed deterministic physics backend for Phase 9 core validation."""
 
-    def __init__(self, *, witness_original_source: bool = False) -> None:
+    def __init__(
+        self, *, witness_original_source: bool = False, online_original_source: bool = False
+    ) -> None:
+        if witness_original_source and online_original_source:
+            raise ValueError("original source lifecycle must be either Workbench or software")
         self._original_source_witness = (
-            _OriginalSourceWitness(threading.get_ident()) if witness_original_source else None
+            _OriginalSourceWitness(
+                threading.get_ident(),
+                ONLINE_ORIGINAL_SOURCE_LIFECYCLE if online_original_source else ORIGINAL_SOURCE_LIFECYCLE,
+            )
+            if witness_original_source or online_original_source else None
         )
         self._mujoco: Any | None = None
         self._model: Any | None = None
@@ -560,11 +572,29 @@ class MuJoCoPhysicsBackend:
         if witness is None:
             raise RuntimeError("original source ownership was not registered before initialization")
         self._original_source_lifecycle("SEAL")
+        return self.original_source_witness()
+
+    def original_source_witness(self) -> dict[str, Any]:
+        witness = self._original_source_witness
+        if witness is None:
+            raise RuntimeError("original source ownership was not registered before initialization")
         return {
-            "lifecycle": ORIGINAL_SOURCE_LIFECYCLE[:witness.phase],
+            "lifecycle": witness.lifecycle[:witness.phase],
             "attempted_faults": witness.attempted_faults,
             "provenance_violations": witness.provenance_violations,
         }
+
+    def abandon_online_original_source_witness(self) -> None:
+        witness = self._original_source_witness
+        if (
+            witness is not None
+            and witness.lifecycle == ONLINE_ORIGINAL_SOURCE_LIFECYCLE
+            and witness.phase == ONLINE_ORIGINAL_SOURCE_LIFECYCLE.index("SEAL")
+        ):
+            witness.lifecycle = tuple(
+                "ABANDON" if stage == "SEAL" else stage for stage in witness.lifecycle
+            )
+            witness.advance("ABANDON")
 
     def _operation_camera_state(self) -> dict[str, Any]:
         assert self._data is not None

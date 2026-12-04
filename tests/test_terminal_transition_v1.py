@@ -29,7 +29,7 @@ from cloud_edge_robot_arm.vision.raw_recorder_v3 import VisualRawRecorderV3, _pl
 from tests.test_visual_raw_recorder_v3 import recorder_fixture
 
 
-def reset_software_fixture(backend):
+def reset_software_fixture(backend, *, seed=171):
     backend._mujoco.mj_resetData = lambda _model, data: setattr(data, "time", 0.0)
     backend._mujoco.mj_forward = lambda _model, _data: None
     backend._model.joint = lambda name: SimpleNamespace(
@@ -40,7 +40,7 @@ def reset_software_fixture(backend):
     backend._set_free_body_pose = lambda *_args: None
     backend._set_body_mass = lambda *_args: None
     backend._set_geom_friction = lambda *_args: None
-    backend.reset(PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=171))
+    backend.reset(PhysicalScenarioConfig.scenario("S01_NORMAL_STATIC", seed=seed))
 
 
 def run_stop(tmp_path, monkeypatch, mode):

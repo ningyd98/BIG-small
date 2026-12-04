@@ -6,6 +6,8 @@ manifest、metrics 和事件结构，避免前端构造低层机器人控制命�
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Literal
@@ -180,6 +182,22 @@ PLAN_REPLY_AGE_PARAMETER = "plan_reply_age_policy"
 PLAN_REPLY_AGE_ORIGINAL_FRAME_10S = "ORIGINAL_FRAME_10S_V1"
 INITIAL_FRAME_REFRESH_PARAMETER = "initial_frame_refresh_policy"
 INITIAL_FRAME_CAPTURE_ONLY = "CAPTURE_ONLY_V1"
+RAW_GRAPH_VERSION_PARAMETER = "raw_graph_version"
+RAW_GRAPH_NONCE_PARAMETER = "raw_graph_nonce"
+RAW_GRAPH_V4 = "RAW_EPISODE_V4"
+
+
+def workbench_raw_graph_nonce(parameters: Mapping[str, object]) -> str | None:
+    if RAW_GRAPH_VERSION_PARAMETER not in parameters and RAW_GRAPH_NONCE_PARAMETER not in parameters:
+        return None
+    nonce = parameters.get(RAW_GRAPH_NONCE_PARAMETER)
+    if (
+        parameters.get(RAW_GRAPH_VERSION_PARAMETER) != RAW_GRAPH_V4
+        or type(nonce) is not str
+        or re.fullmatch(r"[0-9a-f]{32}", nonce) is None
+    ):
+        raise ValueError("raw graph requires its exact v4 version and registration nonce")
+    return nonce
 
 
 class ExperimentDraft(BaseModel):
@@ -285,6 +303,17 @@ class ExperimentDraft(BaseModel):
                     "initial frame refresh policy requires one fixed S01 run "
                     "with the 10 second PLAN"
                 )
+        if workbench_raw_graph_nonce(self.parameter_overrides) is not None and (
+            self.parameter_overrides.get(INITIAL_FRAME_REFRESH_PARAMETER)
+            != INITIAL_FRAME_CAPTURE_ONLY
+            or self.control_modes != ["PCSC"]
+            or self.fault_profiles != [FaultProfileDraft()]
+            or self.network_profiles != [NetworkDraft()]
+            or self.parameter_overrides.get("advance_physics_during_wait") is not False
+            or type(self.parameter_overrides.get("timeout_seconds")) is not int
+            or self.parameter_overrides["timeout_seconds"] != 120
+        ):
+            raise ValueError("raw graph requires the fixed capture-only Workbench with a 120 second task")
         invalid_modes = sorted(set(self.control_modes).difference({"PCSC", "ETEAC", "AUTO"}))
         if invalid_modes:
             raise ValueError(f"unsupported control mode: {invalid_modes[0]}")

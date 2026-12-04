@@ -48,6 +48,7 @@ from cloud_edge_robot_arm.simulation_workbench.models import (
 if TYPE_CHECKING:
     from cloud_edge_robot_arm.repositories.event_autonomy import EventAutonomyRepository
     from cloud_edge_robot_arm.research.operational_prefix_v1 import OperationalPrefixApplicationV1
+    from cloud_edge_robot_arm.research.workbench_v4_admission import WorkbenchV4SourceAdmission
     from cloud_edge_robot_arm.simulation_runtime.operational_lease import OperationalLeaseSession
     from cloud_edge_robot_arm.vision.runtime_binding import RoleRuntimeBinding
 
@@ -104,6 +105,7 @@ class SimulationWorker:
         visual_role_binding: RoleRuntimeBinding | None = None,
         visual_event_repository: EventAutonomyRepository | None = None,
         visual_robot_id: str | None = None,
+        workbench_v4_admission: WorkbenchV4SourceAdmission | None = None,
         operational_time_mode: Literal[
             "UTC_LEGACY_VETO", "OPERATIONAL_LEASE_FOUNDATION_V1", "LOCAL_TEMPORAL_PUBLICATION_V1"
         ] = "UTC_LEGACY_VETO",
@@ -141,6 +143,9 @@ class SimulationWorker:
         self.visual_role_binding = visual_role_binding
         self.visual_event_repository = visual_event_repository
         self.visual_robot_id = visual_robot_id
+        self._workbench_v4_admission = workbench_v4_admission
+        self._workbench_v4_lease_id: str | None = None
+        self._workbench_v4_consumed = False
         self.active_job_id = ""
         self.heartbeat_at: str | None = None
         self._heartbeat_failed = threading.Event()
@@ -285,6 +290,7 @@ class SimulationWorker:
                 raise CancelledByOperator("cancelled before start")
             self._transition(job_id, RuntimeJobStatus.LEASED, RuntimeJobStatus.STARTING, lease_id)
             self._transition(job_id, RuntimeJobStatus.STARTING, RuntimeJobStatus.RUNNING, lease_id)
+            self._authorize_workbench_v4(job, lease_id)
             from cloud_edge_robot_arm.vision.operational_windows import (
                 OperationalWindowOwner,
                 _prepare_startup,
@@ -437,6 +443,53 @@ class SimulationWorker:
             from cloud_edge_robot_arm.vision.operational_windows import _revoke_worker
 
             _revoke_worker(self)
+            self._workbench_v4_lease_id = None
+
+    def _authorize_workbench_v4(self, job: SimulationJobRecord, lease_id: str) -> None:
+        from cloud_edge_robot_arm.research.workbench_v4_admission import (
+            WorkbenchV4SourceAdmission,
+            workbench_v4_declared,
+        )
+
+        admission = self._workbench_v4_admission
+        if admission is None and not workbench_v4_declared(job):
+            return
+        from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import (
+            SQLiteSimulationJobRepository,
+        )
+        from cloud_edge_robot_arm.vision.runtime_binding import RoleRuntimeBinding
+        from cloud_edge_robot_arm.vision.worker_owner import read_visual_worker_lease
+
+        binding = self.visual_role_binding
+        if (
+            type(admission) is not WorkbenchV4SourceAdmission
+            or self._workbench_v4_consumed
+            or not workbench_v4_declared(job)
+            or type(self.repository) is not SQLiteSimulationJobRepository
+            or type(binding) is not RoleRuntimeBinding
+            or binding.bundle.digest() != admission.role_bundle_sha256
+            or self._frozen_operational_time_mode != "UTC_LEGACY_VETO"
+            or self._native_collection_application is not None
+            or self._native_clock_prefix_application is not None
+            or getattr(self, "_operational_prefix_application", None) is not None
+        ):
+            raise ValueError("raw graph requires the pre-registered Workbench owner and role")
+        with self.repository.publication_guard():
+            current = self.repository.get_job(job.job_id)
+            if (current.draft, current.manifest) != (job.draft, job.manifest):
+                raise ValueError("raw graph declaration changed since original lease")
+            admission.validate_active_job(current, lease_id=lease_id, worker_id=self.worker_id)
+            lease = read_visual_worker_lease(
+                self.repository,
+                job_id=current.job_id,
+                run_id=current.run_id,
+                worker_id=self.worker_id,
+                lease_id=lease_id,
+            )
+            if lease.attempt != 1:
+                raise ValueError("raw graph cannot use a replacement attempt")
+        self._workbench_v4_consumed = True
+        self._workbench_v4_lease_id = lease_id
 
     def _publish_operational_artifacts(
         self,
@@ -965,6 +1018,9 @@ class SimulationWorker:
         from cloud_edge_robot_arm.vision.top_grasp import calibration_asset_sha256
 
         binding = self.visual_role_binding
+        v4_admission = (
+            self._workbench_v4_admission if self._workbench_v4_lease_id == job.lease_id else None
+        )
 
         if job.backend != "MUJOCO" or job.scenario_id != "S01_NORMAL_STATIC":
             raise RGBDModelUnavailable("RGBD_MODEL_UNAVAILABLE: unsupported online asset/scenario")
@@ -1037,6 +1093,13 @@ class SimulationWorker:
                 | VISUAL_WORKER_FACTORY_SOURCE_PATHS
                 | RECORDER_SOURCE_PATHS
             )
+            if v4_admission is not None:
+                from cloud_edge_robot_arm.research.raw_episode_v4 import V4_SOURCE_PATHS
+                from cloud_edge_robot_arm.research.workbench_v4_admission import (
+                    WORKBENCH_V4_SOURCE_PATHS,
+                )
+
+                required_sources |= V4_SOURCE_PATHS | WORKBENCH_V4_SOURCE_PATHS
             inventory: dict[str, str] = {}
             for role_sources in (
                 binding.bundle.cloud_snapshot.source_hashes,
@@ -1111,12 +1174,16 @@ class SimulationWorker:
                 binding.validate(planner)
 
         config = SimulatorConfig(render_rgb=True, render_depth=True, seed=job.seed)
-        backend = MuJoCoPhysicsBackend()
+        backend = (
+            MuJoCoPhysicsBackend(online_original_source=True)
+            if v4_admission is not None
+            else MuJoCoPhysicsBackend()
+        )
         run_dir = self._rgbd_work_dir(job)
+        raw_recorder = None
         try:
             backend.initialize(config)
             with ExitStack() as resources:
-                raw_recorder = None
                 if runtime_source is not None:
                     from cloud_edge_robot_arm.edge.runtime.skill_executor import SkillExecutor
                     from cloud_edge_robot_arm.edge.runtime.skill_registry import SkillRegistry
@@ -1135,6 +1202,7 @@ class SimulationWorker:
                             directory=run_dir / "raw_episode_v3",
                             source_root=binding.root,
                             source_hashes=runtime_source.source_hashes,
+                            **({"workbench_v4_admission": v4_admission} if v4_admission else {}),
                         )
                     )
                     check_setup_boundary()
@@ -1222,6 +1290,14 @@ class SimulationWorker:
             task_execution="EXECUTED" if outcome.executed_actions else "NOT_EXECUTED",
             blocked_by_env=(outcome.terminal_reason or "").startswith("BLOCKED_BY_ENV"),
         )
+        if v4_admission is not None:
+            assert raw_recorder is not None
+            result["raw_graph_source"] = {
+                "installation": "WORKBENCH_V4",
+                "source_bound": raw_recorder.raw_v4_source_bound,
+                "manifest_present": (run_dir / "raw_episode_v4" / "manifest.json").is_file(),
+                "owner_exit": backend.original_source_witness(),
+            }
         return result, [], []
 
     def _run_mock(

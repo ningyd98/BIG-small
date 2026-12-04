@@ -51,6 +51,7 @@ from cloud_edge_robot_arm.simulation_workbench.models import (
     SimulationRunType,
     TimelineEvent,
     PublicationStatusView,
+    workbench_raw_graph_nonce,
 )
 
 
@@ -148,7 +149,7 @@ class SimulationRuntimeService:
             draft=draft.model_dump(mode="json"),
             manifest=manifest.model_dump(mode="json"),
             timeout_seconds=timeout_seconds,
-            max_attempts=2,
+            max_attempts=1 if workbench_raw_graph_nonce(draft.parameter_overrides) else 2,
             artifact_root=(self.runs_root / run_id).relative_to(self.artifact_root).as_posix(),
             source_commit=manifest.source_commit,
             source_tree_hash=manifest.source_tree_hash,

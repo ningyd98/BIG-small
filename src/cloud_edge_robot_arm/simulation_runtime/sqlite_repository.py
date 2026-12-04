@@ -770,10 +770,25 @@ class SQLiteSimulationJobRepository:
         manifest: dict[str, object] | None = None,
         provenance: dict[str, object] | None = None,
     ) -> SimulationJobRecord:
+        from cloud_edge_robot_arm.simulation_workbench.models import workbench_raw_graph_nonce
+
+        parameters = draft.get("parameter_overrides", {})
+        nonce = workbench_raw_graph_nonce(parameters) if isinstance(parameters, dict) else None
+        if nonce is not None and max_attempts != 1:
+            raise ValueError("raw graph requires exactly one original attempt")
         self._initialize()
         now = _now()
         job_id = "job-" + uuid4().hex[:16]
         with self._connect() as conn:
+            if nonce is not None:
+                used = conn.execute(
+                    "SELECT 1 FROM simulation_jobs "
+                    "WHERE json_extract(draft_json, '$.parameter_overrides.raw_graph_nonce') = ? "
+                    "LIMIT 1",
+                    (nonce,),
+                ).fetchone()
+                if used is not None:
+                    raise ValueError("raw graph nonce already registered")
             conn.execute(
                 """
                 INSERT INTO simulation_jobs (
