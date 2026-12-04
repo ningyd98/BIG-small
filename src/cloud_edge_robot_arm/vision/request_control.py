@@ -29,13 +29,18 @@ def bounded_model_call[T](
     resource_key: str = "visual-provider",
     on_wait: Callable[[], object] | None = None,
     cooperative_wait: Callable[[Callable[[], None]], None] | None = None,
+    finish_cooperative_wait: Callable[[float, Callable[[], None]], None] | None = None,
 ) -> T:
     """Wait on the caller thread, with optional checkpoints inside a native batch."""
     if not math.isfinite(timeout_s) or timeout_s <= 0:
         raise ModelCallTimedOut("visual request deadline expired")
     if on_wait is not None and cooperative_wait is not None:
         raise ValueError("visual request wait callbacks are mutually exclusive")
+    if finish_cooperative_wait is not None and cooperative_wait is None:
+        raise ValueError("a fixed reply boundary requires cooperative waiting")
     deadline = time.monotonic() + timeout_s
+    reply: tuple[bool, object] | None = None
+    visible_at: float | None = None
 
     def check_cancelled() -> None:
         if cancelled is not None and cancelled():
@@ -44,6 +49,10 @@ def bounded_model_call[T](
     def check_deadline() -> None:
         if time.monotonic() >= deadline:
             raise ModelCallTimedOut("visual request deadline expired; result discarded")
+
+    def check_authority() -> None:
+        check_cancelled()
+        check_deadline()
 
     def check_wait(inspect_ready: Callable[[], None] | None = None) -> None:
         if cooperative_wait is None:
@@ -54,13 +63,13 @@ def bounded_model_call[T](
             return
 
         def checkpoint() -> None:
-            check_cancelled()
-            check_deadline()
+            check_authority()
             if inspect_ready is not None:
                 inspect_ready()
 
         checkpoint()
-        cooperative_wait(checkpoint)
+        if finish_cooperative_wait is None or reply is None:
+            cooperative_wait(checkpoint)
         checkpoint()
 
     with _registry_lock:
@@ -91,10 +100,8 @@ def bounded_model_call[T](
         slot.release()
         raise
 
-    reply: tuple[bool, object] | None = None
-
     def inspect_ready() -> None:
-        nonlocal reply
+        nonlocal reply, visible_at
         if reply is not None:
             return
         try:
@@ -103,6 +110,7 @@ def bounded_model_call[T](
             return
         if not reply[0]:
             raise cast(BaseException, reply[1])
+        visible_at = time.monotonic()
 
     while True:
         check_wait(inspect_ready)
@@ -111,12 +119,19 @@ def bounded_model_call[T](
                 reply = result.get(timeout=min(0.025, max(0, deadline - time.monotonic())))
             except queue.Empty:
                 continue
+            if reply[0]:
+                visible_at = time.monotonic()
         ok, value = reply
         if cooperative_wait is not None and not ok:
-            check_cancelled()
-            check_deadline()
+            check_authority()
             raise cast(BaseException, value)
-        check_wait()
+        if finish_cooperative_wait is not None:
+            assert visible_at is not None
+            check_authority()
+            finish_cooperative_wait(visible_at, check_authority)
+            check_authority()
+        else:
+            check_wait()
         if not ok:
             raise cast(BaseException, value)
         return cast(T, value)

@@ -79,6 +79,10 @@ from cloud_edge_robot_arm.simulation_runtime.in_memory_repository import (
 )
 from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import SQLiteSimulationJobRepository
 from cloud_edge_robot_arm.vision.observations import RGBDObservation
+from cloud_edge_robot_arm.vision.messages import (
+    WORKBENCH_REGISTERED_SKILLS,
+    WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION,
+)
 from cloud_edge_robot_arm.vision.operational_windows import (
     OperationalWindowOwner,
     _LOCAL_ORIGINALS,
@@ -415,6 +419,7 @@ class VisualWorkerRuntime:
         self._supervision_known_frames: dict[str, str] = {}
         self._supervision_capture_data: dict[str, tuple[RGBDObservation, SupervisionContext]] = {}
         self._can_capture_effects = False
+        self._registered_pilot_plan_skills = False
         self._role_hash = role_binding.bundle.digest()
         self._validate_role_sources(verification_limits)
         self._local_mode = (
@@ -427,7 +432,18 @@ class VisualWorkerRuntime:
             )
             return
         lease = self._read_lease()
-        self._frozen_job_configuration_hash = digest(self._job_configuration())
+        configuration = self._job_configuration()
+        self._frozen_job_configuration_hash = digest(configuration)
+        manifest = configuration["manifest"]
+        if isinstance(manifest, dict) and "registered_plan_prompt_version" in manifest:
+            if (
+                manifest["registered_plan_prompt_version"]
+                != WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION
+                or manifest.get("schema_version") != "ced.pilot-worker-job.v1"
+                or self._operational_owner is not None
+            ):
+                raise ValueError("original pilot registered plan format is invalid")
+            self._registered_pilot_plan_skills = True
         bootstrap_id = digest(["visual.bootstrap.job-run.v1", source.job_id, source.run_id])
         existing = source.event_repository.get_visual_bootstrap(bootstrap_id)
         if existing is None:
@@ -3170,6 +3186,13 @@ class VisualWorkerRuntime:
         return owner is not None and owner.accepts_ten_second_plan_replies
 
     @property
+    def uses_registered_plan_skills(self) -> bool:
+        if self._registered_pilot_plan_skills:
+            self._runtime_option_sources()
+            return True
+        return self.accepts_ten_second_plan_replies
+
+    @property
     def initial_frame_refresh_enabled(self) -> bool:
         owner = self._operational_owner
         return owner is not None and owner.initial_frame_refresh_enabled
@@ -3182,6 +3205,17 @@ class VisualWorkerRuntime:
         with self._lock:
             if self._claims.get(claim_id) != "PLAN":
                 raise RuntimeError("planning claim is not owned by this live coordinator")
+            if self._registered_pilot_plan_skills and draft.parsed_json and not draft.parse_error:
+                self._runtime_option_sources()
+                steps = draft.parsed_json.get("steps")
+                if draft.parsed_json != {"_sentinel": "REQUEST_MORE_OBSERVATION"} and (
+                    not isinstance(steps, list)
+                    or tuple(
+                        step.get("skill") if isinstance(step, dict) else None for step in steps
+                    )
+                    != WORKBENCH_REGISTERED_SKILLS
+                ):
+                    raise ValueError("original pilot proposal differs from registered skill order")
             self._operational_finish(claim_id)
             self._transition("COMPLETE_PLAN", robot_state, claim_id=claim_id, draft=draft)
             del self._claims[claim_id]

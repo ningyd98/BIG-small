@@ -103,7 +103,7 @@ class ControlledPlan:
                 checkpoint()
         self.batch_sensor_steps.append(self.step)
 
-    def run(self):
+    def run(self, *, finish_at_visibility=False):
         # Compare the production call across the baseline and both candidates.
         options = inspect.signature(request_control.bounded_model_call).parameters
         if "cooperative_wait" in options:
@@ -116,6 +116,12 @@ class ControlledPlan:
             wait = {"wait_slices": self.clock.advance_wait_slices}
         else:
             wait = {"on_wait": self.clock.advance_wait}
+        if finish_at_visibility and "finish_cooperative_wait" in options:
+            wait["finish_cooperative_wait"] = lambda visible_at, checkpoint: (
+                self.clock.advance_wait_cooperatively(
+                    self.advance, checkpoint, through_monotonic_s=visible_at
+                )
+            )
         try:
             return request_control.bounded_model_call(
                 self.provider,
@@ -147,6 +153,45 @@ def test_success_finishes_current_wait_and_all_final_debt(monkeypatch):
     assert plan.run() is plan.success
     assert plan.step == 6
     assert plan.batches == [4, 2]
+    assert plan.batch_sensor_steps == [4, 6]
+    assert plan.clock.sim_elapsed_s() == 0.75
+
+
+def test_owned_success_does_not_add_wall_time_after_reply_is_visible(monkeypatch):
+    plan = ControlledPlan(monkeypatch, "during", "success")
+    original = plan.advance
+
+    def slow_batch_end(steps, checkpoint):
+        original(steps, checkpoint)
+        if len(plan.batches) == 1:
+            plan.now = 1.25
+
+    plan.advance = slow_batch_end
+    assert plan.run(finish_at_visibility=True) is plan.success
+    assert plan.batches == [4, 2]
+    assert plan.batch_sensor_steps == [4, 6]
+    assert plan.clock.sim_elapsed_s() == 0.75
+
+
+@pytest.mark.parametrize("finish", ["deadline", "cancel"])
+def test_owned_success_checks_authority_after_paying_fixed_debt(monkeypatch, finish):
+    plan = ControlledPlan(monkeypatch, "during", "success")
+    original = plan.advance
+
+    def revoke_on_last_step(steps, checkpoint):
+        original(steps, checkpoint)
+        if len(plan.batches) == 2:
+            if finish == "deadline":
+                plan.now = 2.0
+            else:
+                plan.cancelled.set()
+
+    plan.advance = revoke_on_last_step
+    expected = request_control.ModelCallTimedOut if finish == "deadline" else (
+        request_control.ModelCallCancelled
+    )
+    with pytest.raises(expected):
+        plan.run(finish_at_visibility=True)
     assert plan.batch_sensor_steps == [4, 6]
     assert plan.clock.sim_elapsed_s() == 0.75
 

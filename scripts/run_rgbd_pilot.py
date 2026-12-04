@@ -540,8 +540,17 @@ class _PilotWireCollector:
 class _RoleBoundPilotExecutor:
     """The existing B0/skill path with actual role binding and detached raw observers."""
 
-    def __init__(self, settings: Mapping[str, Any], planner: Any, binding: Any, output: Path):
+    def __init__(
+        self,
+        settings: Mapping[str, Any],
+        planner: Any,
+        binding: Any,
+        output: Path,
+        *,
+        registered_plan_skills: bool = False,
+    ):
         self.settings, self.planner, self.binding, self.output = settings, planner, binding, output
+        self.registered_plan_skills = registered_plan_skills
         self.ledgers: list[tuple[CostLedger, Path]] = []
         self.archived = False
 
@@ -598,6 +607,7 @@ class _RoleBoundPilotExecutor:
                 runtime_directory=self.output / "worker-runtime",
                 timeout_s=float(self.settings["timeout_s"]),
                 capture_factory=PerturbedCapture,
+                **({"registered_plan_skills": True} if self.registered_plan_skills else {}),
             )
             row.update(
                 {

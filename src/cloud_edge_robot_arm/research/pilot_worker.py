@@ -52,6 +52,7 @@ from cloud_edge_robot_arm.simulation_runtime.sqlite_repository import SQLiteSimu
 from cloud_edge_robot_arm.vision.capture import MuJoCoCaptureSession
 from cloud_edge_robot_arm.vision.evaluation import ExecutionPolicy, VisualEpisodeOutcome, write_json
 from cloud_edge_robot_arm.vision.execution import run_visual_episode
+from cloud_edge_robot_arm.vision.messages import WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION
 from cloud_edge_robot_arm.vision.planner import RGBDPlannerAdapter
 from cloud_edge_robot_arm.vision.raw_recorder_v3 import RECORDER_SOURCE_PATHS, VisualRawRecorderV3
 from cloud_edge_robot_arm.vision.runtime_binding import RoleRuntimeBinding
@@ -169,6 +170,7 @@ class PilotWorkerAttempt:
         directory: Path,
         runtime_directory: Path,
         timeout_s: float,
+        registered_plan_skills: bool = False,
     ) -> None:
         if type(binding) is not RoleRuntimeBinding:
             raise TypeError("concrete frozen role binding required")
@@ -179,6 +181,9 @@ class PilotWorkerAttempt:
         ):
             raise ValueError("pilot original timeout must be finite and within protocol bounds")
         self.planner, self.binding = planner, binding
+        if type(registered_plan_skills) is not bool:
+            raise ValueError("registered plan skills must be explicitly selected")
+        self.registered_plan_skills = registered_plan_skills
         self.assignment = json.loads(json.dumps(dict(assignment), allow_nan=False))
         self.scene = SceneSpec.model_validate(self.assignment["base_assignment"]["scene"])
         if (
@@ -271,6 +276,11 @@ class PilotWorkerAttempt:
                 "timeout_s": self.timeout_s,
                 "raw_camera_depth_noise_m": 0.0,
                 "source_hashes": inventory,
+                **(
+                    {"registered_plan_prompt_version": WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION}
+                    if self.registered_plan_skills
+                    else {}
+                ),
             },
             timeout_seconds=math.ceil(self.timeout_s),
             max_attempts=1,
@@ -634,6 +644,7 @@ def run_pilot_visual_worker(
     timeout_s: float,
     capture_factory: Callable[..., MuJoCoCaptureSession],
     commit_evidence_sink: NativeCommitRecorder | None = None,
+    registered_plan_skills: bool = False,
 ) -> PilotVisualWorkerResult:
     """Preserve full assigned scenes and fixed periods through the real worker path."""
     owner = PilotWorkerAttempt(
@@ -643,6 +654,7 @@ def run_pilot_visual_worker(
         directory=directory,
         runtime_directory=runtime_directory,
         timeout_s=timeout_s,
+        registered_plan_skills=registered_plan_skills,
     )
     preplan_originals = None
     with owner:

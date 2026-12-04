@@ -34,19 +34,22 @@ class ExperimentClock:
         self,
         advance: Callable[[int, Callable[[], None]], object],
         checkpoint: Callable[[], None],
+        *,
+        through_monotonic_s: float | None = None,
     ) -> None:
         """Advance a fixed batch and retain actual progress if a checkpoint stops it."""
         if self._read_progress is None:
             raise RuntimeError("cooperative PLAN WAIT requires a physics progress reader")
-        steps = self._wait_step_debt()
+        steps = self._wait_step_debt(through_monotonic_s)
         if (
             steps
             and self._advance_and_record(steps, lambda count: advance(count, checkpoint)) != steps
         ):
             raise RuntimeError("PLAN WAIT requires a complete physics batch")
 
-    def _wait_step_debt(self) -> int:
-        return int((time.monotonic() - self._wait_anchor) / self._dt)
+    def _wait_step_debt(self, through_monotonic_s: float | None = None) -> int:
+        through = time.monotonic() if through_monotonic_s is None else through_monotonic_s
+        return max(0, int((through - self._wait_anchor) / self._dt))
 
     def _advance_and_record(self, steps: int, advance: Callable[[int], object]) -> int:
         if self._read_progress is None:

@@ -559,6 +559,71 @@ def test_pilot_pipeline_enters_shared_capture_and_sole_executor_recorder_before_
     assert len(received) == 1
 
 
+def test_registered_pilot_plan_format_is_persisted_without_workbench_time_authority(
+    monkeypatch, tmp_path, assignments
+):
+    from cloud_edge_robot_arm.vision.messages import WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION
+
+    module, kwargs, _, received, current_job = pipeline(monkeypatch, tmp_path, assignments)
+    module.run_pilot_visual_worker(**kwargs, registered_plan_skills=True)
+    _, job = current_job()
+    runtime = received[0].worker_runtime
+    assert (
+        job.manifest["registered_plan_prompt_version"] == WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION
+    )
+    assert runtime.uses_registered_plan_skills
+    assert not runtime.accepts_ten_second_plan_replies
+    assert not runtime.initial_frame_refresh_enabled
+
+
+@pytest.mark.parametrize("registered_reply", [False, True])
+def test_registered_pilot_applies_only_the_original_eight_skill_proposal(
+    monkeypatch, tmp_path, assignments, registered_reply
+):
+    from cloud_edge_robot_arm.contracts.models import RobotState
+    from tests.test_visual_worker_runtime import frame
+    from tests.test_workbench_registered_plan_skills import SKILLS, feed_plan
+
+    module, kwargs, _, _, _ = pipeline(monkeypatch, tmp_path, assignments)
+    original = module.run_visual_episode
+
+    def exercise(planner, robot, capture, policy):
+        result = original(planner, robot, capture, policy)
+        runtime = policy.worker_runtime
+        state = RobotState(connected=True)
+        capture_id = runtime.reserve_capture(state, initial=True)
+        payload = frame().model_dump(mode="json")
+        payload.update(episode_id=runtime.episode_id, checksum_sha256="")
+        observation = type(frame()).model_validate(payload)
+        runtime.complete_capture(capture_id, observation, state)
+        claim = runtime.reserve_plan(state)
+        skills = SKILLS if registered_reply else ("HOME", *SKILLS, "HOME")
+        draft, _, _ = feed_plan(
+            monkeypatch, runtime.bootstrap.definition.user_instruction, observation, skills,
+            registered=registered_reply,
+        )
+        assert draft.parse_error is None and draft.parsed_json and draft.observation_evidence
+        draft.observation_evidence.update(
+            model_snapshot_hash=runtime.bootstrap.definition.model_snapshot_hash,
+            role_bundle_hash=runtime.bootstrap.definition.role_bundle_hash,
+        )
+        if registered_reply:
+            runtime.complete_plan(claim, draft, state)
+            contract, _ = runtime.adopt_plan(state)
+            assert tuple(step.skill.value for step in contract.steps) == SKILLS
+            assert all(r.ordinary_ttl_s == 5 for r in runtime.original.requirements.values())
+        else:
+            assert draft.parsed_json["steps"][0]["skill"] == "HOME"
+            with pytest.raises(ValueError, match="registered skill order"):
+                runtime.complete_plan(claim, draft, state)
+            assert not runtime.is_adopted and runtime.bootstrap.pending_claim_id == claim
+        return result
+
+    monkeypatch.setattr(module, "run_visual_episode", exercise)
+    result = module.run_pilot_visual_worker(**kwargs, registered_plan_skills=True)
+    assert result.outcome.executed_actions == 0
+
+
 def test_pilot_pipeline_cancel_during_initialization_stops_before_reset(
     monkeypatch, tmp_path, assignments
 ):

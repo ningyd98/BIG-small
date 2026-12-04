@@ -1130,8 +1130,8 @@ class _VisualEpisode:
             if runtime is not None:
                 claim_id = self.worker_call(lambda: runtime.reserve_plan(self.robot.get_state()))
                 self._worker_plan_wait_claim = claim_id
-                request._workbench_registered_skills = getattr(
-                    runtime, "accepts_ten_second_plan_replies", False
+                request._workbench_registered_skills = self.worker_call(
+                    lambda: getattr(runtime, "uses_registered_plan_skills", False)
                 )
             self.calls += 1
             started = time.monotonic()
@@ -1146,7 +1146,8 @@ class _VisualEpisode:
                     wait_options = {
                         "cooperative_wait": partial(
                             self.wait_clock.advance_wait_cooperatively, self._advance_wait_steps
-                        )
+                        ),
+                        "finish_cooperative_wait": self._finish_owned_plan_wait,
                     }
                 else:
                     wait_options = {"on_wait": self.wait_clock.advance_wait}
@@ -1859,6 +1860,24 @@ class _VisualEpisode:
     def _wait_progress(self) -> tuple[str | None, int]:
         return self.backend._episode_id, self.backend.total_physics_steps
 
+    def _check_owned_plan_wait(self) -> None:
+        self.check_active()
+        runtime = getattr(self, "worker_runtime", None)
+        if runtime is None:
+            return
+        claim_id = getattr(self, "_worker_plan_wait_claim", None)
+        if claim_id is None:
+            raise _EpisodeStopped("WORKER_WAIT_SOURCE_MISSING")
+        self.worker_call(lambda: runtime.assert_owned_plan_wait(claim_id, self.robot.get_state()))
+
+    def _finish_owned_plan_wait(self, visible_at: float, checkpoint: Callable[[], None]) -> None:
+        assert self.wait_clock is not None
+        self.wait_clock.advance_wait_cooperatively(
+            self._advance_wait_steps, checkpoint, through_monotonic_s=visible_at
+        )
+        self._check_owned_plan_wait()
+        self.validate_role_boundary()
+
     def _advance_wait_steps(
         self, steps: int, checkpoint: Callable[[], None] | None = None
     ) -> None:
@@ -1867,15 +1886,7 @@ class _VisualEpisode:
             raise _EpisodeStopped("WORKER_WAIT_CHECKPOINT_ALREADY_ACTIVE")
         if checkpoint is not None and self._physics_observer_thread != get_ident():
             raise _EpisodeStopped("WORKER_WAIT_OBSERVER_UNAVAILABLE")
-        self.check_active()
-        runtime = getattr(self, "worker_runtime", None)
-        claim_id = getattr(self, "_worker_plan_wait_claim", None)
-        if runtime is not None:
-            if claim_id is None:
-                raise _EpisodeStopped("WORKER_WAIT_SOURCE_MISSING")
-            self.worker_call(
-                lambda: runtime.assert_owned_plan_wait(claim_id, self.robot.get_state())
-            )
+        self._check_owned_plan_wait()
         recorder = getattr(self.policy, "raw_recorder", None)
         with recorder.purpose("WAIT") if recorder is not None else nullcontext():
             self._wait_step_checkpoint = checkpoint
@@ -1883,11 +1894,7 @@ class _VisualEpisode:
                 self.backend.step(steps=steps)
             finally:
                 self._wait_step_checkpoint = None
-        self.check_active()
-        if runtime is not None:
-            self.worker_call(
-                lambda: runtime.assert_owned_plan_wait(claim_id, self.robot.get_state())
-            )
+        self._check_owned_plan_wait()
 
     def supervise_frame(self, frame: Any) -> dict[str, Any]:
         from cloud_edge_robot_arm.vision.request_control import bounded_model_call
