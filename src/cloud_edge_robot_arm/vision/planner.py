@@ -35,6 +35,8 @@ from cloud_edge_robot_arm.model_control.models import PlannerProviderKind
 from cloud_edge_robot_arm.vision.defaults import DEFAULT_VISUAL_MODEL
 from cloud_edge_robot_arm.vision.messages import (
     VISUAL_PROMPT_VERSION,
+    WORKBENCH_REGISTERED_SKILLS,
+    WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION,
     build_visual_messages,
     model_to_observation_pixel,
 )
@@ -88,6 +90,26 @@ class VisualDecision(BaseModel):
     )
     skills: list[SkillIntent] = Field(max_length=20)
     reason: str = Field(default="", max_length=500)
+
+
+def _decision_schema(*, workbench_registered_skills: bool) -> dict[str, Any]:
+    schema = VisualDecision.model_json_schema()
+    if workbench_registered_skills:
+        schema["properties"]["skills"] = {
+            "type": "array",
+            "anyOf": [
+                {"type": "array", "maxItems": 0},
+                {
+                    "type": "array",
+                    "minItems": len(WORKBENCH_REGISTERED_SKILLS),
+                    "prefixItems": [
+                        {"type": "string", "const": name} for name in WORKBENCH_REGISTERED_SKILLS
+                    ],
+                    "items": False,
+                },
+            ],
+        }
+    return schema
 
 
 def image_messages(instruction: str, observation: RGBDObservation) -> list[dict[str, Any]]:
@@ -396,15 +418,18 @@ class RGBDPlannerAdapter:
             self.model_snapshot.coordinate_system if self.model_snapshot else "pixel"
         )
         grasp_profile = self.model_snapshot.grasp_profile if self.model_snapshot else "unconfigured"
+        registered_skills = request._workbench_registered_skills
+        schema = _decision_schema(workbench_registered_skills=registered_skills)
         messages = build_visual_messages(
             request.user_instruction,
             observation,
             image_size=image_size,
             coordinate_system=coordinate_system,
-            decision_schema=VisualDecision.model_json_schema(),
+            decision_schema=schema,
+            workbench_registered_skills=registered_skills,
         )
         started = time.monotonic()
-        response = self._request_visual(messages, VisualDecision.model_json_schema())
+        response = self._request_visual(messages, schema)
         latency_ms = round((time.monotonic() - started) * 1000)
         return self._ground_response(
             request,
@@ -526,6 +551,8 @@ class RGBDPlannerAdapter:
         coordinate_system: str,
         grasp_profile: str,
     ) -> PlannerDraft:
+        registered_skills = request._workbench_registered_skills
+        raw = ""
         try:
             raw = (
                 response["message"]["content"]
@@ -535,7 +562,7 @@ class RGBDPlannerAdapter:
             decision = VisualDecision.model_validate_json(raw, strict=True)
         except (KeyError, IndexError, TypeError, ValidationError) as exc:
             return PlannerDraft(
-                raw_text="",
+                raw_text=raw if registered_skills and isinstance(raw, str) else "",
                 parse_error=f"invalid visual decision: {type(exc).__name__}",
                 observation_evidence=observation.evidence(),
             )
@@ -545,7 +572,11 @@ class RGBDPlannerAdapter:
             "provider": self.provider,
             "coordinate_system": coordinate_system,
             "grasp_profile": grasp_profile,
-            "prompt_version": VISUAL_PROMPT_VERSION,
+            "prompt_version": (
+                WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION
+                if registered_skills
+                else VISUAL_PROMPT_VERSION
+            ),
             "valid_decision_latency_ms": latency_ms,
             "visual_decision": decision.model_dump(mode="json"),
             "prompt_hash": hashlib.sha256(
@@ -555,6 +586,18 @@ class RGBDPlannerAdapter:
         if self.model_snapshot:
             evidence["model_snapshot"] = self.model_snapshot.evidence()
             evidence["model_snapshot_hash"] = self.model_snapshot.digest()
+        order = decision.skills
+        if registered_skills:
+            if not order:
+                return self._more_observation(
+                    raw, decision.reason or "no registered visual skill sequence proposed", evidence
+                )
+            if tuple(order) != WORKBENCH_REGISTERED_SKILLS:
+                return PlannerDraft(
+                    raw_text=raw,
+                    parse_error="visual skill sequence differs from the registered Workbench plan",
+                    observation_evidence=evidence,
+                )
         if min(observation.width, observation.height) >= 64 and (
             calibration_asset_sha256(grasp_profile) is None or observation.source != "mujoco_camera"
         ):
@@ -617,26 +660,16 @@ class RGBDPlannerAdapter:
                 return self._more_observation(raw, str(exc), evidence)
         evidence["grounding_semantics"] = "VISIBLE_SURFACE_NOT_OBJECT_CENTER"
         evidence["reported_confidence_semantics"] = "MODEL_SELF_REPORT_NOT_SUCCESS_PROBABILITY"
-        required: list[SkillIntent] = [
-            "MOVE_ABOVE",
-            "APPROACH",
-            "GRASP",
-            "LIFT",
-            "MOVE_TO_REGION",
-            "PLACE",
-            "RELEASE",
-            "RETREAT",
-        ]
-        order = decision.skills
-        core = order[1:] if order and order[0] == "HOME" else order[:]
-        if core and core[-1] == "HOME":
-            core = core[:-1]
-        if core != required:
-            return PlannerDraft(
-                raw_text=raw,
-                parse_error="visual skill sequence is incomplete or out of order",
-                observation_evidence=evidence,
-            )
+        if not registered_skills:
+            core = order[1:] if order and order[0] == "HOME" else order
+            if core and core[-1] == "HOME":
+                core = core[:-1]
+            if tuple(core) != WORKBENCH_REGISTERED_SKILLS:
+                return PlannerDraft(
+                    raw_text=raw,
+                    parse_error="visual skill sequence is incomplete or out of order",
+                    observation_evidence=evidence,
+                )
         scene = SceneSummary(
             scene_version=request.scene.scene_version,
             updated_at=observation.captured_at,

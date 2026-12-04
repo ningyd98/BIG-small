@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 from cloud_edge_robot_arm.contracts import Pose, TaskContract
 from cloud_edge_robot_arm.vision.observations import RGBDObservation
@@ -97,6 +97,8 @@ class PlanningOutcome(StrEnum):
 
 class InitialPlanningRequest(BaseModel):
     """A validated request from the API layer to the planning pipeline."""
+
+    _workbench_registered_skills: bool = PrivateAttr(default=False)
 
     request_id: str = Field(min_length=1)
     user_instruction: str = Field(min_length=1)

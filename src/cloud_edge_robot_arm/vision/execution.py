@@ -1124,6 +1124,9 @@ class _VisualEpisode:
             if runtime is not None:
                 claim_id = self.worker_call(lambda: runtime.reserve_plan(self.robot.get_state()))
                 self._worker_plan_wait_claim = claim_id
+                request._workbench_registered_skills = getattr(
+                    runtime, "accepts_ten_second_plan_replies", False
+                )
             self.calls += 1
             started = time.monotonic()
             timeout = (self.worker_call(runtime.remaining_app_seconds)

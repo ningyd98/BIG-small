@@ -12,6 +12,17 @@ from cloud_edge_robot_arm.vision.observations import RGBDObservation
 
 _DEFAULT_IMAGE_SIZE = (640, 640)
 VISUAL_PROMPT_VERSION = "rgbd.direct-grounding.v2"
+WORKBENCH_REGISTERED_SKILLS_PROMPT_VERSION = "rgbd.workbench-registered-skills.v1"
+WORKBENCH_REGISTERED_SKILLS = (
+    "MOVE_ABOVE",
+    "APPROACH",
+    "GRASP",
+    "LIFT",
+    "MOVE_TO_REGION",
+    "PLACE",
+    "RELEASE",
+    "RETREAT",
+)
 
 
 def display_image_size(
@@ -103,6 +114,7 @@ def build_visual_messages(
     image_size: tuple[int, int] | None = None,
     coordinate_system: str = "pixel",
     decision_schema: dict[str, object] | None = None,
+    workbench_registered_skills: bool = False,
 ) -> list[dict[str, object]]:
     """Create directly serializable Ollama messages with two aligned images.
 
@@ -120,6 +132,12 @@ def build_visual_messages(
         else "[u,v] integer pixels in the TRANSMITTED image, "
         "u increasing right and v increasing down"
     )
+    skill_order = (
+        WORKBENCH_REGISTERED_SKILLS
+        if workbench_registered_skills
+        else ("HOME", *WORKBENCH_REGISTERED_SKILLS, "HOME")
+    )
+    ordered_skills = json.dumps(skill_order, separators=(",", ":"))
     system = (
         "Inspect image 1 (RGB) to identify the requested object and destination. "
         "Image 2 is aligned depth for spatial context. Return only JSON. "
@@ -127,8 +145,7 @@ def build_visual_messages(
         "Select the visible object top center and destination interior. "
         "If uncertain use null points, skills [], reported_confidence 0. "
         "For a visible pick-and-place task skills must be exactly "
-        '["HOME","MOVE_ABOVE","APPROACH","GRASP","LIFT","MOVE_TO_REGION",'
-        '"PLACE","RELEASE","RETREAT","HOME"]. '
+        f"{ordered_skills}. "
         "target_label describes the object. reported_confidence is your uncertainty estimate."
     )
     if decision_schema is not None:
