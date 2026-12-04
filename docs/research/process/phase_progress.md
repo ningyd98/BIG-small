@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 同库新连接的所有权与撤销对照。** 真实作业和发布锁下，18 次读取的两组中位数从 34.200/34.302 毫秒降为 19.240/19.330 毫秒，连接由每次七个降为一个。真实协作写者提交后，取消、释放、撤销与结束尝试在下一观察拒绝。未协调提交在当前快照不可见，换走再换回的文件仍被接受。另实测发现迁移行缺失会被原私有候选误接受，修订后删除、追加和改写迁移行均拒绝。生产保持原读法，正式 B0 仍为 0/480。[所有权计量](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-fresh-owner-release-snapshot-20261205/step-report.md) · [迁移实验](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-owner-release-migration-binding-20261205/step-report.md)
+
 **2026-12-05 当前 Sol 名义角色。** 运行源 `41628692` 已实发 4 笔 GPT‑6.2 Sol 请求，各一对真实仿真 RGB/深度图。4 笔均命中物块及目标区，3,108 tokens。双无网预览与实发请求完全一致，双断网生产冷读一致。零积分、零命令，正式 B0 仍为 0/480。[实跑收据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-current-41628692-sol-role-20261205/step-report.md)
 
 **2026-12-05 B0 私有只读发布。** 原生产来源验证实际使用 54 件，现行配置中新增 `visual_capture_only.py`。在 AB/BA 两次隔离对照中，独立宿主写者使共享只读 bind 的底层原 inode 改字节并触发原拒绝，私有只读复制持续验真。两种顺序中，私有树完整验证耗时中位数 144.637 与 146.815 毫秒，高于整批 33.333 毫秒门槛。角色撤销与八步实际实时仍待验收。[私有发布原件和计量](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-private-release-source-20261205/step-report.md)
