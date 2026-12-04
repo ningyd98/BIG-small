@@ -196,6 +196,7 @@ class VisualRawRecorderV3:
         terminal_reset_source_sha256: str | None = None,
         raw_v4_registration: RawV4Registration | None = None,
         workbench_v4_admission: WorkbenchV4SourceAdmission | None = None,
+        preplan_originals: Any = None,
     ) -> None:
         if (
             not isinstance(backend, MuJoCoPhysicsBackend)
@@ -277,6 +278,8 @@ class VisualRawRecorderV3:
         self._intervals: list[dict[str, Any]] = []
         self._operations: dict[int, dict[str, Any]] = {}
         self._purpose_stack: list[str] = []
+        self._preplan_originals = preplan_originals
+        self._preplan_purposes: list[str] = []
         self._purpose_allocations: list[str] = []
         self._action_stack: list[str] = []
         self._physics: list[dict[str, Any]] = []
@@ -835,6 +838,8 @@ class VisualRawRecorderV3:
         except BaseException as audit_error:
             self._audit_failures.append(_error(audit_error))
         self._purpose_stack.append(interval_id)
+        if self._preplan_originals is not None:
+            self._preplan_purposes.append(kind)
         if kind == "TERMINATION" and self._raw_v4 is not None:
             if self._raw_v4.stop_parent is None:
                 self._raw_v4.stop_parent = interval_id
@@ -848,6 +853,8 @@ class VisualRawRecorderV3:
             raise
         finally:
             self._purpose_stack.pop()
+            if self._preplan_originals is not None:
+                self._preplan_purposes.pop()
             try:
                 if row is not None:
                     self._close_interval(row, error)
@@ -855,6 +862,34 @@ class VisualRawRecorderV3:
                 self._audit_failures.append(_error(audit_error))
 
     def _on_boundary(self, event: BackendOperationBoundary) -> None:
+        self._record_boundary(event)
+        originals = self._preplan_originals
+        if originals is None:
+            return
+        try:
+            operation = self._operations.get(event.operation_id) or {}
+            payload: Any = None
+            if event.phase == "END":
+                if event.kind == "CAPTURE":
+                    hashes = (event.result or {}).get("pass_state_hashes", ())
+                    payload = {"pass_state_hashes": _plain(hashes)}
+                elif event.kind == "PHYSICS" and self._physics:
+                    recorded = self._physics[-1]
+                    if recorded["physics_interval_id"] == f"operation-{event.operation_id}":
+                        payload = {
+                            "physics_state": recorded["post_state_payload"],
+                            "previous_state_sha256": recorded["previous_state_hash"],
+                        }
+                else:
+                    payload = _plain(event.result)
+            if event.kind == "RESET" and event.phase == "END" and payload is not None:
+                payload["reset_metadata"] = self._reset_metadata
+            purpose = self._preplan_purposes[-1] if self._preplan_purposes else None
+            originals.observe(event, payload, purpose, operation.get("acquisition_id"))
+        except (ValueError, TypeError, RuntimeError, OverflowError):
+            originals.overflow = True
+
+    def _record_boundary(self, event: BackendOperationBoundary) -> None:
         if event.kind == "RESET":
             if event.phase == "BEGIN":
                 self._reset_count += 1

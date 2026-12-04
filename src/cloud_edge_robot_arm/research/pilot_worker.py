@@ -14,7 +14,7 @@ import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
@@ -28,6 +28,13 @@ from cloud_edge_robot_arm.edge.recovery.verification_router import VerificationB
 from cloud_edge_robot_arm.edge.runtime.skill_executor import SkillExecutor
 from cloud_edge_robot_arm.edge.runtime.skill_registry import SkillRegistry
 from cloud_edge_robot_arm.repositories.event_autonomy.sqlite import SQLiteEventAutonomyRepository
+from cloud_edge_robot_arm.research.pilot_preplan_originals import (
+    SOURCE_PATH as PREPLAN_SOURCE_PATH,
+)
+from cloud_edge_robot_arm.research.pilot_preplan_originals import (
+    PilotPreplanOriginals,
+    eligible_preplan_assignment,
+)
 from cloud_edge_robot_arm.simulation.config import SimulatorConfig
 from cloud_edge_robot_arm.simulation.models import (
     PhysicalFault,
@@ -68,6 +75,7 @@ PILOT_WORKER_SOURCE_PATHS = (
     | frozenset(
         {
             "src/cloud_edge_robot_arm/research/pilot_worker.py",
+            PREPLAN_SOURCE_PATH,
             "src/cloud_edge_robot_arm/research/pilot.py",
             "src/cloud_edge_robot_arm/research/protocol.py",
             "src/cloud_edge_robot_arm/research/network.py",
@@ -636,7 +644,19 @@ def run_pilot_visual_worker(
         runtime_directory=runtime_directory,
         timeout_s=timeout_s,
     )
+    preplan_originals = None
     with owner:
+        if eligible_preplan_assignment(owner.assignment):
+            try:
+                preplan_originals = PilotPreplanOriginals(
+                    owner.directory,
+                    owner.source,
+                    owner.assignment,
+                    owner.config.model_dump(mode="json"),
+                )
+            except (ValueError, OSError, RuntimeError):
+                # The separate observer must not change the actual pilot's lifecycle.
+                pass
         backend = MuJoCoPhysicsBackend()
         try:
             owner.check_active()
@@ -657,6 +677,7 @@ def run_pilot_visual_worker(
                         directory=directory / "raw_episode_v3",
                         source_root=binding.root,
                         source_hashes=owner.source.source_hashes,
+                        **({"preplan_originals": preplan_originals} if preplan_originals else {}),
                     )
                 )
                 owner.check_active()
@@ -734,9 +755,28 @@ def run_pilot_visual_worker(
                 outcome = run_visual_episode(planner, robot, capture, policy, **evidence_options)
                 owner.check_active()
                 owner.record_outcome(outcome)
+                if preplan_originals is not None and preplan_originals.stop_observed:
+                    try:
+                        source = owner.source
+                        lease = read_visual_worker_lease(
+                            owner.jobs, job_id=source.job_id, run_id=source.run_id,
+                            worker_id=source.worker_id, lease_id=source.lease_id,
+                        )
+                        preplan_originals.stage(
+                            asdict(backend.current_physics_observation()),
+                            outcome, lease.to_payload(), recorder._current_asset_hash(),
+                            (*backend.operation_observer_failures, *recorder._audit_failures),
+                        )
+                    except (ValueError, OSError, RuntimeError) as error:
+                        preplan_originals.record_failure(error)
             # Detached labels and fault logs are published only after termination.
             write_json(directory / "commands.json", backend.command_records)
             write_json(directory / "fault-events.json", backend.fault_records)
         finally:
             backend.shutdown()
+    if preplan_originals is not None:
+        try:
+            preplan_originals.seal(owner.jobs.database_path.parent, binding.root)
+        except (ValueError, OSError, RuntimeError, KeyError, TypeError) as error:
+            preplan_originals.record_failure(error)
     return PilotVisualWorkerResult(outcome, owner.source_evidence())
