@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 Workbench 过期首帧的一次性只采集。** 定向回归 235 通过、2 跳过。真实工作台和 MuJoCo 在新种子 2026120510/11 分别采用同一冻结 Sol 回复。首帧有效的对照无重拍票，过期对照扣一次预算，独立 SQLite 连接在相机调用前读到 TAKEN。第 120 步取得第二张 RGB-D 并安全停机，两臂零普通技能、零外呼和零放置。已有 v3 锁存终态不一致仍保留。[工作台入队、冷读与验证](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-capture-only-transaction-20261205/step-report.md) · [新帧身份识别计划](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-captured-frame-identity-20261205/plan.md)
+
 **2026-12-05 Workbench 停机命令与重拍准入。** 视觉失败出口记录真实停机父区间，136 项定向回归通过。独立真 MuJoCo 诊断在第 120 步停机，两条命令的父引用和原时标均经双冷读验证，未投递技能，物块未放置。v3 只剩同一步急停锁存的终态不一致。SQLite 四个对照显示，云计划 10 秒窗采用后，普通重拍在本地首帧 5 秒时可申领，5 秒加 1 纳秒即在写路由前拒绝。本轮零新增云请求和正式试次。[实际停机与回执](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-safe-stop-interval-fix-20261205/step-report.md) · [重拍对照](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g3-workbench-capture-only-authorization-20261205/step-report.md)
 
 **2026-12-03 RGB-D 标记登记与扩展回归。** 匹配生产深度校验的开发标记登记和 P5 夹具已建立并通过原 283 项扩展回归，保留此前 45 项来源拒绝。新实拍在 45 毫米标记组识别 ID7，无标记组返回 UNKNOWN。当前去重 692 项定向检查通过，已实际完成的 Sol 名义角色绑定经离线复核有效。[来源、实拍与完整回归](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-rgbd-vector-mask-marker-registry-20261203/step-report.md)

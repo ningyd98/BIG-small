@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from threading import RLock
-from typing import Literal, Protocol, cast
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 from cloud_edge_robot_arm.cloud.planning.models import PlannerDraft
 from cloud_edge_robot_arm.contracts.models import (
@@ -48,6 +48,11 @@ from cloud_edge_robot_arm.repositories.event_autonomy.visual_bootstrap import (
     VisualBootstrapTransitionInput,
     bootstrap_retry_budget,
     compile_bootstrap_original_plan,
+)
+from cloud_edge_robot_arm.repositories.event_autonomy.visual_capture_only import (
+    InitialFrameCaptureOrigin,
+    InitialFrameCaptureRecord,
+    InitialFrameCaptureResult,
 )
 from cloud_edge_robot_arm.repositories.event_autonomy.visual_owner import (
     VisualOwnerPublicationRecord,
@@ -81,6 +86,8 @@ from cloud_edge_robot_arm.vision.operational_windows import (
     _bind_observation_policy,
     _check_observation,
     _consume_handoff,
+    _initial_frame_age_for_capture_only,
+    _observation_key,
     _json,
     _reference_for_observation,
     _register_observation,
@@ -104,6 +111,9 @@ from cloud_edge_robot_arm.vision.worker_owner import (
     read_visual_worker_lease,
 )
 
+if TYPE_CHECKING:
+    from cloud_edge_robot_arm.vision.raw_recorder_v3 import VisualRawRecorderV3
+
 REQUIRED_WORKER_RUNTIME_SOURCES = REQUIRED_COMPILER_SOURCES | frozenset(
     {
         BOOTSTRAP_SOURCE_PATH,
@@ -113,6 +123,7 @@ REQUIRED_WORKER_RUNTIME_SOURCES = REQUIRED_COMPILER_SOURCES | frozenset(
         "src/cloud_edge_robot_arm/repositories/event_autonomy/protocol.py",
         "src/cloud_edge_robot_arm/repositories/event_autonomy/memory.py",
         "src/cloud_edge_robot_arm/repositories/event_autonomy/sqlite.py",
+        "src/cloud_edge_robot_arm/repositories/event_autonomy/visual_capture_only.py",
         "src/cloud_edge_robot_arm/repositories/event_autonomy/visual_owner.py",
         "src/cloud_edge_robot_arm/repositories/event_autonomy/visual_verification.py",
         SUPERVISION_SOURCE_PATH,
@@ -396,6 +407,7 @@ class VisualWorkerRuntime:
         self._claims: dict[str, str] = {}
         self._capture_sources: dict[str, tuple[datetime, RGBDObservation]] = {}
         self._ordinary_capture_claim: tuple[str, RGBDObservation] | None = None
+        self._initial_frame_taken: InitialFrameCaptureRecord | None = None
         self._effect_capture_claims: set[tuple[str, str]] = set()
         self._returned_effects: dict[str, str] = {}
         self._phase_receipts: dict[tuple[str, str], str] = {}
@@ -2949,8 +2961,127 @@ class VisualWorkerRuntime:
         self.check_active(robot_state)
         return result.record
 
+    def reserve_initial_frame_capture(
+        self, observation: RGBDObservation, recorder: VisualRawRecorderV3, robot_state: RobotState
+    ) -> InitialFrameCaptureRecord | None:
+        """Durably reserve and take the one capture while this owner retains the job fence."""
+        from cloud_edge_robot_arm.vision.raw_recorder_v3 import VisualRawRecorderV3
+
+        repository = self.source.event_repository
+        if (
+            not self.initial_frame_refresh_enabled
+            or type(repository) is not SQLiteEventAutonomyRepository
+            or type(recorder) is not VisualRawRecorderV3
+        ):
+            raise RuntimeError("capture-only requires its original Workbench source")
+        with self._lock, self.source.job_repository.publication_guard():
+            self.check_active(robot_state)
+            bootstrap = self.bootstrap
+            if (
+                bootstrap.terminal_reason != "original_adopted"
+                or bootstrap.observation != observation
+                or self._last_observation != observation
+                or self._claims
+                or self._ordinary_capture_claim is not None
+                or self._initial_frame_taken is not None
+                or self._phase_receipts
+                or self._returned_effects
+                or self._supervision_handles
+            ):
+                raise RuntimeError("capture-only requires the idle newly adopted first checkpoint")
+            age = _initial_frame_age_for_capture_only(observation)
+            if not age["stale"]:
+                return None
+            publication = self.publication
+            identity, acquisition_id, _ = recorder.initial_frame_capture_source(
+                self.original, observation, refresh=False
+            )
+            origin = InitialFrameCaptureOrigin(
+                task_id=publication.identity.task_id,
+                bootstrap_id=bootstrap.definition.bootstrap_id,
+                original_plan_hash=publication.original_plan_hash,
+                initial_checkpoint_hash=publication.checkpoint.checkpoint_hash,
+                prior_publication_hash=publication.digest(),
+                original_observation_sha256=age["observation_sha256"],
+                original_acquisition_id=acquisition_id,
+                original_frame_id=observation.frame_id,
+                camera_source_sha256=camera_source_descriptor_sha256(observation),
+                raw_identity_sha256=identity.digest(),
+                capture_window_id=age["capture_window_id"],
+                lower_age_ns=age["lower_age_ns"],
+                upper_age_ns=age["upper_age_ns"],
+            )
+            reserved = repository._reserve_initial_frame_capture(origin)
+            if reserved is None:
+                raise RuntimeError("capture-only reservation was refused")
+            self.check_active(robot_state)
+            taken = repository._take_initial_frame_capture(reserved)
+            if taken is None:
+                raise RuntimeError("capture-only reservation was not taken")
+            self._initial_frame_taken = taken
+            return taken
+
+    def begin_initial_frame_capture(
+        self, taken: InitialFrameCaptureRecord, robot_state: RobotState
+    ) -> None:
+        with self._lock:
+            if taken is not self._initial_frame_taken:
+                raise RuntimeError("capture-only handoff belongs to another live owner")
+            claim = taken.origin.claim_id
+            if claim in self._operational_pending:
+                raise RuntimeError("capture-only handoff is already in flight")
+            self.check_active(robot_state)
+            self._operational_begin(claim, "capture")
+
+    def complete_initial_frame_capture(
+        self, taken: InitialFrameCaptureRecord, observation: RGBDObservation,
+        recorder: VisualRawRecorderV3, robot_state: RobotState,
+    ) -> InitialFrameCaptureRecord:
+        repository = self.source.event_repository
+        assert type(repository) is SQLiteEventAutonomyRepository
+        with self._lock, self.source.job_repository.publication_guard():
+            if taken is not self._initial_frame_taken:
+                raise RuntimeError("capture-only completion lacks its live handoff")
+            self._initial_frame_taken = None
+            self.check_active(robot_state)
+            previous = self.bootstrap.observation
+            if (
+                previous is None
+                or observation.frame_id == previous.frame_id
+                or observation.observation_id == previous.observation_id
+                or not previous.captured_at < observation.captured_at <= datetime.now(UTC)
+            ):
+                raise RuntimeError("capture-only returned its old frame or invalid wall clock")
+            identity, acquisition_id, acquisition_hash = recorder.initial_frame_capture_source(
+                self.original, observation, refresh=True
+            )
+            if identity.digest() != taken.origin.raw_identity_sha256:
+                raise RuntimeError("capture-only worker recorder changed after reservation")
+            receipt = self._operational_finish(taken.origin.claim_id)
+            _register_observation(self._operational_owner, receipt, observation)
+            window = _reference_for_observation(observation, "capture")
+            result = InitialFrameCaptureResult(
+                acquisition_id=acquisition_id,
+                frame_id=observation.frame_id,
+                observation_sha256=_observation_key(observation),
+                media_sha256=observation.checksum_sha256,
+                raw_acquisition_sha256=acquisition_hash,
+                camera_source_sha256=camera_source_descriptor_sha256(observation),
+                capture_window_id=window["window_id"],
+                capture_lower_ns=receipt.lower_ns,
+                capture_upper_ns=receipt.upper_ns,
+            )
+            if _check_observation(observation, "capture") is not True:
+                raise RuntimeError("capture-only new frame exceeded its own original window")
+            completed = repository._advance_initial_frame_capture(taken, captured=result)
+            if completed is None:
+                raise RuntimeError("capture-only completion lost its original owner or source")
+            return completed
+
     def reserve_capture(self, robot_state: RobotState, *, initial: bool = False) -> str:
         with self._lock:
+            if self.initial_frame_refresh_enabled and not initial:
+                raise RuntimeError("capture-only Workbench has no ordinary reobservation")
             if self.is_adopted:
                 self.check_active(robot_state)
                 if initial or self._ordinary_capture_claim is None:
@@ -3038,6 +3169,11 @@ class VisualWorkerRuntime:
         owner = self._operational_owner
         return owner is not None and owner.accepts_ten_second_plan_replies
 
+    @property
+    def initial_frame_refresh_enabled(self) -> bool:
+        owner = self._operational_owner
+        return owner is not None and owner.initial_frame_refresh_enabled
+
     def take_plan_reply_clock_checks(self, claim_id: str) -> list[dict[str, object]]:
         owner = self._operational_owner
         return [] if owner is None else owner.take_plan_reply_checks(claim_id)
@@ -3118,6 +3254,8 @@ class VisualWorkerRuntime:
     ) -> VisualWorkerRouteResult:
         """Publish one canonical route; historical reobservation never repeats work."""
         with self._lock:
+            if self.initial_frame_refresh_enabled:
+                raise RuntimeError("capture-only Workbench has no ordinary verification route")
             self.check_active(online.robot_state)
             if (
                 self._ordinary_capture_claim is not None

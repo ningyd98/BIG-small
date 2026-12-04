@@ -178,6 +178,8 @@ class DomainRandomizationDraft(BaseModel):
 
 PLAN_REPLY_AGE_PARAMETER = "plan_reply_age_policy"
 PLAN_REPLY_AGE_ORIGINAL_FRAME_10S = "ORIGINAL_FRAME_10S_V1"
+INITIAL_FRAME_REFRESH_PARAMETER = "initial_frame_refresh_policy"
+INITIAL_FRAME_CAPTURE_ONLY = "CAPTURE_ONLY_V1"
 
 
 class ExperimentDraft(BaseModel):
@@ -264,6 +266,24 @@ class ExperimentDraft(BaseModel):
             ):
                 raise ValueError(
                     "PLAN reply age policy requires fixed S01 MuJoCo RGB-D closed loop"
+                )
+        if INITIAL_FRAME_REFRESH_PARAMETER in self.parameter_overrides:
+            policy = self.parameter_overrides[INITIAL_FRAME_REFRESH_PARAMETER]
+            if type(policy) is not str or policy != INITIAL_FRAME_CAPTURE_ONLY:
+                raise ValueError("unsupported initial frame refresh policy")
+            if (
+                self.parameter_overrides.get(PLAN_REPLY_AGE_PARAMETER)
+                != PLAN_REPLY_AGE_ORIGINAL_FRAME_10S
+                or self.run_type != SimulationRunType.SINGLE
+                or len(self.seeds) != 1
+                or len(self.control_modes) != 1
+                or len(self.network_profiles) != 1
+                or len(self.fault_profiles) != 1
+                or self.repetitions != 1
+            ):
+                raise ValueError(
+                    "initial frame refresh policy requires one fixed S01 run "
+                    "with the 10 second PLAN"
                 )
         invalid_modes = sorted(set(self.control_modes).difference({"PCSC", "ETEAC", "AUTO"}))
         if invalid_modes:

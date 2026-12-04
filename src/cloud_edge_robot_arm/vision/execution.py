@@ -1210,6 +1210,8 @@ class _VisualEpisode:
                 self.check_active()
                 if runtime.bootstrap.planning_source_usable:
                     return draft
+                if getattr(runtime, "initial_frame_refresh_enabled", False):
+                    raise _EpisodeStopped("WORKER_CAPTURE_ONLY_PLAN_NOT_ADOPTABLE")
                 self.recapture(advance_steps=1)
                 continue
             if (
@@ -1243,6 +1245,8 @@ class _VisualEpisode:
             self.recapture()
 
     def execute(self, contract: TaskContract, step: TaskStep) -> bool:
+        if getattr(self.worker_runtime, "initial_frame_refresh_enabled", False):
+            raise _EpisodeStopped("WORKER_CAPTURE_ONLY_SKILL_FORBIDDEN")
         self.check_active()
         self.validate_role_boundary()
         self.require_native_action_evidence(contract, step, boundary="PRE_SAFETY")
@@ -1534,6 +1538,8 @@ class _VisualEpisode:
         from cloud_edge_robot_arm.vision.action_evidence import native_action_contract
 
         assert self.worker_runtime is not None
+        if getattr(self.worker_runtime, "initial_frame_refresh_enabled", False):
+            raise _EpisodeStopped("WORKER_CAPTURE_ONLY_SKILL_FORBIDDEN")
         self.check_active()
         self.validate_role_boundary()
         current = self.worker_runtime.publication
@@ -2155,6 +2161,12 @@ class _VisualEpisode:
             self.require_continuous_grasp = False
 
     def run_online(self) -> bool:
+        if getattr(self.worker_runtime, "initial_frame_refresh_enabled", False) and (
+            self.policy.raw_recorder is None
+            or self.wait_clock is not None
+            or self.supervision is not None
+        ):
+            raise _EpisodeStopped("WORKER_CAPTURE_ONLY_STATIC_RECORDER_REQUIRED")
         self.recapture()
         assert self.observation is not None
         state = self.robot.get_state()
@@ -2296,6 +2308,40 @@ class _VisualEpisode:
         recorder = self.policy.raw_recorder
         if recorder is not None:
             self.worker_call(lambda: recorder.bind_worker_source(runtime))
+        if getattr(runtime, "initial_frame_refresh_enabled", False):
+            if recorder is None or self.wait_clock is not None or self.supervision is not None:
+                raise _EpisodeStopped("WORKER_CAPTURE_ONLY_STATIC_RECORDER_REQUIRED")
+            self.check_active()
+            self.validate_role_boundary()
+            taken = self.worker_call(
+                lambda: runtime.reserve_initial_frame_capture(
+                    self.observation, recorder, self.robot.get_state()
+                )
+            )
+            if taken is None:
+                raise _EpisodeStopped("WORKER_CAPTURE_ONLY_ORIGINAL_NOT_EXPIRED")
+            self.check_active()
+            self.validate_role_boundary()
+            self.worker_call(
+                lambda: runtime.begin_initial_frame_capture(taken, self.robot.get_state())
+            )
+            new_frame = recorder.capture(source_only=True)
+            self.check_active()
+            self.validate_role_boundary()
+            receipt = self.worker_call(
+                lambda: runtime.complete_initial_frame_capture(
+                    taken, new_frame, recorder, self.robot.get_state()
+                )
+            )
+            self.count += 1
+            self.budget = runtime.verification_state
+            self.records.append(
+                {
+                    "layer": "WORKER_INITIAL_FRAME_CAPTURE_ONLY",
+                    "receipt": receipt.model_dump(mode="json"),
+                }
+            )
+            raise _EpisodeStopped("WORKER_CAPTURE_ONLY_COMPLETED")
         self.tracker = make_target_tracker(
             self.observation,
             draft.observation_evidence or {},

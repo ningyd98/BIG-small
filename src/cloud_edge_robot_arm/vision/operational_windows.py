@@ -141,6 +141,7 @@ class _Startup:
     thread_id: int
     mode: str
     plan_reply_10s: bool
+    initial_frame_capture_only: bool
 
 
 @dataclass(frozen=True)
@@ -182,13 +183,47 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
     )
     from cloud_edge_robot_arm.simulation_runtime.worker import SimulationWorker
     from cloud_edge_robot_arm.simulation_workbench.models import (
+        INITIAL_FRAME_CAPTURE_ONLY,
+        INITIAL_FRAME_REFRESH_PARAMETER,
         PLAN_REPLY_AGE_PARAMETER,
         ExperimentDraft,
     )
     from cloud_edge_robot_arm.vision.runtime_binding import RoleRuntimeBinding
 
-    parameters = job.draft.get("parameter_overrides", {})
+    def sources(record):
+        draft = record.draft.get("parameter_overrides", {})
+        manifest = record.manifest.get("normalized_config")
+        registered = manifest.get("parameter_overrides") if type(manifest) is dict else None
+        return draft, registered
+
+    current = (
+        worker.repository.get_job(job.job_id)
+        if type(worker) is SimulationWorker
+        and type(worker.repository) is SQLiteSimulationJobRepository
+        else None
+    )
+    parameters, manifest_parameters = sources(job)
+    persisted = sources(current) if current is not None else ()
+    policy_keys = {PLAN_REPLY_AGE_PARAMETER, INITIAL_FRAME_REFRESH_PARAMETER}
+    if any(
+        type(values) is dict and not policy_keys.isdisjoint(values)
+        for values in (parameters, manifest_parameters, *persisted)
+    ) and (
+        current is None
+        or type(parameters) is not dict
+        or parameters != manifest_parameters
+        or current.draft != job.draft
+        or current.manifest != job.manifest
+        or current.manifest.get("reproducibility_hash") != current.reproducibility_hash
+    ):
+        raise OperationalTimeError("visual policies require their original Workbench manifest")
+
     plan_reply_10s = type(parameters) is dict and PLAN_REPLY_AGE_PARAMETER in parameters
+    refresh_declared = type(parameters) is dict and INITIAL_FRAME_REFRESH_PARAMETER in parameters
+    if refresh_declared and not plan_reply_10s:
+        raise OperationalTimeError(
+            "initial frame refresh policy requires the original 10 second PLAN"
+        )
     if getattr(worker, "_operational_prefix_application", None) is not None or (
         getattr(worker, "_native_clock_prefix_application", None) is not None
     ):
@@ -224,14 +259,9 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
         raise OperationalTimeError("actual visual startup binding required")
     if worker in _PENDING or worker in _OWNERS:
         raise OperationalTimeError("startup cannot be issued twice")
-    current = worker.repository.get_job(job.job_id)
+    assert current is not None
     mode = worker._frozen_operational_time_mode
-    if plan_reply_10s and (
-        mode != "UTC_LEGACY_VETO"
-        or current.draft != job.draft
-        or current.manifest["normalized_config"]["parameter_overrides"] != parameters
-        or current.manifest["reproducibility_hash"] != current.reproducibility_hash
-    ):
+    if plan_reply_10s and mode != "UTC_LEGACY_VETO":
         raise OperationalTimeError(
             "PLAN reply age policy requires its original Workbench manifest and clock"
         )
@@ -258,6 +288,9 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
     binding = worker.visual_role_binding
     binding_hash = _hash(binding.evidence())
     policy = binding.evidence()["edge_policy"]["verification_budget"]
+    initial_frame_capture_only = (
+        draft.parameter_overrides.get(INITIAL_FRAME_REFRESH_PARAMETER) == INITIAL_FRAME_CAPTURE_ONLY
+    )
     _PENDING[worker] = _Startup(
         worker,
         worker.repository,
@@ -274,6 +307,7 @@ def _prepare_startup(worker: SimulationWorker, job: object) -> bool:
         threading.get_ident(),
         mode,
         plan_reply_10s,
+        initial_frame_capture_only,
     )
     return True
 
@@ -339,6 +373,10 @@ class OperationalWindowOwner:
     @property
     def accepts_ten_second_plan_replies(self) -> bool:
         return self._startup.plan_reply_10s
+
+    @property
+    def initial_frame_refresh_enabled(self) -> bool:
+        return self._startup.initial_frame_capture_only
 
     @property
     def clock(self) -> OperationalClockOwner:
@@ -941,6 +979,31 @@ def _register_observation(
         owner._plan_reply_frames[key] = owner._issue(
             "plan_reply_capture", event, budget_ns=_TEN_NS, parent_ids=()
         )
+
+
+def _initial_frame_age_for_capture_only(observation: object) -> dict[str, Any]:
+    """Read the age bounds of an actual capture registered for the original PLAN."""
+    owner = _current_owner()
+    if owner is None or not owner.initial_frame_refresh_enabled:
+        raise OperationalTimeError("capture-only Workbench owner is unavailable")
+    if owner.check(owner.task_window, after=owner.task_origin_token).status != "VALID":
+        raise OperationalTimeError("original task or verification window unavailable")
+    key = _observation_key(observation)
+    registration = owner._observations.get(key)
+    if registration is None or key not in owner._plan_reply_frames:
+        raise OperationalTimeError("capture-only requires the actual original frame")
+    event, capture = registration
+    current = owner.clock.read_current(after=_event_token(owner, event))
+    age = owner.clock.age_bounds(event, current)
+    if age.lower_ns <= _FIVE_NS < age.upper_ns:
+        raise OperationalTimeError("original capture age is ambiguous at five seconds")
+    return {
+        "observation_sha256": key,
+        "capture_window_id": capture,
+        "lower_age_ns": age.lower_ns,
+        "upper_age_ns": age.upper_ns,
+        "stale": age.lower_ns > _FIVE_NS,
+    }
 
 
 def _reference_for_observation(

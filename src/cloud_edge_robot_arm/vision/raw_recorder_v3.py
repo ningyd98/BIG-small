@@ -606,13 +606,64 @@ class VisualRawRecorderV3:
                 if operation["action"] is None:
                     self._last_returned_span = None
 
-    def capture(self) -> RGBDObservation:
+    def initial_frame_capture_source(
+        self, original: VisualOriginalPlan, observation: RGBDObservation, *, refresh: bool
+    ) -> tuple[RawEpisodeIdentityV3, str, str]:
+        """Return the actual bound, stationary acquisition without exporting geometry."""
+        self._require_open()
+        identity = self._identity
+        if (
+            identity is None
+            or self._worker_source_metadata is None
+            or self._original is None
+            or self._original.digest() != original.digest()
+            or identity.owner_identity != original.identity
+            or identity.episode_id != self.backend._episode_id
+            or identity.asset_hash != self._current_asset_hash()
+            or self._reset_count != 1
+            or self._reset_metadata is None
+            or self._reset_metadata["config"] != _plain(self.backend._config)
+            or self._reset_metadata["scenario"] != _plain(self.backend._scenario)
+            or self.backend.total_physics_steps != 120
+            or self._allocated_actions
+            or self._commands
+            or self.backend.command_records
+            or self._audit_failures
+            or self.backend.operation_observer_failures
+            or not self._frames
+        ):
+            raise RuntimeError("capture-only requires the still stationary bound worker recorder")
+        frame = self._frames[-1]
+        interval = next(
+            (
+                row for row in reversed(self._intervals)
+                if row["interval_id"] == frame["interval_id"]
+            ),
+            None,
+        )
+        if (
+            frame["input_role"] != ("SOURCE" if refresh else "ONLINE")
+            or observation.source != "mujoco_camera"
+            or frame["observation_payload"] != observation.model_dump(mode="json")
+            or frame["joined_physics_observation_hash"] != _digest(self._previous_state)
+            or len(frame["pass_state_hashes"]) != 3
+            or len(set(frame["pass_state_hashes"])) != 1
+            or interval is None
+            or interval["disposition"] != "COMPLETE"
+            or interval["start_step"] != 120
+            or interval["end_step"] != 120
+        ):
+            raise RuntimeError("capture-only requires its actual original camera boundary")
+        source = {key: value for key, value in frame.items() if key != "file_hashes"}
+        return identity, frame["acquisition_id"], _digest(source)
+
+    def capture(self, *, source_only: bool = False) -> RGBDObservation:
         self._require_open()
         if self._explicit_capture:
             raise RuntimeError("nested acquisition forbidden")
         transform = getattr(self.capture_session, "transform_observation", None)
-        self._explicit_capture = True
-        self._derived_capture = callable(transform)
+        self._explicit_capture = not source_only
+        self._derived_capture = callable(transform) and not source_only
         try:
             frame = self.capture_session.capture_with_instances()
             self.last_captured_frame = frame

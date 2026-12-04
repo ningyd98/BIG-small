@@ -9,6 +9,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Lock
@@ -36,6 +37,11 @@ from cloud_edge_robot_arm.repositories.event_autonomy.protocol import (
     IdempotencyConflictError,
     _local_legacy_write_guard_unlocked,
     local_event_repository,
+)
+from cloud_edge_robot_arm.repositories.event_autonomy.visual_capture_only import (
+    InitialFrameCaptureOrigin,
+    InitialFrameCaptureRecord,
+    InitialFrameCaptureResult,
 )
 
 _BOOTSTRAP_COLUMNS = (
@@ -247,6 +253,8 @@ class SQLiteEventAutonomyRepository:
             _local_legacy_write_guard_unlocked(
                 self, "initialize_visual_supervision_if_absent", (definition,), {}
             )
+            if self._initial_frame_capture_locked(task) is not None:
+                return None
             stored = self._visual_supervision_locked(task)
             if stored is not None:
                 if stored.definition.digest() != definition.digest():
@@ -302,6 +310,8 @@ class SQLiteEventAutonomyRepository:
             _local_legacy_write_guard_unlocked(
                 self, "transition_visual_supervision_if_current", (), {"request": request}
             )
+            if self._initial_frame_capture_locked(task) is not None:
+                return None
             stored = self._visual_supervision_locked(task)
             prior = self._visual_record_locked(task)
             if stored is None or prior is None:
@@ -521,6 +531,13 @@ class SQLiteEventAutonomyRepository:
                 record_hash TEXT NOT NULL,
                 PRIMARY KEY (task_id, event_key),
                 UNIQUE (task_id, source_key)
+            );
+            CREATE TABLE IF NOT EXISTS visual_initial_frame_captures (
+                task_id TEXT PRIMARY KEY,
+                claim_id TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL CHECK (status IN ('RESERVED', 'TAKEN', 'CAPTURED')),
+                payload_json TEXT NOT NULL,
+                record_hash TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS visual_original_plans (
                 task_id TEXT NOT NULL,
@@ -3035,6 +3052,198 @@ class SQLiteEventAutonomyRepository:
             self._conn.execute("BEGIN")
             return self._visual_verification_record_locked(task_id, event_key=event_key)
 
+    def _initial_frame_capture_locked(self, task_id: str) -> InitialFrameCaptureRecord | None:
+        row = self._conn.execute(
+            "SELECT * FROM visual_initial_frame_captures WHERE task_id=?", (task_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        record = InitialFrameCaptureRecord.model_validate_json(row["payload_json"])
+        if (
+            record.origin.task_id != task_id
+            or record.origin.claim_id != row["claim_id"]
+            or record.status != row["status"]
+            or record.digest() != row["record_hash"]
+        ):
+            raise ValueError("stored initial frame capture identity differs")
+        return record
+
+    def get_initial_frame_capture(self, task_id: str) -> InitialFrameCaptureRecord | None:
+        with self._write_lock, self._conn:
+            self._conn.execute("BEGIN")
+            return self._initial_frame_capture_locked(task_id)
+
+    def _initial_frame_capture_group_locked(
+        self, origin: InitialFrameCaptureOrigin, *, expected_revision: int, expected_hash: str
+    ) -> tuple[Any, Any, Any, Any] | None:
+        from cloud_edge_robot_arm.repositories.event_autonomy.visual_owner import (
+            current_publication,
+        )
+        from cloud_edge_robot_arm.repositories.event_autonomy.visual_verification import (
+            camera_source_descriptor_sha256,
+        )
+        from cloud_edge_robot_arm.vision.operational_windows import _observation_key
+
+        task_id = origin.task_id
+        prior = self._visual_record_locked(task_id)
+        if (
+            prior is None
+            or prior.owner_revision != expected_revision
+            or prior.digest() != expected_hash
+            or prior.original_plan_hash != origin.original_plan_hash
+            or prior.checkpoint.checkpoint_hash != origin.initial_checkpoint_hash
+            or prior.checkpoint.current_step_index != 0
+            or prior.checkpoint.completed_step_ids
+            or prior.to_payload()["grounding"] is not None
+            or self._replan_cancelled_locked(task_id)
+        ):
+            return None
+        original = self._visual_original_locked(task_id, prior.checkpoint.plan_version)
+        if original is None or not self._visual_versions_match(original):
+            return None
+        bootstrap = self._visual_bootstrap_locked(origin.bootstrap_id)
+        if (
+            bootstrap is None
+            or bootstrap.terminal_reason != "original_adopted"
+            or bootstrap.definition.episode_id != task_id
+            or bootstrap.definition.lease.identity(
+                episode_id=task_id, task_id=task_id,
+                plan_id=original.identity.plan_id, robot_id=original.identity.robot_id,
+            ) != original.identity
+            or bootstrap.observation is None
+            or bootstrap.observation.frame_id != origin.original_frame_id
+            or _observation_key(bootstrap.observation) != origin.original_observation_sha256
+            or camera_source_descriptor_sha256(bootstrap.observation) != origin.camera_source_sha256
+        ):
+            return None
+        for table in (
+            "visual_verification_routes",
+            "visual_supervision",
+            "replan_apply_records",
+            "command_acks",
+        ):
+            if self._conn.execute(
+                f"SELECT 1 FROM {table} WHERE task_id=? LIMIT 1", (task_id,)
+            ).fetchone() is not None:
+                return None
+        group = self._visual_verification_group_locked(task_id)
+        ancestor = self._visual_record_locked(task_id, 1) if expected_revision == 2 else None
+        if not current_publication(prior, original, *group, previous=ancestor):
+            return None
+        _, _, pool, retry = group
+        if pool.state.exhausted_reason is not None:
+            return None
+        return prior, original, pool, retry
+
+    def _reserve_initial_frame_capture(
+        self, origin: InitialFrameCaptureOrigin
+    ) -> InitialFrameCaptureRecord | None:
+        """Commit the one diagnostic reservation and budget debit together."""
+        from cloud_edge_robot_arm.repositories.event_autonomy.visual_owner import (
+            operation_hash,
+            publication,
+        )
+
+        if type(origin) is not InitialFrameCaptureOrigin:
+            raise TypeError("typed initial frame capture origin required")
+        origin = InitialFrameCaptureOrigin.model_validate_json(origin.model_dump_json())
+        task_id = origin.task_id
+        with self._write_lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            if self._initial_frame_capture_locked(task_id) is not None:
+                return None
+            group = self._initial_frame_capture_group_locked(
+                origin, expected_revision=1, expected_hash=origin.prior_publication_hash
+            )
+            if group is None:
+                return None
+            prior, original, pool, retry = group
+            remaining = pool.state.remaining_reobservations
+            if remaining <= 0:
+                return None
+            after = replace(
+                pool, state=replace(pool.state, remaining_reobservations=remaining - 1),
+                revision=pool.revision + 1, updated_at=datetime.now(UTC), content_hash="",
+            )
+            generation = prior.state_generation + 1
+            key = operation_hash(
+                task_id=task_id,
+                owner_epoch=prior.identity.owner_epoch,
+                expected_owner_revision=prior.owner_revision,
+                expected_contract_hash=prior.to_payload()["contract_hash"],
+                expected_checkpoint_hash=origin.initial_checkpoint_hash,
+                checkpoint=prior.checkpoint,
+                grounding=None,
+                state_generation=generation,
+            )
+            produced = publication(
+                original, prior.checkpoint, after, retry, revision=prior.owner_revision + 1,
+                generation=generation, source_revision=prior.owner_revision, operation_hash=key,
+                grounding=None,
+            )
+            record = InitialFrameCaptureRecord(
+                origin=origin,
+                produced_publication_hash=produced.digest(),
+                budget_before_sha256=pool.content_hash,
+                budget_after_sha256=after.content_hash,
+            )
+            changed = self._conn.execute(
+                "UPDATE verification_budgets SET revision=?,payload_json=?,content_hash=? "
+                "WHERE task_id=? AND revision=? AND content_hash=?",
+                (after.revision, self._json(after.to_payload()), after.content_hash,
+                 task_id, pool.revision, pool.content_hash),
+            )
+            if changed.rowcount != 1:
+                raise RuntimeError("initial frame capture budget lost its CAS")
+            self._visual_store_record_locked(produced)
+            self._conn.execute(
+                "INSERT INTO visual_initial_frame_captures VALUES (?,?,?,?,?)",
+                (task_id, origin.claim_id, record.status,
+                 record.model_dump_json(), record.digest()),
+            )
+            return record
+
+    def _take_initial_frame_capture(
+        self, reserved: InitialFrameCaptureRecord
+    ) -> InitialFrameCaptureRecord | None:
+        """Consume the reservation before the live owner can touch the camera."""
+        return self._advance_initial_frame_capture(reserved, captured=None)
+
+    def _advance_initial_frame_capture(
+        self, expected: InitialFrameCaptureRecord, *, captured: InitialFrameCaptureResult | None
+    ) -> InitialFrameCaptureRecord | None:
+        if type(expected) is not InitialFrameCaptureRecord:
+            raise TypeError("typed initial frame capture record required")
+        status = "TAKEN" if captured is None else "CAPTURED"
+        previous = "RESERVED" if captured is None else "TAKEN"
+        task_id = expected.origin.task_id
+        with self._write_lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            actual = self._initial_frame_capture_locked(task_id)
+            if actual is None or actual != expected or actual.status != previous:
+                return None
+            group = self._initial_frame_capture_group_locked(
+                actual.origin, expected_revision=2, expected_hash=actual.produced_publication_hash
+            )
+            if group is None or group[2].content_hash != actual.budget_after_sha256:
+                return None
+            updated = InitialFrameCaptureRecord(
+                origin=actual.origin,
+                produced_publication_hash=actual.produced_publication_hash,
+                budget_before_sha256=actual.budget_before_sha256,
+                budget_after_sha256=actual.budget_after_sha256,
+                status=status, captured=captured,
+            )
+            changed = self._conn.execute(
+                "UPDATE visual_initial_frame_captures SET status=?,payload_json=?,record_hash=? "
+                "WHERE task_id=? AND status=? AND record_hash=?",
+                (status, updated.model_dump_json(), updated.digest(),
+                 task_id, previous, actual.digest()),
+            )
+            if changed.rowcount != 1:
+                raise RuntimeError("initial frame capture lost its CAS")
+            return updated
+
     def route_visual_verification_if_current(
         self,
         *,
@@ -3056,6 +3265,8 @@ class SQLiteEventAutonomyRepository:
             _local_legacy_write_guard_unlocked(
                 self, "route_visual_verification_if_current", (), {"request": request}
             )
+            if self._initial_frame_capture_locked(task_id) is not None:
+                return None
             stored = self._visual_verification_record_locked(task_id, event_key=request.event_key)
             same_event = stored is not None
             if stored is None:
@@ -3408,6 +3619,8 @@ class SQLiteEventAutonomyRepository:
                     "state_generation": state_generation,
                 },
             )
+            if self._initial_frame_capture_locked(task_id) is not None:
+                return None
             duplicate = self._visual_record_locked(task_id, expected_owner_revision + 1)
             if duplicate is not None and duplicate.to_payload()["operation_hash"] == key:
                 return duplicate.detached()
