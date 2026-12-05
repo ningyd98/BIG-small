@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 源核验词法祖先对照。** 18 组文件观察和结果一致，包含 7 组独立写进程，双冷读和 5 项负控通过。直接父列表构造由 56 次降为 2 次，保留实际逐文件检查和读取。两组无探针对照每次中位净省 0.426 和 0.518 毫秒，候选未达原生准入。同一 95 节点复验 89 通过、6 跳过，正式 B0 仍为 0/480。[等价对照与计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-inventory-path-cost-20261205/step-report.md)
+
 **2026-12-05 B0 作业库读与源核验诊断。** 真实作业库正常对照从四次初始化、七个连接降到三次、六个，但退役库自动修复和坏表拒绝在两项独立换库对照中发生变化，候选判退。用四个原生案共同登记的 55 个源反序复测，核验约 6.7 毫秒，含 457 次符号链接检查及 56 次路径解析。同长改字节和父目录符号链接均拒绝。46 项定向回归和反序冷读通过。正式 B0 为 0/480。[永久记录](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-fresh-wait-job-read-20261205/step-report.md)
 
 **2026-12-05 B0 原生 WAIT 耗时归因。** 两对断网 MuJoCo 完整对照、同态前八步和反序冷读通过。角色与源文件检查、租约与作业库各耗时约七秒。10,181 次 Bootstrap 读取均命中已验证的精确行，完整重放零次。两大耗时差低于探针扰动，整段速率仍约 0.20。56 项定向测试通过、6 跳过，四个读回负控拒绝。四次均实测保护停机，无放置和新云请求，正式 B0 仍为 0/480。[实测分类与原件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-wait-throughput-attribution-20261205/step-report.md)
