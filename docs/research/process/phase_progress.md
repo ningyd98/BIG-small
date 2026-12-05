@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 四臂对照的令牌预检。** 原生产 SQLite 读入口正反序各通过 11 项真实写者负控，撤销、换票、取消、撤租、两个库换 inode 以及到期等号都在下一次检查拒绝。独立无网沙盒通过实际只读根，并拒绝可写子挂载。首个钥匙权限拒绝和原撤租语义留存。本轮未接入 MuJoCo worker，四臂计时待实跑，正式 B0 为 0/480。[真实提交与只读预检](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-signed-release-fresh-token-pair-20261205/step-report-preflight.md)
+
 **2026-12-05 B0 私有已签发布原生 WAIT。** 原守卫完成 7 次采集、985 个 WAIT 步，回包交付 19.469 秒，仿真与墙时之比 0.211。保持关节和急停均被接受，零停后积分、零普通动作、零放置、零新云请求。39 个归档安装包核查 54 个精确补件，实际文件加载闭包与原件双冷读通过。全量跟踪超时和影子闭包拒绝保留。四臂对照待实跑，正式 B0 仍为 0/480。[实际采集、保护命令和完整原件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-immutable-release-native-wait-20261205/step-report.md)
 
 **2026-12-05 B0 已签私有只读发布预检。** 两个独立无网沙盒在测试签名序号 3 完成。702 个项目文件、55 个角色登记源及预检中的实际模块与平台映射通过校验，复得场景原摘要。双冷独立验签八次真实 SQLite 提交，撤销、旧票据、换代、换库和实际可写子挂载均拒绝。零动作、零积分、零云。原生 WAIT 整段尚未对照，正式 B0 仍为 0/480。[发布树与撤销证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-immutable-role-release-admission-20261205/step-report.md)
