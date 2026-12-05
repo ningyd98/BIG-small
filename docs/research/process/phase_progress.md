@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 SQLite 初始化候选并发对照。** 正反序 60 次库初始化中，独立写者提交删除索引后，原初始化首返已修复索引，候选首返仍缺索引。下一次原读自动修复会掩盖差异。补充七类边界正反序一致，双冷读通过。候选停止于语义准入，正式 B0 为 0/480。[原始反例与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sqlite-initialize-exact-schema-fast-path-20261205/step-report.md)
+
 **2026-12-05 B0 原生 WAIT SQLite 热点。** 两对有无探针实际扰动为 0.437 和 0.181 毫秒/步。作业库每臂独占约 11.8 秒，反复初始化约 7.0 秒，10,091 次 Bootstrap 均命中原视图。同签代十一项原生负控、逐步核票及双冷读通过。初始化具备继续验证的成本空间，单项减少仍不足以达到实时。正式 B0 为 0/480。[归因计时、样本和证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-post-serial7-wait-residual-attribution-20261205/step-report-serial8.md)
 
 **2026-12-05 B0 同签代四臂 WAIT。** 按 A1、B1、B2、A2 完成。两对交付各省 6.785 和 6.879 秒，B 的实时速率为 0.245 和 0.246。每个真实 WAIT 步的新鲜令牌均可追踪，首八步物理与控制向量相同。十一项同签代负控均有命令级原件，取消及撤租保留原退出 1，停后零积分。B 批内仍约有 11.6 秒未分类。正式 B0 为 0/480。[四臂计时与控制原件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-signed-release-fresh-token-pair-20261205/step-report-serial7-pair.md)
