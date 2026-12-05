@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 原生 WAIT 耗时归因。** 两对断网 MuJoCo 完整对照、同态前八步和反序冷读通过。角色与源文件检查、租约与作业库各耗时约七秒。10,181 次 Bootstrap 读取均命中已验证的精确行，完整重放零次。两大耗时差低于探针扰动，整段速率仍约 0.20。56 项定向测试通过、6 跳过，四个读回负控拒绝。四次均实测保护停机，无放置和新云请求，正式 B0 仍为 0/480。[实测分类与原件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-native-wait-throughput-attribution-20261205/step-report.md)
+
 **2026-12-05 B0 回包交付与登记技能。** 142 项定向回归通过。同一历史 Sol 回包在隔离原生 worker 中，等待推进从 2,299 步降到 987 步，交付从 47.004 降到 20.542 秒。两次均实际保护停机，零普通技能，零稳定放置。SQLite 软件对照采用完整八步草案，拒绝首步 HOME。实际等待速率约 0.20，未达 1:1 或本地 5 秒门，未新发付费请求，正式 B0 仍为 0/480。[原件、回归和准入](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-live-plan-delivery-admission-20261205/step-report.md)
 
 **2026-12-05 B0 逐案来源与真实 Sol。** 普通结算入口发布版本化案级来源，76 项定向测试通过。新开发案 `984587` 一次真实 GPT‑6.2 Sol 请求，774 tokens，应用输运 3.803 秒，worker 约 51.601 秒才记录返回。原案首步 HOME 的注册约束拒绝经 SQLite 原稿复算。安全停机，零技能，物块区外。58 个案级原件与闭合租约两次复核一致，正式 B0 保持 0/480。[真实结果和后继证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-case-source-contract-20261205/step-report.md)
