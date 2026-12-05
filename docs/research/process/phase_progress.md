@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 已签私有只读发布预检。** 两个独立无网沙盒在测试签名序号 3 完成。702 个项目文件、55 个角色登记源及预检中的实际模块与平台映射通过校验，复得场景原摘要。双冷独立验签八次真实 SQLite 提交，撤销、旧票据、换代、换库和实际可写子挂载均拒绝。零动作、零积分、零云。原生 WAIT 整段尚未对照，正式 B0 仍为 0/480。[发布树与撤销证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-immutable-role-release-admission-20261205/step-report.md)
+
 **2026-12-05 B0 源核验词法祖先对照。** 18 组文件观察和结果一致，包含 7 组独立写进程，双冷读和 5 项负控通过。直接父列表构造由 56 次降为 2 次，保留实际逐文件检查和读取。两组无探针对照每次中位净省 0.426 和 0.518 毫秒，候选未达原生准入。同一 95 节点复验 89 通过、6 跳过，正式 B0 仍为 0/480。[等价对照与计时](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-source-inventory-path-cost-20261205/step-report.md)
 
 **2026-12-05 B0 作业库读与源核验诊断。** 真实作业库正常对照从四次初始化、七个连接降到三次、六个，但退役库自动修复和坏表拒绝在两项独立换库对照中发生变化，候选判退。用四个原生案共同登记的 55 个源反序复测，核验约 6.7 毫秒，含 457 次符号链接检查及 56 次路径解析。同长改字节和父目录符号链接均拒绝。46 项定向回归和反序冷读通过。正式 B0 为 0/480。[永久记录](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-fresh-wait-job-read-20261205/step-report.md)
