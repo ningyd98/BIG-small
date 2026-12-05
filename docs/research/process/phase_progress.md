@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 签名令牌原生负控。** 同签序号 6 实跑十一例。九例逐命令核验接受保持关节和急停、停后零积分，变更提交到急停接受 8.302 至 17.601 毫秒，正反序冷读一致。取消和撤租已锁存急停、零普通动作并闭合租约，外层 owner 复查自然退出 1，缺命令级原件。四臂计时等待该证据，正式 B0 仍为 0/480。[原生负控和边界](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-signed-release-fresh-token-pair-20261205/step-report-native-controls.md)
+
 **2026-12-05 B0 四臂对照的令牌预检。** 原生产 SQLite 读入口正反序各通过 11 项真实写者负控，撤销、换票、取消、撤租、两个库换 inode 以及到期等号都在下一次检查拒绝。独立无网沙盒通过实际只读根，并拒绝可写子挂载。首个钥匙权限拒绝和原撤租语义留存。本轮未接入 MuJoCo worker，四臂计时待实跑，正式 B0 为 0/480。[真实提交与只读预检](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-signed-release-fresh-token-pair-20261205/step-report-preflight.md)
 
 **2026-12-05 B0 私有已签发布原生 WAIT。** 原守卫完成 7 次采集、985 个 WAIT 步，回包交付 19.469 秒，仿真与墙时之比 0.211。保持关节和急停均被接受，零停后积分、零普通动作、零放置、零新云请求。39 个归档安装包核查 54 个精确补件，实际文件加载闭包与原件双冷读通过。全量跟踪超时和影子闭包拒绝保留。四臂对照待实跑，正式 B0 仍为 0/480。[实际采集、保护命令和完整原件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-immutable-release-native-wait-20261205/step-report.md)
