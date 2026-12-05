@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 B0 同签代四臂 WAIT。** 按 A1、B1、B2、A2 完成。两对交付各省 6.785 和 6.879 秒，B 的实时速率为 0.245 和 0.246。每个真实 WAIT 步的新鲜令牌均可追踪，首八步物理与控制向量相同。十一项同签代负控均有命令级原件，取消及撤租保留原退出 1，停后零积分。B 批内仍约有 11.6 秒未分类。正式 B0 为 0/480。[四臂计时与控制原件](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-signed-release-fresh-token-pair-20261205/step-report-serial7-pair.md)
+
 **2026-12-05 B0 签名令牌原生负控。** 同签序号 6 实跑十一例。九例逐命令核验接受保持关节和急停、停后零积分，变更提交到急停接受 8.302 至 17.601 毫秒，正反序冷读一致。取消和撤租已锁存急停、零普通动作并闭合租约，外层 owner 复查自然退出 1，缺命令级原件。四臂计时等待该证据，正式 B0 仍为 0/480。[原生负控和边界](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-signed-release-fresh-token-pair-20261205/step-report-native-controls.md)
 
 **2026-12-05 B0 四臂对照的令牌预检。** 原生产 SQLite 读入口正反序各通过 11 项真实写者负控，撤销、换票、取消、撤租、两个库换 inode 以及到期等号都在下一次检查拒绝。独立无网沙盒通过实际只读根，并拒绝可写子挂载。首个钥匙权限拒绝和原撤租语义留存。本轮未接入 MuJoCo worker，四臂计时待实跑，正式 B0 为 0/480。[真实提交与只读预检](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-signed-release-fresh-token-pair-20261205/step-report-preflight.md)
