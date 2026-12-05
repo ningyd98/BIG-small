@@ -1,5 +1,7 @@
 # 阶段进度
 
+**2026-12-05 G4 抓持后恢复反序实跑。** 新种子 908809524 的 B4、LOCAL 各真实请求 GPT‑6.2 Sol 一次，停稳求助后经过 10 秒云图和 5 秒本地图复核，两臂均放稳且最终物块中心一致。故障至放稳为 7.209 和 5.895 秒，双冷读一致。正式 G4 新增零。[反序结果与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-g4-held-recovery-counterbalanced-development-pair-20261205/step-report.md)
+
 **2026-12-05 B0 SQLite 初始化候选并发对照。** 正反序 60 次库初始化中，独立写者提交删除索引后，原初始化首返已修复索引，候选首返仍缺索引。下一次原读自动修复会掩盖差异。补充七类边界正反序一致，双冷读通过。候选停止于语义准入，正式 B0 为 0/480。[原始反例与双冷读](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-sqlite-initialize-exact-schema-fast-path-20261205/step-report.md)
 
 **2026-12-05 B0 原生 WAIT SQLite 热点。** 两对有无探针实际扰动为 0.437 和 0.181 毫秒/步。作业库每臂独占约 11.8 秒，反复初始化约 7.0 秒，10,091 次 Bootstrap 均命中原视图。同签代十一项原生负控、逐步核票及双冷读通过。初始化具备继续验证的成本空间，单项减少仍不足以达到实时。正式 B0 为 0/480。[归因计时、样本和证据](../../../artifacts/research/process/20261004-ced-development/astra-rounds/round-proposal-b0-post-serial7-wait-residual-attribution-20261205/step-report-serial8.md)
